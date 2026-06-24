@@ -1,0 +1,17 @@
+# IDE configurations
+.idea/
+
+# Microservices (nested git repositories)
+alldare-auth/
+alldare-comments/
+alldare-common/
+alldare-feeds/
+alldare-frontend/
+alldare-infrastructure/
+alldare-media/
+alldare-mobile/
+alldare-parent/
+alldare-posts/
+alldare-profiles/
+alldare-statistics/
+android-emulator/
