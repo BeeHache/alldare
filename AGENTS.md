@@ -34,17 +34,12 @@ This workspace co-locates multiple repositories that collectively make up the Al
 
 ---
 
-## 🚀 Running & Debugging the Emulator
-*   **Location**: [android-emulator](file:///home/ben/Projects/alldare/android-emulator)
-*   **Container Build**:
+## 🚀 Running & Debugging the Emulator (Native Host)
+*   **Start the Emulator**: Run the helper script in the root directory to find and launch your native Android Virtual Device (AVD):
     ```bash
-    docker build -t android-emulator android-emulator
+    ./start-emulator.sh [optional_avd_name]
     ```
-*   **Container Start**:
-    ```bash
-    docker run -d --privileged -p 5900:5900 -p 5554:5554 -p 5555:5555 --name android-emulator android-emulator
-    ```
-*   **APK Deployment**: Run the helper script in `alldare-mobile` to compile and deploy:
+*   **APK Deployment**: Run the helper script in the root directory to compile the Kotlin Multiplatform project and deploy/launch the APK on the emulator:
     ```bash
     ./deploy-to-emulator.sh
     ```
@@ -55,3 +50,4 @@ This workspace co-locates multiple repositories that collectively make up the Al
 *   **Docstrings & Comments**: Always preserve existing comments and documentation unless explicitly requested to modify them.
 *   **JSON Serialization**: Ignore unknown keys when deserializing REST responses (`ignoreUnknownKeys = true` in Kotlin / Jackson).
 *   **Error Handling**: Event listeners must catch serialization and processing exceptions gracefully to avoid blocking the message streams.
+*   **Git Commits**: Do not commit code unless you are expressly told to. Committing of code should not be a part of any implementation plan.
