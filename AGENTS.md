@@ -47,6 +47,7 @@ This workspace co-locates multiple repositories that collectively make up the Al
 ---
 
 ## 📜 Coding & Style Standards
+*   **UI Guidelines**: Raw database IDs (such as UUID strings) must never be displayed to the end-user. Always resolve them to user-friendly attributes (such as usernames or display names) in user-facing views.
 *   **Docstrings & Comments**: Always preserve existing comments and documentation unless explicitly requested to modify them.
 *   **JSON Serialization**: Ignore unknown keys when deserializing REST responses (`ignoreUnknownKeys = true` in Kotlin / Jackson).
 *   **Error Handling**: Event listeners must catch serialization and processing exceptions gracefully to avoid blocking the message streams.
