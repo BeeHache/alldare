@@ -103,7 +103,7 @@ echo "Logs will be written to: $LOG_FILE"
 
 # Detect if the local DNS container is running on 127.0.0.1:53 (UDP)
 DNS_FLAG=""
-if nc -z -u 127.0.0.1 53 >/dev/null 2>&1; then
+if ss -ulpn | grep -q "127.0.0.1:53" >/dev/null 2>&1; then
     echo "Local DNS container detected on 127.0.0.1:53. Enabling local development domain resolution (*.alldare)."
     DNS_FLAG="-dns-server 127.0.0.1"
 fi
