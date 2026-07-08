@@ -19,6 +19,6 @@ if [ -z "$JAVA_HOME" ]; then
 fi
 
 cd "${MOBILE_DIR}"
-./gradlew :androidApp:assembleDebug -Pbuildkonfig.flavor=local
+./gradlew clean :androidApp:assembleDebug -Pbuildkonfig.flavor=local
 
 echo "=== Build Completed Successfully! ==="
