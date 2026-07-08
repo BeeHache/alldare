@@ -112,7 +112,7 @@ fi
 export LIBGL_DRI3_DISABLE=1
 export QT_X11_NO_MITSHM=1
 
-nohup "$EMULATOR_BIN" -avd "$AVD_NAME" -no-audio -memory 2048 -gpu auto $DNS_FLAG > "$LOG_FILE" 2>&1 &
+nohup "$EMULATOR_BIN" -avd "$AVD_NAME" -no-audio -memory 2048 -gpu auto -no-snapshot-load $DNS_FLAG > "$LOG_FILE" 2>&1 &
 
 echo "Emulator started in background (PID: $!)."
 echo "Waiting a few seconds to check if it launched successfully..."
