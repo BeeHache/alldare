@@ -52,3 +52,4 @@ This workspace co-locates multiple repositories that collectively make up the Al
 *   **JSON Serialization**: Ignore unknown keys when deserializing REST responses (`ignoreUnknownKeys = true` in Kotlin / Jackson).
 *   **Error Handling**: Event listeners must catch serialization and processing exceptions gracefully to avoid blocking the message streams.
 *   **Git Commits**: Do not commit code unless you are expressly told to. Committing of code should not be a part of any implementation plan.
+*   **Iconography**: Iconography must be consistent across all user interfaces. Visual representations (likes, comments, reposts, share, and navigation icons) must map to the same design symbols in both the Kotlin mobile app and the Angular web UI.
