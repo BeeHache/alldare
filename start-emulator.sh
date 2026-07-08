@@ -108,7 +108,7 @@ if nc -z -u 127.0.0.1 53 >/dev/null 2>&1; then
     DNS_FLAG="-dns-server 127.0.0.1"
 fi
 
-nohup "$EMULATOR_BIN" -avd "$AVD_NAME" -no-audio $DNS_FLAG > "$LOG_FILE" 2>&1 &
+nohup "$EMULATOR_BIN" -avd "$AVD_NAME" -no-audio -memory 2048 $DNS_FLAG > "$LOG_FILE" 2>&1 &
 
 echo "Emulator started in background (PID: $!)."
 echo "Waiting a few seconds to check if it launched successfully..."
