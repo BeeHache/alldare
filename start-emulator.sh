@@ -108,7 +108,11 @@ if nc -z -u 127.0.0.1 53 >/dev/null 2>&1; then
     DNS_FLAG="-dns-server 127.0.0.1"
 fi
 
-nohup "$EMULATOR_BIN" -avd "$AVD_NAME" -no-audio -memory 2048 -gpu swiftshader $DNS_FLAG > "$LOG_FILE" 2>&1 &
+# Disable DRI3 and MITSHM to prevent host Mesa graphics driver crashes with Intel integrated GPUs
+export LIBGL_DRI3_DISABLE=1
+export QT_X11_NO_MITSHM=1
+
+nohup "$EMULATOR_BIN" -avd "$AVD_NAME" -no-audio -memory 2048 -gpu auto $DNS_FLAG > "$LOG_FILE" 2>&1 &
 
 echo "Emulator started in background (PID: $!)."
 echo "Waiting a few seconds to check if it launched successfully..."
