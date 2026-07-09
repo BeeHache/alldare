@@ -9,6 +9,7 @@ GITHUB_ORG="git@github.com:BeeHache"
 REPOS=(
     "alldare-parent"
     "alldare-common"
+    "alldare-design-system"
     "alldare-auth"
     "alldare-comments"
     "alldare-feeds"
