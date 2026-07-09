@@ -1,55 +1,67 @@
 # Workspace Guidelines for AI Agents (AGENTS.md)
 
-This workspace co-locates multiple repositories that collectively make up the Alldare Platform. Follow these rules, architecture patterns, and constraints when making changes.
+This workspace co-locates the decentralized repositories that collectively form the Alldare Platform. Follow these rules, architectural topologies, and constraints strictly when analyzing or modifying code.
 
 > [!IMPORTANT]
-> Do not make any major backend API modifications, schema changes, or UI updates without proposing and aligning on a plan first.
+> Do not execute major backend API modifications, schema changes, or UI updates without proposing a step-by-step plan and receiving explicit user alignment first.
 
 ---
 
-## 🛠️ Architecture & Tech Stack
+## 1. Workspace Architecture & Project Topology
 
-### 1. Parent Workspace Structure
-*   The parent directory is an initialized Git repository tracking coordination scripts and documentation.
-*   All microservices and clients reside in untracked nested repositories (ignored via [.gitignore](file:///home/ben/Projects/alldare/.gitignore)).
-*   Use [setup-workspace.sh](file:///home/ben/Projects/alldare/setup-workspace.sh) to bootstrap a new environment.
+### Parent Workspace Structure
+- The parent directory (`alldare-parent`) tracks coordination scripts, orchestration files, and master documentation.
+- All functional microservices, libraries, and clients reside in independent, untracked sub-directories (ignored via `./.gitignore`).
+- **Bootstrap Command:** Execute `./setup-workspace.sh` to initialize a new local development environment.
 
-### 2. Core Java Backend Services
-*   **Java Version**: JDK 21 (Maven toolchain).
-*   **Framework**: Spring Boot 4.x (using Spring 7.x patterns, e.g., `@MockitoBean` for mock injection).
-*   **Database**: PostgreSQL. All database entities use `java.util.UUID` for primary/foreign keys and `java.time.Instant` (mapped to `TIMESTAMP WITH TIME ZONE`) for timestamps.
-*   **Messaging**: Event distribution is handled asynchronously via Redis Streams.
-    *   Stream keys and event structures must align with [alldare-common](file:///home/ben/Projects/alldare/alldare-common).
-*   **Testing Rules**:
-    *   Repository tests should use Testcontainers.
-    *   Controller tests should use `@WebMvcTest` with `@MockitoBean`.
-    *   Test coverage is aggregated via Jacoco.
+### Platform Component Mapping
+The platform is decoupled into specialized domain modules. When assigned a task, first locate the relevant directory:
 
-### 3. Mobile App (Kotlin Multiplatform)
-*   **Location**: [alldare-mobile](file:///home/ben/Projects/alldare/alldare-mobile)
-*   **Architecture**: "Shared Logic Only". Business, API client layer, and ViewModels are shared in the `:shared` module. UI views are native Jetpack Compose (Material 3).
-*   **API Client**: Automatically generated from [api-contract.yaml](file:///home/ben/Projects/alldare/alldare-mobile/api-contract.yaml) via the OpenAPI generator.
-*   **Testing**: Unit tests are located in [commonTest](file:///home/ben/Projects/alldare/alldare-mobile/shared/src/commonTest) using Ktor's `MockEngine`.
-*   **Run command**: Run Gradle tasks using JDK 21.
+<Image src="image_agent_tag_15770767506764256826" alt="Microservices architecture routing client applications through an API gateway layer to specific independent downstream backend microservices" caption="Alldare Platform Routing Topology" />
 
----
+#### Client & Edge Layers
+- **`./alldare-frontend`**: Contains the API Gateway (ingress proxy routing client traffic) and the Angular Web UI application.
+- **`./alldare-mobile`**: Kotlin Multiplatform (KMP) client application targeting Android and iOS. Built with a "Shared Logic Only" structure (ViewModels/API in `:shared`, native Jetpack Compose for Android UI).
 
-## 🚀 Running & Debugging the Emulator (Native Host)
-*   **Start the Emulator**: Run the helper script in the root directory to find and launch your native Android Virtual Device (AVD):
-    ```bash
-    ./start-emulator.sh [optional_avd_name]
-    ```
-*   **APK Deployment**: Run the helper script in the root directory to compile the Kotlin Multiplatform project and deploy/launch the APK on the emulator:
-    ```bash
-    ./deploy-to-emulator.sh
-    ```
+#### Core Java Microservices (Spring Boot 4.x / JDK 25)
+- **`./alldare-auth`**: Authentication, token signing, session lifecycle, and security validation.
+- **`./alldare-posts`**: Core ingestion and storage engine for user updates. Always use the domain term `posts` (never refer to updates as "Dares").
+- **`./alldare-feeds`**: High-performance fan-out engine handling timeline generation. Uses Redis Streams for fast event distribution.
+- **`./alldare-comments`**: Dedicated service managing contextual interaction threads on posts.
+- **`./alldare-profiles`**: User identity accounts, metadata, and social graphs.
+- **`./alldare-media`**: Asset upload processing, storage provisioning, and CDN delivery orchestration.
+- **`./alldare-statistics`**: Async analytics processing, view counts, and engagement metrics tracking.
+
+#### Shared Foundations & Infrastructure
+- **`./alldare-common`**: Shared backend Java schemas, DTOs, cross-service event contracts, and Redis stream definitions.
+- **`./alldare-design-system`**: Unified UX tokens, shared UI layout components, and iconography definitions matching across the web and mobile spaces.
+- **`./alldare-infrastructure`**: Docker Compose, Kubernetes manifests, configuration profiles, and environment orchestrations.
 
 ---
 
-## 📜 Coding & Style Standards
-*   **UI Guidelines**: Raw database IDs (such as UUID strings) must never be displayed to the end-user. Always resolve them to user-friendly attributes (such as usernames or display names) in user-facing views.
-*   **Docstrings & Comments**: Always preserve existing comments and documentation unless explicitly requested to modify them.
-*   **JSON Serialization**: Ignore unknown keys when deserializing REST responses (`ignoreUnknownKeys = true` in Kotlin / Jackson).
-*   **Error Handling**: Event listeners must catch serialization and processing exceptions gracefully to avoid blocking the message streams.
-*   **Git Commits**: Do not commit code unless you are expressly told to. Committing of code should not be a part of any implementation plan.
-*   **Iconography**: Iconography must be consistent across all user interfaces. Visual representations (likes, comments, reposts, share, and navigation icons) must map to the same design symbols in both the Kotlin mobile app and the Angular web UI.
+## 2. Core Technical Constraints
+
+### Java Backend Standards
+- **Frameworks:** Spring Boot 4.x using Spring 7.x patterns. For unit and integration mocking, always use `@MockitoBean` for mock injection.
+- **Database:** PostgreSQL. Entities **must** utilize `java.util.UUID` for primary/foreign keys and `java.time.Instant` (mapped to `TIMESTAMP WITH TIME ZONE`) for timestamps.
+- **Asynchronous Messaging:** Inter-service distribution uses Redis Streams. Structure schemas precisely to match `./alldare-common`.
+- **Testing:** Integration tests hitting a datastore **must** use Testcontainers. Web layers use `@WebMvcTest` with `@MockitoBean`.
+
+### API Client Verification
+- The mobile app client is auto-generated from `./alldare-mobile/api-contract.yaml` via OpenAPI generator. Do not manually modify generated client code.
+
+---
+
+## 3. Running & Debugging the Emulator (Native Host)
+Execute these helper scripts from the root directory when testing mobile workflows:
+- **Launch Emulator:** `./start-emulator.sh [optional_avd_name]` (Locates and boots the native Android Virtual Device).
+- **Build & Deploy:** `./deploy-to-emulator.sh` (Compiles the KMP project, builds the APK, and deploys it directly to the active emulator target).
+
+---
+
+## 4. Operational Boundaries & Guardrails
+- **Git Commits:** **DO NOT automatically commit code.** Modifications must stop at the local file system layer. Creating commits, pulling branches, or executing git pushes must not be part of your autonomous execution steps.
+- **Error Resiliency:** Stream event listeners **must** catch serialization and processing exceptions gracefully. Never let an unhandled error bubble out and block the Redis messaging streams.
+- **Data Anonymization:** Raw database UUID strings must **never** be exposed directly to end-users in user-facing views. Always resolve them to handles, usernames, or user-friendly labels.
+- **JSON Robustness:** Always set up JSON deserializers to ignore unexpected payload keys (`ignoreUnknownKeys = true` in Kotlin and Jackson) to prevent application crashes during zero-downtime rolling microservice updates.
+- **Iconography Consistency:** Design symbols for user reactions (likes, comments, reposts, shares) and core navigation paradigms must use identical visual design system mappings across both the mobile client (`./alldare-mobile`) and the web client (`./alldare-frontend`).
