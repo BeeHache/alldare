@@ -3,25 +3,14 @@
 # Exit immediately if a command exits with a non-zero status
 set -e
 
-GITHUB_ORG="git@github.com:BeeHache"
-
-# Array of all Alldare repositories
-REPOS=(
-    "alldare-parent"
-    "alldare-common"
-    "alldare-design-system"
-    "alldare-auth"
-    "alldare-comments"
-    "alldare-feeds"
-    "alldare-posts"
-    "alldare-profiles"
-    "alldare-media"
-    "alldare-statistics"
-    "alldare-infrastructure"
-    "alldare-frontend"
-    "alldare-mobile"
-    "android-emulator"
-)
+# Source shared repository configuration
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "${SCRIPT_DIR}/scripts/repos.sh" ]; then
+    source "${SCRIPT_DIR}/scripts/repos.sh"
+else
+    echo "Error: Shared configuration file 'scripts/repos.sh' not found."
+    exit 1
+fi
 
 echo "========================================="
 echo "   Setting up Alldare Dev Workspace"
