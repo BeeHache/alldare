@@ -3,6 +3,9 @@
 # Exit immediately if a command exits with a non-zero status
 set -e
 
+# cleanup config cache before building
+rm -rf alldare-mobile/.gradle/configuration-cache
+
 # Path configurations relative to script location
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MOBILE_DIR="${SCRIPT_DIR}/alldare-mobile"
