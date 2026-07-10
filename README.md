@@ -51,7 +51,7 @@ graph TD
 
 The Alldare platform is split across specialized repositories:
 
-### Core Backend Services (Spring Boot / Java 21)
+### Core Backend Services (Spring Boot / Java 25)
 *   **[alldare-parent](file:///home/ben/Projects/alldare/alldare-parent)**: The parent Maven coordination POM.
 *   **[alldare-common](file:///home/ben/Projects/alldare/alldare-common)**: Shared library containing enums, DTOs, and messaging event contracts.
 *   **[alldare-auth](file:///home/ben/Projects/alldare/alldare-auth)**: Identity provider using Spring Authorization Server (OAuth2/OIDC).
@@ -92,8 +92,8 @@ A bootstrap script is included to automatically configure your local workspace b
 
 ### Local Services Stack
 1. Ensure Docker is running.
-2. Navigate to [alldare-infrastructure](file:///home/ben/Projects/alldare/alldare-infrastructure) and spin up the databases, Redis, and MinIO:
+2. Navigate to the Docker configuration directory inside [alldare-infrastructure](file:///home/ben/Projects/alldare/alldare-infrastructure/docker) and spin up the services:
    ```bash
-   docker compose up -d
+   cd alldare-infrastructure/docker && docker compose -f docker-compose.local.yml up -d
    ```
 3. Run Maven tests from the root parent or individual service folders to verify compilation.

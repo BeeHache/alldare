@@ -16,3 +16,6 @@ alldare-profiles/
 alldare-statistics/
 android-emulator/
 alldare-design-system/
+
+# Local environment variables
+.env
