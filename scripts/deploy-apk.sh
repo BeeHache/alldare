@@ -5,7 +5,7 @@ set -e
 
 # Path configurations relative to script location
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MOBILE_DIR="${SCRIPT_DIR}/alldare-mobile"
+MOBILE_DIR="${SCRIPT_DIR}/../alldare-mobile"
 APK_PATH="${MOBILE_DIR}/androidApp/build/outputs/apk/debug/androidApp-debug.apk"
 PACKAGE_NAME="online.alldare.mobile"
 

@@ -101,12 +101,17 @@ echo "=== Starting Android Emulator with AVD: $AVD_NAME ==="
 LOG_FILE="/tmp/android-emulator-$AVD_NAME.log"
 echo "Logs will be written to: $LOG_FILE"
 
-# Detect if the local DNS container is running on 127.0.0.1:53 (UDP)
-DNS_FLAG=""
-if ss -ulpn | grep -q "127.0.0.1:53" >/dev/null 2>&1; then
+# Enable local DNS container resolution by default (127.0.0.1:53)
+DNS_FLAG="-dns-server 127.0.0.1"
+
+# Check if the local DNS container is running, print a warning if missing
+if ! ss -uln | grep -q "127.0.0.1:53" >/dev/null 2>&1 && ! docker ps --filter "name=alldare-dns" --filter "status=running" --format "{{.Names}}" | grep -q "alldare-dns" >/dev/null 2>&1; then
+    echo "Warning: Local DNS container not detected on 127.0.0.1:53. Enabling local development resolution by default, but internet inside the emulator might be limited until you start the docker services."
+else
     echo "Local DNS container detected on 127.0.0.1:53. Enabling local development domain resolution (*.alldare)."
-    DNS_FLAG="-dns-server 127.0.0.1"
 fi
+
+
 
 # Disable DRI3 and MITSHM to prevent host Mesa graphics driver crashes with Intel integrated GPUs
 export LIBGL_DRI3_DISABLE=1

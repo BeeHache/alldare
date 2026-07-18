@@ -8,7 +8,7 @@ rm -rf alldare-mobile/.gradle/configuration-cache
 
 # Path configurations relative to script location
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MOBILE_DIR="${SCRIPT_DIR}/alldare-mobile"
+MOBILE_DIR="${SCRIPT_DIR}/../alldare-mobile"
 
 echo "=== Building the Android Application ==="
 # Locate JDK 21
