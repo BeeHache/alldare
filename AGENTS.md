@@ -44,7 +44,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 ### Java Backend Standards
 - **Frameworks:** Spring Boot 4.x using Spring 7.x patterns. For unit and integration mocking, always use `@MockitoBean` for mock injection.
 - **Database:** PostgreSQL. Entities **must** utilize `java.util.UUID` for primary/foreign keys and `java.time.Instant` (mapped to `TIMESTAMP WITH TIME ZONE`) for timestamps.
-- **Asynchronous Messaging:** Inter-service distribution uses Redis Streams. Structure schemas precisely to match `./alldare-common`.
+- **Asynchronous Messaging:** Inter-service distribution uses Redis Streams. Structure schemas precisely to match `./alldare-common`. Hardcoded literal stream key strings (e.g. `"stream:posts"`) are forbidden in backend logic; always import and use the centralized constants defined in `online.alldare.common.messaging.StreamKeys`.
 - **Testing:** Integration tests hitting a datastore **must** use Testcontainers. Web layers use `@WebMvcTest` with `@MockitoBean`.
 
 ### API Client Verification
