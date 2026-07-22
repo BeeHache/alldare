@@ -50,6 +50,9 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 ### API Client Verification
 - The mobile app client is auto-generated from `./alldare-mobile/api-contract.yaml` via OpenAPI generator. Do not manually modify generated client code.
 
+### Web UI / Client Standards (Angular)
+- **Service Initialization:** To prevent circular dependency errors in Angular HTTP interceptors during application bootstrap, do not run HTTP/API requests directly inside service constructors. Always execute service initialization/boot tasks inside deferred microtasks (e.g., `queueMicrotask(() => this.init())` or `setTimeout(() => this.init(), 0)`).
+
 ---
 
 ## 3. Running & Debugging the Emulator (Native Host)
