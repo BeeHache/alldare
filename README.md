@@ -10,39 +10,57 @@ This repository serves as the parent coordination space for the Alldare workspac
 
 ```mermaid
 graph TD
-    %% Actors
-    User((User/Client))
+    %% Clients & Actors
+    Web[alldare-frontend <br/> Angular Web UI]
+    Mobile[alldare-mobile <br/> Kotlin Multiplatform App]
     S3[(Object Storage <br/> MinIO/Spaces)]
     CDN([Content Delivery <br/> Network])
 
     %% Gateway & Auth
-    User -->|API Requests| Gateway[alldare-gateway]
+    Web -->|API Requests| Gateway[alldare-gateway / <br/> Ingress Proxy]
+    Mobile -->|API Requests| Gateway
     Gateway -->|JWT Validation| Auth[alldare-auth]
     
     subgraph Core Services
         Gateway --> Posts[alldare-posts]
+        Gateway --> Comments[alldare-comments]
+        Gateway --> Profiles[alldare-profiles]
         Gateway --> Media[alldare-media]
+        Gateway --> Feeds[alldare-feeds]
+        Gateway --> Stats[alldare-statistics]
     end
 
     %% Persistence
     Auth --> AuthDB[(PostgreSQL <br/> alldare_auth)]
     Posts --> PostsDB[(PostgreSQL <br/> alldare_posts)]
+    Comments --> CommentsDB[(PostgreSQL <br/> alldare_comments)]
+    Profiles --> ProfilesDB[(PostgreSQL <br/> alldare_profiles)]
     Media --> MediaDB[(PostgreSQL <br/> alldare_media)]
+    Stats --> StatsDB[(PostgreSQL <br/> alldare_statistics)]
 
     %% Event Backbone
-    Posts -->|Post_Created| Redis[(Redis <br/> Streams/ZSETs)]
+    Redis[(Redis <br/> Streams & Sorted Sets)]
+    Posts -->|Event Stream| Redis
+    Comments -->|Event Stream| Redis
+    Profiles -->|Event Stream| Redis
+    Redis -->|Process Timelines| Feeds
+    Redis -->|Process Metrics| Stats
 
     %% Media Strategy (Golden Rule: No Proxying)
-    Media -.->|1. Handshake| S3
-    User -.->|2. Direct Upload| S3
+    Media -.->|1. Presigned URLs Handshake| S3
+    Web -.->|2. Direct Upload| S3
+    Mobile -.->|2. Direct Upload| S3
     CDN --> S3
-    User -->|3. Direct Download| CDN
+    Web -->|3. Direct Download| CDN
+    Mobile -->|3. Direct Download| CDN
 
     %% Styling
     classDef database fill:#f9f,stroke:#333,stroke-width:2px;
     classDef storage fill:#fff,stroke:#333,stroke-width:2px,stroke-dasharray: 5 5;
-    class AuthDB,PostsDB,MediaDB database;
+    classDef client fill:#bbf,stroke:#333,stroke-width:2px;
+    class AuthDB,PostsDB,CommentsDB,ProfilesDB,MediaDB,StatsDB database;
     class S3 storage;
+    class Web,Mobile client;
 ```
 
 ---
