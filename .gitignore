@@ -2,6 +2,7 @@
 .idea/
 
 # Microservices (nested git repositories)
+alldare-api/
 alldare-auth/
 alldare-comments/
 alldare-common/

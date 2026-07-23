@@ -57,12 +57,37 @@ fi
 
 # Discover subrepositories dynamically
 discovered_repos=()
+
+# 1. Add directories containing .git
 while IFS= read -r line; do
   discovered_repos+=("$line")
 done < <(find . -maxdepth 2 -name ".git" -not -path "./.git" -type d | sed 's|/\.git||' | sed 's|^\./||' | sort)
 
+# 2. Add directories from repos.sh if they exist
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "${SCRIPT_DIR}/repos.sh" ]; then
+  source "${SCRIPT_DIR}/repos.sh"
+elif [ -f "${SCRIPT_DIR}/scripts/repos.sh" ]; then
+  source "${SCRIPT_DIR}/scripts/repos.sh"
+elif [ -f "./scripts/repos.sh" ]; then
+  source "./scripts/repos.sh"
+fi
+
+if [ -n "${REPOS[*]}" ]; then
+  for r in "${REPOS[@]}"; do
+    if [ -d "$r" ] && [ "$r" != "." ]; then
+      discovered_repos+=("$r")
+    fi
+  done
+fi
+
+# 3. Deduplicate and sort
+if [ ${#discovered_repos[@]} -gt 0 ]; then
+  discovered_repos=($(echo "${discovered_repos[@]}" | tr ' ' '\n' | sort -u))
+fi
+
 if [ ${#discovered_repos[@]} -eq 0 ]; then
-  echo -e "${YELLOW}No subrepositories found containing .git folders.${NC}"
+  echo -e "${YELLOW}No repositories found.${NC}"
   exit 0
 fi
 

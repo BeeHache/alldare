@@ -4,6 +4,7 @@ GITHUB_ORG="git@github.com:BeeHache"
 
 # Array of all Alldare repositories
 REPOS=(
+    "alldare-api"
     "alldare-auth"
     "alldare-comments"
     "alldare-common"
@@ -13,6 +14,7 @@ REPOS=(
     "alldare-infrastructure"
     "alldare-media"
     "alldare-mobile"
+    "alldare-notifications"
     "alldare-parent"
     "alldare-posts"
     "alldare-profiles"
