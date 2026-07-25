@@ -33,7 +33,9 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-statistics`**: Async analytics processing, view counts, and engagement metrics tracking.
 
 #### Shared Foundations & Infrastructure
-- **`./alldare-common`**: Shared backend Java schemas, DTOs, cross-service event contracts, and Redis stream definitions.
+- **`./alldare-parent-stateless`**: Base parent POM containing shared Java 25 / Spring Boot 4.x configurations, build plugins, linting standards, and non-DB dependency management.
+- **`./alldare-parent`**: Stateful parent POM inheriting from `alldare-parent-stateless`, adding PostgreSQL, JPA, JDBC, and Testcontainers database dependencies.
+- **`./alldare-common`**: Shared backend Java schemas, DTOs, cross-service event contracts, and Redis stream definitions (stateless).
 - **`./alldare-design-system`**: Unified UX tokens, shared UI layout components, and iconography definitions matching across the web and mobile spaces.
 - **`./alldare-infrastructure`**: Docker Compose, Kubernetes manifests, configuration profiles, and environment orchestrations.
 
