@@ -26,7 +26,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 #### Core Java Microservices (Spring Boot 4.x / JDK 25)
 - **`./alldare-auth`**: Authentication, token signing, session lifecycle, and security validation.
 - **`./alldare-posts`**: Core ingestion and storage engine for user updates. Always use the domain term `posts` (never refer to updates as "Dares").
-- **`./alldare-feeds`**: High-performance fan-out engine handling timeline generation. Uses Redis Streams for fast event distribution.
+- **`./alldare-feeds`**: High-performance fan-out engine handling timeline generation. Uses DragonflyDB / Redis Streams for fast event distribution.
 - **`./alldare-comments`**: Dedicated service managing contextual interaction threads on posts.
 - **`./alldare-profiles`**: User identity accounts, metadata, and social graphs.
 - **`./alldare-media`**: Asset upload processing, storage provisioning, and CDN delivery orchestration.

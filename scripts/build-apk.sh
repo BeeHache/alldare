@@ -3,12 +3,16 @@
 # Exit immediately if a command exits with a non-zero status
 set -e
 
-# cleanup config cache before building
-rm -rf alldare-mobile/.gradle/configuration-cache
-
 # Path configurations relative to script location
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MOBILE_DIR="${SCRIPT_DIR}/../alldare-mobile"
+
+CLEAN_BUILD=false
+if [ "$1" = "--clean" ]; then
+    CLEAN_BUILD=true
+    echo "=== Cleaning Gradle Configuration Cache ==="
+    rm -rf "${MOBILE_DIR}/.gradle/configuration-cache"
+fi
 
 echo "=== Building the Android Application ==="
 # Locate JDK 21
@@ -22,6 +26,13 @@ if [ -z "$JAVA_HOME" ]; then
 fi
 
 cd "${MOBILE_DIR}"
-./gradlew clean :androidApp:assembleDebug -Pbuildkonfig.flavor=local
+
+if [ "$CLEAN_BUILD" = "true" ]; then
+    echo "Executing clean build..."
+    ./gradlew clean :androidApp:assembleDebug -Pbuildkonfig.flavor=local
+else
+    echo "Executing incremental build (fast)..."
+    ./gradlew :androidApp:assembleDebug -Pbuildkonfig.flavor=local
+fi
 
 echo "=== Build Completed Successfully! ==="
