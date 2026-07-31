@@ -1,428 +1,501 @@
-# Monetization & Ad‑Free Subscription — Design Document
+# ereMaster Monetization & Creator Revenue — Design Document
 
 > [!NOTE]
-> This is an **architectural and business design document**, not an implementation plan. It captures the economics, pricing rationale, revenue projections, and open questions so the strategy is ready when implementation begins.
+> This is the **unified master monetization design document** for the Alldare Platform. It defines the dual monetization model (Alldare+ subscriptions and privacy-first ads via Kevel/EthicalAds), the creator revenue sharing framework (55% Direct Ad Share + 55% Net Subscription Pool), view verification algorithms, Stripe Connect payout mechanics, cadences, and backend database schemas.
 
 ---
 
-## 1. Goals & Non‑Goals
+## 1. Executive Summary & Core Platform Framework
 
-### Goals
-- Define a **dual monetization model**: ad revenue from free users + subscription revenue from paying users
-- Establish **pricing** for an ad‑free subscription tier that exceeds per‑user ad revenue
-- Model **revenue projections** at various scale milestones
-- Identify **strategies to maximize subscription conversion** without degrading the free experience
-- Align monetization with Alldare's **privacy‑first, E2EE brand identity**
-
-### Non‑Goals (for v1)
-- Full ad platform architecture (auction engine, targeting ML, advertiser dashboard) — separate design doc
-- Creator monetization / tipping / revenue share — separate design doc
-- Enterprise / B2B offerings
-
----
-
-## 2. How Social Media Ad Revenue Works
-
-### The auction loop
-
-Every time a user scrolls to an ad‑eligible slot in their feed, a real‑time auction runs:
+Alldare operates a balanced, privacy-aligned monetization ecosystem split into two consumer tiers and two creator payout channels:
 
 ```mermaid
-flowchart TB
-    A["User scrolls feed"] --> B["Ad server identifies<br/>ad‑eligible slot"]
-    B --> C["Query: which campaigns<br/>target this user?"]
-    C --> D["Multiple campaigns match"]
-    D --> E["Score each ad:<br/>bid × P(engagement) × quality"]
-    E --> F["Rank by score"]
-    F --> G["Winner pays<br/>(2nd‑price auction)"]
-    G --> H["Ad rendered in feed"]
-    H --> I["Track: impression,<br/>viewability, clicks, conversions"]
+flowchart TD
+    UserTraffic["Platform User Base"] --> UserType{"User Subscription Status"}
+
+    subgraph "Consumer Tier 1: Free Tier Users (Ad Supported)"
+        UserType -->|"Free User"| AdImpressions["Ad Impressions Served<br/>(Kevel & EthicalAds Contextual)"]
+        AdImpressions --> DirectAttribution["Direct Content Ad Revenue<br/>Tracked per Creator Post"]
+        DirectAttribution --> DirectShare["55% Direct Ad Rev Share<br/>Paid to Post Creator"]
+        DirectAttribution --> PlatformAdCut["45% Platform Operations Cut"]
+    end
+
+    subgraph "Consumer Tier 2: Alldare+ Subscribers ($4.99/mo Ad Free)"
+        UserType -->|"Alldare+ Subscriber"| SubFee["$4.99/mo Subscription Fee"]
+        SubFee --> NetSub["Net Sub Revenue Pool<br/>(After App Store / Stripe Fees)"]
+        NetSub --> SubPool["55% Creator Subscription Pool"]
+        NetSub --> PlatformSubCut["45% Platform Operations Cut"]
+        SubPool --> SubDist["Proportional Payout Based on<br/>Subscriber Watch Time & Views"]
+    end
 ```
-
-### Scoring formula
-
-```
-Ad Score = Bid × P(engagement) × Ad Quality Score
-```
-
-- **Bid**: how much the advertiser will pay
-- **P(engagement)**: ML prediction of how likely this user clicks/converts
-- **Ad Quality Score**: creative quality, relevance, policy compliance
-
-A lower bid can win if the ad is more relevant — the platform optimizes for total revenue (bid × engagement rate).
-
-### Pricing models
-
-| Model | Advertiser pays when… | Typical use |
-|-------|----------------------|-------------|
-| **CPM** (cost per mille) | Ad shown 1,000 times | Brand awareness |
-| **CPC** (cost per click) | User clicks the ad | Website traffic |
-| **CPA / CPI** (cost per action/install) | User completes a specific action | Performance marketing |
-| **CPV** (cost per view) | User watches video for X seconds | Video campaigns |
-
-### CPM rates by vertical
-
-| Advertiser vertical | Typical CPM | Why |
-|--------------------|------------|-----|
-| Finance / insurance | $30–60 | Customer lifetime value is massive |
-| Legal services | $25–50 | Single client worth $5K–$50K |
-| B2B / SaaS | $20–40 | Enterprise contracts worth $50K+ |
-| E‑commerce / retail | $8–15 | Direct, measurable ROI |
-| Gaming (app installs) | $10–25 | Whales spend thousands in‑app |
-| CPG / food & beverage | $5–12 | Mass market, lower per‑unit margin |
-| Entertainment | $3–8 | Awareness‑driven, harder to measure |
 
 ---
 
-## 3. Per‑User Value Analysis
+## 2. Subscription Products & SaaS Tiers
 
-### Platform ARPU benchmarks (Annual Revenue Per User)
-
-| Platform | Global ARPU | US/Canada ARPU |
-|----------|------------|----------------|
-| Meta (Facebook) | ~$42/yr | ~$235/yr |
-| Instagram | ~$30/yr | ~$160/yr |
-| TikTok | ~$11/yr | ~$60/yr |
-| X (Twitter) | ~$6/yr | ~$30/yr |
-| Snapchat | ~$5/yr | ~$20/yr |
-
-### Why engagement multiplies value
-
-| Factor | Average user | Highly engaged user | Multiplier |
-|--------|-------------|-------------------|------------|
-| Time on platform | 30 min/day | 2+ hours/day | 4× more ad slots |
-| Sessions per day | 3–5 | 10–20 | More auction opportunities |
-| Click‑through rate | 0.5–1% | 2–5% | Higher predicted engagement = platform charges more |
-| Conversion rate | 1–2% of clicks | 3–5% of clicks | Advertisers bid more aggressively |
-| Content creation | Passive consumer | Creates posts, comments | Generates organic content that retains other users |
-
-### Estimated annual ad value by user profile
-
-| User profile | Annual ad value | Notes |
-|-------------|----------------|-------|
-| Low‑engagement global user | $10–20/yr | Minimal ad exposure |
-| Average US user | $40–80/yr | Moderate engagement |
-| Highly engaged US user, follows brands | $100–200/yr | Peak e‑commerce demographic |
-| US user, 35–54, high income, purchases from ads | $200–400/yr | Finance/luxury brands compete intensely |
-| User in India, moderate engagement | $3–8/yr | Lower CPMs due to lower advertiser demand |
-| User in Western Europe, high engagement | $60–120/yr | Strong but below US rates |
-
----
-
-## 4. The Adverse Selection Problem
-
-The users **most likely** to pay for ad removal are disproportionately the users **worth the most** to advertisers:
+Alldare offers two distinct subscription products tailored for consumers and professional content creators:
 
 ```mermaid
 flowchart LR
-    subgraph "Users who hate ads"
-        A["Tech‑savvy"]
-        B["Higher income"]
-        C["Privacy‑conscious"]
-        D["Ad‑blocker users"]
+    Subscribers["Platform Revenue Subscriptions"] --> Consumer["Alldare+ ($4.99/mo)<br/>Consumer Ad-Free Tier"]
+    Subscribers --> CreatorPro["Alldare Creator Pro ($14.99/mo)<br/>SaaS Tool Suite for Creators & Brands"]
+```
+
+### 2.1 Consumer Tier: `Alldare+` ($4.99 / month)
+
+- **Target Audience:** General consumers seeking a fast, ad-free social experience.
+- **Pricing:** **$4.99 / month** (or **$49.99 / year**).
+- **Unit Economics:** At $4.99/mo, a single subscriber produces **3× to 8× more gross revenue** than an ad-supported free user (~$0.60–$1.50/mo in ad impressions).
+- **Perks Included:**
+  1. 100% Ad-Free Feed Experience across Web, Android, and iOS.
+  2. Exclusive Subscriber Profile Badge & Custom App Themes.
+  3. Extended Video Upload Length & High-Bitrate Playback.
+  4. **Encrypted Cloud Vault Backups & Extended Storage:** Detailed in Section 2.1.1 below.
+
+#### 2.1.1 Deep-Dive: Zero-Knowledge E2EE & Encrypted Vault Storage
+
+In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture (`docs/e2ee_messaging_design.md`), the server acts as a **zero-knowledge encrypted relay**:
+
+- **No Plaintext on Server:** The server stores **0 bytes of plain-text message history**. Messages are encrypted locally on the sender's device and can only be decrypted by the recipient's private key.
+- **Immediate Relay Deletion:** As soon as an encrypted message ciphertext is delivered to the recipient device, it is **deleted permanently** from server memory and Redis queues.
+- **Equal Network Relay Priority:** **All E2EE messages (free and paid tiers) receive identical, equal priority.** Message relay dispatch occurs over the same unified high-speed stream (`stream:messaging:events`) without artificial tier throttling.
+- **Zero-Knowledge Client Backups:** For `Alldare+` subscribers, chat history is backed up by creating an encrypted database archive **locally on the user's phone** (encrypted with AES-256-GCM using a key derived from the user's master passphrase) before uploading to DigitalOcean Spaces. The server has **zero keys** to read or decrypt the backup.
+
+| Messaging Capability | Free Tier Users | `Alldare+` Subscribers |
+| :--- | :--- | :--- |
+| **Server Plain-Text Storage** | **0 Bytes** (Zero-Knowledge Relay) | **0 Bytes** (Zero-Knowledge Relay) |
+| **Relay Queue Priority** | **Equal Priority** (Unified `stream:messaging:events`) | **Equal Priority** (Unified `stream:messaging:events`) |
+| **Offline Ciphertext Buffer** | 30-day max TTL for undelivered encrypted blobs. | **Indefinite Buffer:** Undelivered encrypted blobs held until device reconnects. |
+| **E2EE Media Attachment Quota** | 50 MB total encrypted attachment storage (max 25 MB/file). | **10 GB Encrypted Attachment Storage** (send files/videos up to 2 GB per attachment). |
+| **Encrypted Vault Backups** | Local device backups only. | **Zero-Knowledge Cloud Vault:** Automated client-side encrypted chat database backups saved to DigitalOcean Spaces. |
+
+---
+
+### 2.2 Creator SaaS Tier: `Alldare Creator Pro` ($14.99 / month)
+
+- **Target Audience:** Full-time creators, podcasters, digital brands, media agencies, and influencers.
+- **Pricing:** **$14.99 / month** (or **$149.99 / year** — 17% annual discount).
+- **Value Proposition:** High-margin B2B/Prosumer SaaS revenue for Alldare while equipping creators with enterprise analytics, pro media tooling, team management, and brand deal matching.
+
+#### Feature Suite Matrix (`Alldare Creator Pro`):
+
+
+| Feature Category        | Capability / Tool                                                                                                                                       | Technical Backing Service         |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------- |
+| **Advanced Telemetry**  | **Deep Audience Analytics:** Real-time viewer demographics (country, city, device, language), retention curves, and second-by-second drop-off heatmaps. | `alldare-statistics` + ClickHouse |
+|                         | **Best Time to Post Engine:** Inferred peak active follower hours.                                                                                      | ClickHouse aggregation            |
+| **Pro Media Suite**     | **4K 60fps & HDR Ingestion:** Priority GPU transcoding queue in S3/Spaces.                                                                              | `alldare-media` + DO Spaces       |
+|                         | **Thumbnail Studio:** Custom thumbnail upload & A/B thumbnail testing.                                                                                  | `alldare-media`                   |
+|                         | **Long-Form Video:** Up to 3 hours per post (vs. 10 mins for standard accounts).                                                                        | `alldare-media`                   |
+|                         | **AI Captioning:** Auto-generated closed captions & multi-language subtitles.                                                                           | `alldare-media` worker            |
+| **Business & Workflow** | **Multi-User Team Access:** Grant manager/editor seats without sharing credentials.                                                                     | `alldare-profiles` RBAC           |
+|                         | **Brand Deal Marketplace:** Direct listing in Kevel sponsor catalog for direct brand campaigns.                                                         | `alldare-financial` + Kevel API   |
+|                         | **Accelerated Payouts:** Reduced $10.00 minimum payout threshold.                                                                                       | `alldare-financial`               |
+|                         | **Custom Link Tree:** Embedded custom link tree & external shop integration on profile.                                                                 | `alldare-profiles`                |
+
+---
+
+## 3. Privacy-Aligned Ad Network Infrastructure
+
+Alldare rejects third-party behavioral tracking pixels, cross-site cookies, and data brokers. Advertising is executed strictly using **Contextual Signals**:
+
+```mermaid
+flowchart TD
+    Slot["User Scrolls to Ad Slot in Feed"] --> CheckSub{"Is User Alldare+ Subscriber?"}
+    CheckSub -->|"Yes"| Skip["Skip Ad Slot (Zero Ads)"]
+    CheckSub -->|"No"| DirectAuction["1. Query Kevel Decision API<br/>(Alldare Direct Brand Campaigns)"]
+
+    DirectAuction --> Result{"Kevel Decision Result"}
+    Result -->|"Winning Direct Ad ($10–$30 CPM)"| RenderDirect["Render Native Direct Ad Card"]
+    Result -->|"No Direct Fill"| Fallback["2. Query EthicalAds API<br/>(Privacy Remnant Network)"]
+
+    Fallback --> EthResult{"EthicalAds Result"}
+    EthResult -->|"Contextual Ad ($1.50–$3.00 CPM)"| RenderEth["Render Native Ethical Ad Card"]
+    EthResult -->|"No Fill"| Collapse["Collapse Ad Slot"]
+```
+
+### 3.1 Primary Ad Infrastructure: Kevel (Direct Brand Sales)
+
+- **Role:** API-first ad decision engine powering Alldare's direct sales network.
+- **CPM Target:** **$10.00 – $30.00+ CPM**.
+- **Privacy Standard:** Requests send only coarse geolocation (`country/region`) and content hashtags (`["#basketball", "#tech"]`). Zero user PII or persistent tracking IDs are shared.
+
+### 3.2 Fallback Ad Network: EthicalAds (Remnant Contextual Fill)
+
+- **Role:** Privacy-respecting ad network providing developer and tech advertisers.
+- **CPM Target:** **$1.50 – $3.00 CPM**.
+- **Privacy Standard:** 100% contextual matching. Zero cookies, zero device fingerprinting, zero user tracking.
+
+---
+
+### 3.3 Ad Infrastructure Alternatives & Recommendation Matrix
+
+
+| Ad Infrastructure Provider                 | Architecture Type        | Monthly SaaS Cost                           | Evaluation & Strategic Recommendation                                                                                                                                         |
+| :----------------------------------------- | :----------------------- | :------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AdButler (Recommended Launch SaaS)**     | Commercial REST API SaaS | **$149 / month** (Up to 1M impressions)     | **Recommended Launch SaaS Provider.** 40–70% cheaper than Kevel ($250–$500/mo). Fast JSON decision API with native feed ad support.                                         |
+| **Custom In-House Engine (`alldare-ads`)** | Native Microservice      | **$0 SaaS Fees**                            | **Recommended Long-Term Target (Phase 3).** Replaces all third-party ad server SaaS fees with a native second-price auction in DragonflyDB (see `docs/ad_auction_design.md`). |
+| **EthicalAds (Recommended Remnant Fill)**  | Contextual Ad Network    | **$0 / month** (Pays Alldare 70% rev-share) | **Recommended Remnant Network.** Fills unsold ad slots with privacy-clean contextual ads ($1.50–$3.00 CPM).                                                                  |
+| **Kevel (Adzerk)**                         | Commercial REST API SaaS | $250 – $500+ / month                       | Viable SaaS alternative to AdButler, but has a higher starter tier price.                                                                                                     |
+| **Revive Adserver**                        | Open-Source Self-Hosted  | $0 / month (PHP/MySQL)                      | Requires separate PHP server maintenance; less ideal for Java microservices mesh.                                                                                             |
+| **Google Ad Manager (GAM)**                | Big Tech Enterprise      | Free up to 90M impressions                  | **Not Recommended.** Conflicts with Alldare's privacy brand due to heavy third-party user tracking.                                                                           |
+
+---
+
+## 4. Creator Revenue & Monetization Engine
+
+Creators earn money through two distinct channels:
+
+### 4.1 Channel 1: Direct Ad Revenue Sharing (55% Creator Cut)
+
+When ads are served alongside or within a creator's posts, the ad revenue is **directly attributed** to that specific creator. High-CPM niches (e.g. tech, finance, lifestyle) earn higher ad rates directly for the creator.
+
+$$
+\text{Earnings}_{ad, i} = 0.55 \times \sum_{p \in P_i} \text{AdRevenue}(p)
+$$
+
+- **Creator Share:** **55%** of gross ad revenue generated by their posts (matching the YouTube partner benchmark).
+- **Platform Share:** **45%** for hosting, video streaming, CDN, and infrastructure costs.
+
+### 4.3 Channel 3: Original Audio Monetization & Derivative Sound Revenue Splitting
+
+Alldare empowers musicians, podcasters, voice actors, and creators to monetize original audio tracks and sound bytes. When other users create posts using a creator's original audio track, the generated revenue is **automatically split between the post creator and the original audio author**.
+
+```mermaid
+flowchart TD
+    PostWithAudio["Post B (Video Creator) Uses Original Sound from Creator A"] --> RevGenerated["Post B Generates $100 Gross Ad/Sub Revenue"]
+    RevGenerated --> SplitCalculation{"Revenue Split Engine"}
+
+    SplitCalculation -->|"35% Visual Share"| VideoCreator["Visual Post Creator B: $35.00"]
+    SplitCalculation -->|"20% Audio Share"| AudioAuthor["Original Audio Author A: $20.00"]
+    SplitCalculation -->|"45% Platform Share"| PlatformCut["Alldare Platform Cut: $45.00"]
+```
+
+#### Derivative Audio Revenue Split Formula:
+
+$$\text{Earnings}_{\text{video creator}} = 0.35 \times \text{GrossRevenue}(p)$$
+
+$$\text{Earnings}_{\text{audio author}} = 0.20 \times \text{GrossRevenue}(p)$$
+
+- **Visual Content Creator Share (35%):** Awarded to the creator who produced the video, animation, or visual post.
+- **Original Audio Author Share (20%):** Awarded to the original author of the sound track, song, or voice clip.
+- **Combined Creator Share:** **55%** total creator payout pool (maintaining the platform's 55/45 macro split).
+- **Platform Share (45%):** Retained by Alldare for media encoding, audio fingerprinting, S3 storage, and CDN distribution.
+
+---
+
+## 5. View Verification & Anti-Fraud Engine (`alldare-statistics`)
+
+To prevent bot networks, click farms, and rapid loop scrolling from diluting payouts:
+
+
+| Verification Metric   | Required Rule                                                    | Invalid Event Action             |
+| :-------------------- | :--------------------------------------------------------------- | :------------------------------- |
+| **Watch Duration**    | Minimum**3.0 continuous seconds** of playback/viewing.           | Discarded (Fast scroll past).    |
+| **Viewport Coverage** | Minimum**50% of post container** visible in active viewport.     | Discarded (Off-screen playback). |
+| **Deduplication**     | Maximum**1 view per unique user IP/hash per 24 hours** per post. | Deduplicated to 1 count.         |
+| **Bot Detection**     | User-agent, IP velocity, and datacenter IP filters.              | Excluded from earnings.          |
+
+---
+
+## 6. Creator Payout Cadences & Schedule Mechanics (`alldare-financial`)
+
+Alldare supports flexible payout cadences (**Weekly** or **Bi-Monthly**), using a **Rolling 5-Day Fraud Detection & Ad Clearing Buffer**:
+
+```mermaid
+flowchart LR
+    Phase1["Days 1–7<br/>Content Engagement & Ad Tracking"] --> Phase2["Days 8–12<br/>5-Day Fraud Reconciliation & Ad Clearing"]
+    Phase2 --> Phase3["Day 13 (Friday)<br/>Automated Payout via Stripe Connect"]
+```
+
+### 6.1 Cadence Comparison & Decision Matrix
+
+
+| Dimension                 | **Weekly Cadence (Recommended)**           | **Bi-Monthly Cadence (1st & 15th)** | **Monthly Cadence (Legacy)**    |
+| :------------------------ | :----------------------------------------- | :---------------------------------- | :------------------------------ |
+| **Window Duration**       | Rolling 7-Day Window (Mon – Sun)          | 1st–15th & 16th–End of Month      | 1st to Last day of month        |
+| **Reconciliation Buffer** | 5 Days (Days 8–12)                        | 5 Days (16th–20th / 1st–5th)      | 5 Days (1st–5th of next month) |
+| **Disbursement Date**     | **Every Friday** (Day 13)                  | **21st & 6th** of every month       | **10th** of following month     |
+| **Creator Retention**     | **Industry-leading competitive advantage** | **Very High**                       | Standard (YouTube benchmark)    |
+| **Fraud Exposure**        | **Capped at 7 Days**                       | Capped at 15 Days                   | Up to 30 Days                   |
+| **Minimum Payout**        | **$25.00**                                 | **$25.00**                          | $50.00                          |
+
+### 6.2 Working Capital Float Calculation
+
+Because external ad networks (EthicalAds) settle payouts on Net-30 terms while Alldare pays creators weekly (Net-12), Alldare fronts an 18-day gap ($\frac{18 \text{ days}}{7 \text{ days}} = 2.57 \text{ weekly cycles}$):
+
+$$
+\text{Required Cash Float} = \text{Active Creators } (N) \times \text{Avg Weekly Payout } (E) \times \mathbf{2.57}
+$$
+
+- **10 Creators:** ~$1,927 float required.
+- **50 Creators:** ~$9,637 float required.
+- *Note:* Alldare+ Subscription revenue and Kevel direct ads require **$0 float** (clears into bank account in 2 days).
+
+---
+
+## 7. PostgreSQL Data Model (`alldare-financial`)
+
+```sql
+-- Creator Monetization Enrollment Accounts
+CREATE TABLE creator_accounts (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    profile_id              UUID NOT NULL UNIQUE,          -- ref to alldare-profiles
+    stripe_account_id       VARCHAR(100),                  -- Stripe Connect ID (acct_...)
+    status                  VARCHAR(20) NOT NULL DEFAULT 'pending_kyc'
+                            CHECK (status IN ('pending_kyc','active','suspended','rejected')),
+    payout_currency         VARCHAR(3) NOT NULL DEFAULT 'USD',
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Revenue Cycles & Subscription Pool Snapshots
+CREATE TABLE monthly_revenue_cycles (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    billing_period          DATE NOT NULL UNIQUE,          -- e.g. 2026-07-01
+    gross_ad_revenue        NUMERIC(12,4) NOT NULL,
+    gross_sub_revenue       NUMERIC(12,4) NOT NULL,
+    net_sub_revenue         NUMERIC(12,4) NOT NULL,
+    sub_pool_amount         NUMERIC(12,4) NOT NULL,        -- 55% of net_sub_revenue
+    total_subscriber_views  BIGINT NOT NULL,
+    subscriber_view_rate    NUMERIC(8,4) NOT NULL,         -- pool per subscriber view
+    status                  VARCHAR(20) NOT NULL DEFAULT 'calculating'
+                            CHECK (status IN ('calculating','finalized','disbursed')),
+    finalized_at            TIMESTAMPTZ
+);
+
+-- Original Audio Tracks & Fingerprints
+CREATE TABLE audio_tracks (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    original_post_id        UUID NOT NULL,                 -- ref to alldare-posts
+    author_profile_id       UUID NOT NULL,                 -- ref to alldare-profiles
+    title                   VARCHAR(255) NOT NULL,
+    fingerprint_hash        VARCHAR(128) NOT NULL,
+    usage_count             BIGINT NOT NULL DEFAULT 0,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Individual Creator Earnings Breakdown per Cycle
+CREATE TABLE creator_cycle_earnings (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    creator_account_id      UUID NOT NULL REFERENCES creator_accounts(id),
+    cycle_id                UUID NOT NULL REFERENCES monthly_revenue_cycles(id),
+    direct_ad_revenue       NUMERIC(12,4) NOT NULL DEFAULT 0.0000, -- gross ad rev on posts
+    creator_ad_share        NUMERIC(12,4) NOT NULL DEFAULT 0.0000, -- 55% direct or 35% visual
+    audio_royalty_share     NUMERIC(12,4) NOT NULL DEFAULT 0.0000, -- 20% audio author share
+    subscriber_views        BIGINT NOT NULL DEFAULT 0,
+    creator_sub_share       NUMERIC(12,4) NOT NULL DEFAULT 0.0000, -- sub pool payout
+    total_earnings          NUMERIC(12,4) NOT NULL DEFAULT 0.0000, -- ad_share + audio_share + sub_share
+    stripe_transfer_id      VARCHAR(100),
+    status                  VARCHAR(20) NOT NULL DEFAULT 'pending'
+                            CHECK (status IN ('pending','processing','paid','failed','rolled_over')),
+    paid_at                 TIMESTAMPTZ
+);
+
+CREATE INDEX idx_earnings_creator ON creator_cycle_earnings(creator_account_id, cycle_id);
+CREATE INDEX idx_audio_author ON audio_tracks(author_profile_id);
+```
+
+---
+
+## 8. Non-Creator "Viral Escrow" & Retroactive Monetization System
+
+### 8.1 The Problem on Traditional Platforms
+
+On legacy platforms (TikTok, YouTube), if a standard non-monetized user posts a video that goes viral, all ad revenue generated *before* they apply and get approved is kept 100% by the platform. The user makes $0 off their viral moment unless they were already enrolled in advance.
+
+---
+
+### 8.2 Alldare's "Retroactive Viral Escrow" Solution
+
+Alldare solves this with an **Automated Retroactive Viral Escrow Engine**:
+
+```mermaid
+flowchart TD
+    ViralPost["Non-Creator Posts Content"] --> Engagement["Post Crosses Viral Threshold<br/>(e.g., 10,000 Verified Views / $25+ Ad Rev)"]
+    Engagement --> Escrow["1. System Tracks Earnings into<br/>Retroactive Escrow Account"]
+    Escrow --> PushNotif["2. Send Instant Push Notification:<br/>'🔥 Your post is viral! You earned $450.00'"]
+
+    PushNotif --> UserChoice{"User Action (60-Day Window)"}
+    UserChoice -->|"Completes 2-min Setup (Stripe)"| Release["3. Immediate Escrow Release<br/>Disbursed on Next Cycle!"]
+    UserChoice -->|"Ignores Notification (>60 Days)"| Expire["4. Unclaimed Escrow Expired<br/>Rolled into Creator Pool"]
+```
+
+---
+
+### 8.3 System Mechanics & User Experience
+
+1. **Automatic Escrow Activation:**
+   When any post created by a non-monetized user reaches **10,000 verified views** or generates **$25.00+ in direct ad revenue**, `alldare-statistics` automatically starts accruing their 55% direct ad revenue share into an **Escrow Ledger Account**.
+2. **Viral Push Notification:**
+   The user receives an in-app system notification and push notification:
+   > *"🔥 **Your post is going viral!** You've already earned **$142.50**. Tap here to link your bank account and claim your payout!"*
+   >
+3. **60-Day Claim Window:**
+   The user has a **60-day window** to complete the 2-minute Stripe Connect Express onboarding flow.
+4. **Retroactive Disbursement:**
+   Upon successful Stripe onboarding, **100% of the accumulated escrow balance** is released and disbursed on the very next payout cycle.
+5. **Expired Fund Recirculation:**
+   If the user fails to claim their funds after 60 days, the unclaimed escrow is rolled into the general Creator Subscription Pool, enriching active platform creators.
+
+---
+
+### 8.4 Database Schema Additions (`alldare-financial`)
+
+```sql
+-- Non-Creator Viral Escrow Balances
+CREATE TABLE viral_escrow_balances (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    profile_id              UUID NOT NULL UNIQUE,          -- ref to alldare-profiles
+    accumulated_amount      NUMERIC(12,4) NOT NULL DEFAULT 0.0000,
+    first_viral_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at              TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '60 days'),
+    status                  VARCHAR(20) NOT NULL DEFAULT 'accruing'
+                            CHECK (status IN ('accruing','claimed','expired')),
+    claimed_at              TIMESTAMPTZ,
+    creator_account_id      UUID REFERENCES creator_accounts(id)
+);
+
+CREATE INDEX idx_escrow_profile ON viral_escrow_balances(profile_id, status);
+```
+
+---
+
+## 9. Dedicated E-Commerce Microservice (`alldare-commerce`)
+
+E-Commerce functionality is decoupled into a dedicated microservice: **`alldare-commerce`**. It supports a **Dual E-Commerce Operating Model**: syncing with creators' external stores (Shopify, WooCommerce, Gumroad) OR providing a native out-of-the-box storefront powered by an off-the-shelf headless engine (**MedusaJS**).
+
+```mermaid
+flowchart TD
+    Creator["Creator Onboarding"] --> StrategyChoice{"Creator E-Commerce Setup"}
+
+    subgraph "Model A: External Store Synchronization & Order Routing"
+        StrategyChoice -->|"Existing Store"| ExtStore["External Store (Shopify / WooCommerce / Gumroad)"]
+        ExtStore --> SyncCatalog["1. Sync Products & Live Inventory via Webhooks"]
+        SyncCatalog --> InAppPurchaseA["2. Customer Buys in Alldare Feed"]
+        InAppPurchaseA --> RouteOrder["3. Route Order API to External Store for Fulfillment"]
     end
 
-    subgraph "Users worth most to advertisers"
-        E["Tech‑savvy (high income)"]
-        F["Higher income (premium CPMs)"]
-        G["Hard to reach (scarce = expensive)"]
-        H["Already avoiding ads"]
+    subgraph "Model B: Native Platform Storefront (MedusaJS)"
+        StrategyChoice -->|"No Existing Store"| NativeMedusa["Alldare Native Storefront (MedusaJS Engine)"]
+        NativeMedusa --> DigitalDeliv["Digital File Downloads (via alldare-media)"]
+        NativeMedusa --> PrintMerch["On-Demand Merch Fulfillment (Printful API)"]
+        DigitalDeliv & PrintMerch --> InAppPurchaseB["Customer Buys in Alldare Feed"]
     end
 
-    A -.->|"same people"| E
-    B -.->|"same people"| F
-    C -.->|"same people"| G
-    D -.->|"same people"| H
+    InAppPurchaseA & InAppPurchaseB --> FinancialStream["Emit Redis Event stream:commerce:orders"]
+    FinancialStream --> FIN["alldare-financial (95% Creator / 5% Platform Split)"]
 ```
 
-> [!IMPORTANT]
-> Because of adverse selection, the subscription price must be set above the **average** ARPU — closer to what the most valuable users generate. Pricing at or below average ARPU means every subscriber costs you money.
+---
+
+### 9.1 Dual Operating Model Specifications
+
+#### Model A: External Store Synchronization & Automated Order Routing
+For established creators with existing e-commerce infrastructure (Shopify, WooCommerce, BigCommerce, Gumroad):
+1. **Catalog & Inventory Sync:** `alldare-commerce` subscribes to external store webhooks (`product.updated`, `inventory.level_changed`) to maintain real-time inventory levels and price parity on Alldare.
+2. **Automated Order Routing:** When a customer completes checkout on Alldare, `alldare-commerce` calls the creator's external API (`POST /admin/api/orders.json` on Shopify) to place the order directly into the creator's existing store dashboard, allowing their existing fulfillment team/warehouse to ship the product without changing their workflow.
+3. **Live Stock Verification:** Before displaying "Buy Now" on in-feed product cards, `alldare-commerce` performs a lightweight live stock check to prevent overselling out-of-stock items.
+
+#### Model B: Native Platform Storefront (Powered by MedusaJS)
+For creators without an existing online store, `alldare-commerce` runs a containerized **MedusaJS (Node.js/PostgreSQL)** headless e-commerce instance:
+1. **Digital Downloads:** Instant automated download delivery of ebooks, video courses, LUTs, and audio presets (stored securely in `alldare-media` S3 storage with temporary pre-signed download tokens).
+2. **On-Demand Merch Fulfillment:** Direct API integration with print-on-demand services (Printful, Gelato) so t-shirts, hoodies, and stickers are printed and shipped automatically upon purchase.
+3. **Services & Bookings:** 1-on-1 consultations and custom video shoutout requests.
 
 ---
 
-## 5. Subscription Tier Design
+### 9.2 Off-the-Shelf Headless E-Commerce Evaluation Matrix
 
-### Recommended tiers
-
-| Tier | Monthly | Annual (save ~17%) | What's included |
-|------|---------|-------------------|-----------------|
-| **Free** | $0 | $0 | Full platform access, ads in feed |
-| **Alldare+** | **$7.99/mo** | **$79.99/yr** | Ad‑free experience, subscriber badge, early access to new features |
-| **Alldare Pro** (creators) | **$14.99/mo** | **$149.99/yr** | Everything in Alldare+ plus analytics dashboard, verified badge, priority support, extended upload limits |
-
-### Pricing rationale
-
-| Factor | Reasoning |
-|--------|-----------|
-| **Above break‑even for ~70% of users** | At $96/yr, exceeds the ad revenue of most users — only the top ~30% are a net loss |
-| **Below the psychological $10 barrier** | $7.99 feels accessible; $9.99+ triggers significantly more hesitation |
-| **Competitive positioning** | Cheaper than YouTube Premium ($14), X Premium+ ($16), Meta ad‑free ($13) |
-| **Annual discount drives retention** | $79.99/yr locks users in, reduces churn, improves cash flow predictability |
-| **Room to increase later** | Starting lower and raising price is far easier than starting high and cutting |
-| **Pro tier captures creator willingness to pay** | Creators derive income from the platform — they'll pay more for tools that help them grow |
-
-### Regional pricing
-
-| Region | Alldare+ monthly | Alldare+ annual | Rationale |
-|--------|-----------------|-----------------|-----------|
-| **US / Canada** | $7.99 | $79.99 | Base pricing |
-| **Western Europe / UK / AU** | €7.99 / £6.99 | €79.99 / £69.99 | Approximate parity |
-| **Latin America** | $2.99 | $29.99 | Lower purchasing power, lower ad CPMs |
-| **India / Southeast Asia** | $1.99 | $19.99 | Very low ad CPMs ($3–8 ARPU); subscription still exceeds ad value |
-| **Sub‑Saharan Africa** | $0.99 | $9.99 | Ad revenue is minimal; any subscription revenue is a win |
-
-### Family plan (future consideration)
-
-| Plan | Price | Members | Per‑member cost |
-|------|-------|---------|-----------------|
-| **Alldare+ Family** | $12.99/mo | Up to 5 | $2.60/member |
-
-Higher total revenue, broader adoption, lower per‑user cost. Standard practice across streaming services.
+| Headless E-Commerce Solution | Architecture & Tech Stack | Licensing & Hosting | Evaluation & Suitability for Alldare |
+| :--- | :--- | :--- | :--- |
+| **MedusaJS (Recommended Native Engine)** | **Node.js / TypeScript + PostgreSQL + Redis.** 100% Headless API-first architecture. | Open-Source (MIT). Self-hosted in container stack. | **Recommended Native Engine for Model B.** Native multi-vendor support, digital file delivery, out-of-the-box Stripe webhooks, and native Redis event publishing. |
+| **Shopify / WooCommerce APIs (Recommended Bridge)** | **Shopify Storefront GraphQL API & WooCommerce REST API.** | External SaaS / Webhook Bridge. | **Recommended External Bridge for Model A.** Allows creators to keep their existing fulfillment workflows while selling natively inside Alldare. |
+| **Saleor E-Commerce** | **Python / Django + PostgreSQL + GraphQL API.** High-performance headless engine. | Open-Source (BSD-3). Self-hosted or Cloud. | **Strong Alternative.** Ultra-fast GraphQL API for Angular Web and KMP Mobile clients. |
+| **Custom Java Spring Boot** | Custom Spring Boot 4.x / Java 25 microservice. | In-House Codebase. | High engineering overhead compared to leveraging MedusaJS/Shopify APIs. |
 
 ---
 
-## 6. Conversion Rate Projections
+### 9.3 Event-Driven Financial Integration (`stream:commerce:orders`)
 
-### Industry benchmarks
-
-| Platform | Paid users / Total users | Notes |
-|----------|-------------------------|-------|
-| YouTube Premium | ~4% | Includes YouTube Music bundle |
-| Spotify | ~60% | Audio ads are uniquely disruptive |
-| X / Twitter Premium | <1% | Low perceived value |
-| Typical social app | **2–5%** | Realistic target range |
-
-### Revenue projections
-
-#### Subscription revenue only
-
-| Active users | Conversion | Subscribers | Monthly price | Annual sub revenue |
-|-------------|-----------|-------------|---------------|-------------------|
-| 100K | 3% | 3,000 | $7.99 | **$288K** |
-| 1M | 3% | 30,000 | $7.99 | **$2.9M** |
-| 10M | 4% | 400,000 | $7.99 | **$38.3M** |
-| 50M | 4% | 2,000,000 | $7.99 | **$191.8M** |
-
-#### Combined revenue (ads + subscriptions) — US users
-
-| Active users | Ad revenue (free tier, 96–97%) | Subscription revenue (3–4%) | **Total** |
-|-------------|-------------------------------|----------------------------|-----------|
-| 100K | $3.9M | $288K | **$4.2M** |
-| 1M | $38.8M | $2.9M | **$41.7M** |
-| 10M | $384M | $38.3M | **$422M** |
-| 50M | $1.92B | $191.8M | **$2.1B** |
-
-> [!NOTE]
-> Subscription revenue adds approximately **7–10% on top of ad revenue**. It's additive, not a replacement. The primary value of subscriptions is diversifying revenue and deepening user commitment, not replacing ads.
-
----
-
-## 7. Strategies to Increase Subscription Conversion
-
-| Strategy | How it works | Expected impact |
-|----------|-------------|-----------------|
-| **Ad load escalation** | Gradually increase ad frequency for free users over time (1‑in‑6 posts → 1‑in‑3). More ads = more motivation to subscribe. | Proven by Instagram, YouTube. Primary conversion driver. |
-| **Premium feature bundling** | Ad removal alone is a weak sell. Bundle with features people actually want: analytics, exclusive content, badges. | Increases perceived value without increasing cost. |
-| **Free trial** | Give new users 7 days ad‑free. Once experienced, going back feels worse (loss aversion). | YouTube Premium's #1 conversion tool. |
-| **Creator revenue share** | "Your subscription directly supports creators you follow." Creates emotional buy‑in beyond just removing ads. | Twitch / Patreon model — strong in creator‑driven platforms. |
-| **Annual discount** | 15–17% off for annual billing. Locks users in, reduces churn, improves cash flow. | Industry standard. Churn drops significantly on annual plans. |
-| **Degraded ad experience over time** | New users see fewer ads (great first impression). Ad load gradually increases with tenure. Long‑tenured users are more invested and more likely to convert. | Must be subtle — aggressive implementation damages retention. |
-| **Social proof** | "12 creators you follow recommend Alldare+" — leverage creator endorsements. | Effective for community‑driven platforms. |
-
----
-
-## 8. The Privacy‑First Advantage
-
-### Unique brand positioning
-
-Alldare's E2EE messaging and privacy posture create a monetization angle that ad‑dependent platforms cannot credibly claim:
-
-> *"We don't sell your data. We don't track you across the web. Your messages are end‑to‑end encrypted — we can't read them even if we wanted to. If you want an ad‑free experience, pay us directly and we'll remove all ads. If you prefer the free tier, ads are targeted using only your on‑platform activity — never sold to third parties."*
-
-### Why this matters for subscription conversion
-
-| Platform | Can credibly claim "we don't sell your data"? | Ad‑free tier price |
-|----------|----------------------------------------------|-------------------|
-| Meta | ❌ No (extensive cross‑site tracking) | €12.99/mo (EU‑forced) |
-| X | ⚠️ Partially (reduced tracking) | $16/mo |
-| TikTok | ❌ No (ByteDance data concerns) | N/A |
-| **Alldare** | ✅ Yes (E2EE, on‑platform signals only) | **$7.99/mo** |
-
-Privacy‑conscious users — who are disproportionately high‑income and high‑value — are more likely to pay for a platform that aligns with their values. The E2EE brand isn't just a feature; it's a **trust premium** that justifies subscription pricing.
-
-### On‑platform‑only ad targeting
-
-Even for free users, Alldare's ad targeting should be limited to **on‑platform signals only**:
-
-| Signal used for targeting | Allowed |
-|--------------------------|---------|
-| Content engagement (likes, follows, watch time) | ✅ |
-| Profile demographics (age, location) | ✅ |
-| Hashtag and topic interest | ✅ |
-| Device type and OS | ✅ |
-| Off‑platform browsing (tracking pixels) | ❌ |
-| Cross‑app tracking (SDK/fingerprinting) | ❌ |
-| Contact list / social graph selling | ❌ |
-| Message content (E2EE — technically impossible) | ❌ |
-
-This is a **competitive moat**. As Apple ATT and Google Privacy Sandbox continue restricting cross‑app tracking, platforms that already rely only on on‑platform signals (like Alldare) will be less disrupted than platforms dependent on third‑party data.
-
----
-
-## 9. Implementation Considerations
-
-### Service architecture
-
-Ad management and subscription billing would require new services:
-
-| Service | Responsibility |
-|---------|---------------|
-| **`alldare-ads`** (future) | Campaign management, auction engine, ad delivery, pacing, measurement |
-| **`alldare-billing`** (future) | Subscription management, payment processing (Stripe / Play Store / App Store), invoicing |
-| **`alldare-auth`** (existing) | Store subscription status as part of user claims in JWT |
-
-### Subscription status in the platform
+When an order is completed (via either Model A or Model B), `alldare-commerce` emits a Redis Stream event:
 
 ```
-# DragonflyDB — fast lookup for ad‑serving decisions
-HSET subscription:{userId}
-    tier           "plus"          # "free", "plus", "pro"
-    expires_at     1756684800      # Unix timestamp
-    billing_cycle  "annual"        # "monthly", "annual"
-
-# Check before serving an ad:
-# IF subscription:{userId}.tier != "free" → skip ad slot
+XADD stream:commerce:orders *
+    order_id            <uuid>
+    creator_account_id  <uuid>
+    customer_profile_id <uuid>
+    product_id          <uuid>
+    fulfillment_mode    "external_shopify"   # external_shopify | native_digital | native_pod
+    gross_amount        49.99
+    currency            "USD"
+    payment_processor   "stripe"
+    transaction_ref     "ch_3M0000000000000000"
+    completed_at        "2026-07-31T09:17:41Z"
 ```
 
-### Payment platforms
-
-| Channel | Payment processor | Revenue share |
-|---------|------------------|---------------|
-| Web (direct) | **Stripe** | 2.9% + $0.30 per transaction |
-| Android (Play Store) | Google Play Billing | 15% (first $1M), then 30% |
-| iOS (App Store) | Apple In‑App Purchase | 15% (first $1M), then 30% |
-
-> [!WARNING]
-> Apple and Google take a 15–30% cut on in‑app subscriptions. At $7.99/mo, Apple takes $1.20–$2.40. Consider offering a discount for web‑direct signups to incentivize bypassing app store billing. (Note: Apple's policies around this are evolving — legal review needed.)
+#### Consumer Worker (`alldare-financial`):
+Upon receiving `stream:commerce:orders`, `alldare-financial`:
+1. Calculates the **95% Creator Share** ($47.49) and **5% Platform Transaction Fee** ($2.50).
+2. Updates `creator_accounts.accumulated_balance` in PostgreSQL.
+3. Schedules automatic payout disbursement on the next weekly/bi-monthly payout cycle via Stripe Connect.
 
 ---
 
-## 10. Open Questions & Future Decisions
+### 9.3 In-Content Creator Advertising & Product Tagging
 
-| # | Question | Options | Notes |
-|---|----------|---------|-------|
-| 1 | **Ad‑free only, or bundle with features?** | (a) Ad removal only. (b) Bundle with badge, analytics, early access. | Recommend (b) — features increase perceived value and conversion. |
-| 2 | **Creator revenue share from subscriptions?** | Allocate a portion of each subscription to creators the user follows. | Builds loyalty. Twitch model. Complex to implement. |
-| 3 | **Regional pricing from launch?** | (a) Single global price. (b) Tiered by region. | Recommend (b) — $7.99 is too much for India but too little for Switzerland. |
-| 4 | **Family plan at launch?** | (a) Launch with individual only. (b) Include family plan from day one. | Recommend (a) — add family plan once there's demand signal. |
-| 5 | **Free trial duration?** | 3 days, 7 days, or 14 days? | 7 days is the industry standard. Long enough to build habit, short enough to drive urgency. |
-| 6 | **Ad load for free tier?** | 1 ad per 6 posts? 1 per 4? 1 per 3? | Start at 1‑in‑6, increase over time as the platform matures. |
-| 7 | **Do subscribers still see sponsored creator content?** | Sponsored posts from creators a user follows are native content, not display ads. | Likely yes — creators need to monetize. But label clearly. |
-| 8 | **Subscription as gift?** | Allow users to gift Alldare+ to friends? | Good growth mechanic. Low priority for v1. |
-| 9 | **Student / nonprofit discount?** | 50% off for verified students? | Builds long‑term loyalty. Standard practice (Spotify, GitHub, etc.). |
-| 10 | **Refund policy?** | Pro‑rata refund, or no refunds on annual plans? | App store policies may dictate this. Web‑direct can be more flexible. |
+Creators can incorporate self-promotions, sponsored products, and merchandise tags directly into their content:
+
+1. **Interactive Post Product Cards:** Creators attach product stickers/tags to their posts. An interactive **"Shop Product"** or **"View Sponsor"** card renders directly below the post media.
+2. **Organic In-Video Promotion:** Creators can talk about their products or sponsors inside their videos.
+3. **Direct Profile Storefront Tab:** A dedicated **"Shop"** tab appears on the creator's profile (`alldare-profiles`), showcasing their product catalog.
 
 ---
 
-## 11. Privacy‑Aligned Ad Network Integration
+### 9.4 Policy Alignment with `Alldare+` Subscribers
 
-### Core principle
+| Ad / Promotion Type | Free Tier Users | `Alldare+` Subscribers ($4.99/mo) | Rationale |
+| :--- | :--- | :--- | :--- |
+| **Third-Party Programmatic Ads** (Kevel / EthicalAds) | **Visible in Feed** | **100% Filtered Out (Hidden)** | Subscribers pay $4.99/mo to skip network advertising. |
+| **Creator Organic Self-Promotion & Merch** | **Visible in Feed** | **Visible in Feed** | Creators retain the right to promote their own products, merch, and direct sponsors to their audience. |
+| **Tagged Product Cards & Shop Buttons** | **Visible & Interactive** | **Visible & Interactive** | Allows `Alldare+` subscribers to purchase creator products seamlessly. |
 
-Alldare's E2EE messaging and privacy‑first brand identity impose a constraint on ad monetisation: **user data must never leave the platform to feed an external behavioural targeting engine**. All ad targeting must be based on on‑platform signals only, and any external network integration must be strictly contextual.
+---
 
-### Ad network tier classification
+### 9.5 Database Schemas (`alldare-commerce` & `alldare-financial`)
 
-| Tier | Networks | Data practices | Suitable for Alldare? |
-|------|----------|---------------|----------------------|
-| **Tier 1 — Genuinely privacy‑respecting** | Kevel (Adzerk), EthicalAds, Carbon Ads, Brave Ads | No user profiling, no cross-app tracking, contextual or on-device only | ✅ Yes |
-| **Tier 2 — Contextual mode available** | Google AdSense/AdMob (contextual‑only), Microsoft Advertising (Xandr), Amazon Publisher Services | Behavioural by default but support a clean contextual mode | ✅ Conditionally (contextual mode only, contractually enforced) |
-| **Tier 3 — Not acceptable** | Meta Audience Network, AppLovin MAX (behavioural), Unity Ads, IronSource | Extensive cross-app tracking, device fingerprinting, behavioural profiling | ❌ No — contradicts brand promise |
+```sql
+-- Database Schema for alldare-commerce
+CREATE TABLE commerce_products (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    creator_profile_id      UUID NOT NULL,                 -- ref to alldare-profiles
+    title                   VARCHAR(255) NOT NULL,
+    description             TEXT,
+    price                   NUMERIC(10,2) NOT NULL,
+    currency                VARCHAR(3) NOT NULL DEFAULT 'USD',
+    product_type            VARCHAR(30) NOT NULL DEFAULT 'digital'
+                            CHECK (product_type IN ('digital','physical','service','external')),
+    external_url            VARCHAR(500),                  -- e.g. Shopify/Gumroad link
+    digital_asset_id        UUID,                          -- Digital file download (ref to alldare-media)
+    status                  VARCHAR(20) NOT NULL DEFAULT 'active'
+                            CHECK (status IN ('active','archived','out_of_stock')),
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
-### Primary recommendation: Kevel (Adzerk)
+-- Database Schema for alldare-financial (Commerce Ledger Events)
+CREATE TABLE commerce_order_ledgers (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id                UUID NOT NULL UNIQUE,          -- ref to alldare-commerce order
+    creator_account_id      UUID NOT NULL REFERENCES creator_accounts(id),
+    gross_amount            NUMERIC(12,4) NOT NULL,
+    creator_share           NUMERIC(12,4) NOT NULL,        -- 95% of gross_amount
+    platform_fee            NUMERIC(12,4) NOT NULL,        -- 5% of gross_amount
+    stripe_charge_id        VARCHAR(100),
+    status                  VARCHAR(20) NOT NULL DEFAULT 'settled'
+                            CHECK (status IN ('pending','settled','refunded')),
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
-Kevel is an **API-first ad infrastructure platform** — it provides the auction engine, ad delivery, targeting, reporting, and billing tooling, but you own all the data. No user signals leave Alldare's systems.
-
-| Property | Value |
-|----------|-------|
-| **Model** | API as a service — you build Alldare's own ad network on their stack |
-| **Data sharing** | Zero — Alldare retains full ownership of all user data |
-| **Targeting** | You define the targeting logic using your own on-platform signals |
-| **Revenue share** | None — Kevel charges a platform fee, not a revenue percentage |
-| **Used by** | Reddit, Strava, Yelp, Ticketmaster |
-| **Privacy posture** | Alldare can truthfully state "we do not share your data with ad networks" |
-
-#### How Kevel integrates
-
-```
-User opens feed
-      │
-      ▼
-Alldare ad server calls Kevel Decision API:
-  POST https://e-{networkId}.adzerk.net/api/v2
-  {
-    "placements": [{ "adTypes": [5], "zoneIds": [123] }],
-    "user": { "key": "hashed-user-id" },         ← opaque ID only
-    "keywords": ["basketball", "sneakers"],        ← on-platform content signals
-    "properties": { "region": "US", "device": "mobile" }
-  }
-
-      │
-      ▼
-Kevel runs auction against Alldare's own advertiser campaigns
-Returns winning creative + click URL
-
-      │
-      ▼
-Alldare renders ad — no external JS, no third-party pixels
+CREATE INDEX idx_products_creator ON commerce_products(creator_profile_id, status);
+CREATE INDEX idx_commerce_ledger_creator ON commerce_order_ledgers(creator_account_id, status);
 ```
 
-Kevel never receives: real user ID, profile data, interests from external sources, or any cross-session behavioural data beyond what Alldare chooses to include.
-
-### Secondary fill: EthicalAds
-
-When Kevel has no fill (no campaign matches the context), fall back to EthicalAds:
-
-| Property | Value |
-|----------|-------|
-| **Targeting** | Contextual only — matched to content keywords, no user data |
-| **Audience** | Developer / tech-oriented (good fit if Alldare attracts a tech-savvy user base) |
-| **Revenue** | ~$1.50–3.00 CPM |
-| **Integration** | Simple JavaScript snippet (web) or API call (mobile) |
-| **Privacy** | No cookies, no fingerprinting, no user profiles — period |
-
-### Contextual signal strategy
-
-Since Alldare's targeting is contextual, the quality of contextual signals directly determines CPM. Signals to pass to Kevel:
-
-| Signal | Source | Example |
-|--------|--------|---------|
-| **Content hashtags** | Post tags in the feed slot context | `["#basketball", "#nba"]` |
-| **Content category** | Inferred from hashtag taxonomy | `"sports"` |
-| **User region** | Coarse geolocation (country / state) | `"US/CA"` |
-| **Device type** | Mobile / tablet / desktop | `"mobile"` |
-| **Time of day** | Local hour | `"evening"` |
-| **Language** | App locale | `"en-US"` |
-| **Subscription status** | Alldare+ → no ad slot | `skip` |
-
-**Never passed:** user ID (only an opaque rotating hash), interest graph, follow list, message content, engagement history.
-
-### Phased integration roadmap
-
-| Phase | Ad stack | Revenue estimate | Notes |
-|-------|----------|-----------------|-------|
-| **v1 — Launch** | Kevel (own campaigns) + EthicalAds fill | $1.50–4 CPM | Contextual only, zero data sharing |
-| **v2 — Direct sales** | Kevel + direct-sold brand campaigns | $8–20 CPM | Brands pay premium for guaranteed slots to Alldare's audience |
-| **v3 — First-party behavioural** | Internal auction using on-platform signals only | $10–30 CPM | Engagement data improves targeting quality — still no external sharing |
-| **v4 — Full internal auction** | Alldare's own RTB engine (see auction design doc) | $15–40 CPM | External networks retained only for remnant fill |
-
-### Privacy audit checklist (before any network integration)
-
-Before enabling any ad network integration, verify:
-
-- [ ] No real user PII (name, email, phone) included in bid requests
-- [ ] User IDs are opaque rotating hashes, not persistent identifiers
-- [ ] No third-party JavaScript pixels rendered in the ad slot
-- [ ] No SDK with cross-app tracking enabled (AppTrackingTransparency / ATT compliant on iOS)
-- [ ] Contractual data processing agreement with the network limiting data use to contextual targeting only
-- [ ] Network does not resell or syndicate Alldare's audience data to third parties
-- [ ] User-facing privacy policy accurately describes what data is shared and for what purpose

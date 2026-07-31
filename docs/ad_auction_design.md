@@ -588,3 +588,49 @@ Automated review (ML classifier):
 | 8 | **Guaranteed / reserved buys** | Brands pay a fixed CPM for a guaranteed number of impressions (no auction) | Direct-sold deals are the highest-CPM inventory. Requires a separate reservation system alongside the auction. |
 | 9 | **Brand safety controls** | Allow advertisers to block their ads appearing next to specific content categories | Standard requirement for brand advertisers (e.g., financial brand doesn't want ad next to cryptocurrency content). |
 | 10 | **Self-serve advertiser dashboard** | Web UI for campaign creation, targeting, creative upload, reporting | Required for scale. Could be part of `alldare-frontend` or a separate app. |
+
+---
+
+## 17. Executive Recommendations & Strategic Decision Summary
+
+### 17.1 Recommended Build & Migration Roadmap
+
+```mermaid
+flowchart LR
+    P1["Phase 1: External API<br/>(AdButler / Kevel + EthicalAds)"] --> P2["Phase 2: Build alldare-ads<br/>(Direct Campaign CRUD)"]
+    P2 --> P3["Phase 3: Native Auction Engine<br/>(Second-Price in DragonflyDB)"]
+    P3 --> P4["Phase 4: ML Scoring<br/>(P(engagement) Model)"]
+    P4 --> P5["Phase 5: Performance Marketing<br/>(CPA / CPI App Installs)"]
+```
+
+| Phase | Recommended Action | Financial & Operational Impact |
+| :--- | :--- | :--- |
+| **Phase 1 (Launch)** | Integrate AdButler ($149/mo) or Kevel ($250/mo) with EthicalAds ($0/mo) fallback via lightweight JSON API. | Rapid time-to-market. Zero custom ad engine code required for launch. |
+| **Phase 2 (Campaign Ingestion)** | Build `alldare-ads` microservice (Spring Boot 4.x / JDK 25) for direct brand campaign management. | Ingest direct-sold brand campaigns paying $10.00 – $30.00+ CPM. |
+| **Phase 3 (Native Engine)** | Activate native second-price auction engine running in DragonflyDB (~2ms latency). | **Replaces external SaaS ad servers**, permanently eliminating monthly SaaS ad-server fees. |
+| **Phase 4 (ML Optimization)** | Train $P(\text{engagement})$ CTR prediction models on `alldare-statistics` impression data. | Maximizes platform CPM yields by weighting bids by predicted engagement. |
+
+---
+
+### 17.2 Recommended Auction Engine Parameters
+
+1. **Second-Price Clearing Mechanics:** Winner pays the second-highest bid price + **$0.01**. Encourages true-value bidding.
+2. **Strict Latency Budget:** **80ms maximum execution timeout** (50ms internal processing + 30ms mobile network buffer).
+3. **DragonflyDB In-Memory Hot-Path:** Store active campaign targets, daily budget pacing counters, and user frequency caps in DragonflyDB hashes for sub-3ms evaluation.
+4. **Ad Viewability Standard:** Enforce **50% Viewport Visibility** via client-side `IntersectionObserver` before recording a billable ad impression.
+5. **Batch Feed Requests:** Fetch all feed ad slots in a single batch request during feed initialization to eliminate per-slot network roundtrips.
+6. **Privacy Isolation Guardrail:** Enforce zero external bid requests, zero PII logging, and total E2EE chat boundary isolation.
+
+---
+
+### 17.3 Kevel Alternatives & SaaS Infrastructure Recommendation Matrix
+
+| Provider / Option | Infrastructure Type | Monthly Cost | Recommendation & Evaluation Rationale |
+| :--- | :--- | :--- | :--- |
+| **AdButler (Recommended Launch SaaS)** | Commercial REST API SaaS | **$149 / month** (Up to 1M impressions) | **Recommended Launch SaaS Provider.** 40–70% cheaper than Kevel ($250–$500/mo). Fast JSON decision API with native feed ad support. |
+| **Custom In-House Engine (`alldare-ads`)** | Native Microservice | **$0 SaaS Fees** | **Recommended Long-Term Target (Phase 3).** Replaces all third-party ad server SaaS fees with a native second-price auction in DragonflyDB. |
+| **EthicalAds (Recommended Remnant Network)** | Contextual Ad Network | **$0 / month** (Pays Alldare 70% rev-share) | **Recommended Remnant Network.** Fills unsold ad slots with privacy-clean contextual ads ($1.50–$3.00 CPM). |
+| **Kevel (Adzerk)** | Commercial REST API SaaS | $250 – $500+ / month | Viable SaaS alternative to AdButler, but has a higher starter tier price. |
+| **Revive Adserver** | Open-Source Self-Hosted | $0 / month (PHP/MySQL) | Requires separate PHP server maintenance; less ideal for Java microservices mesh. |
+| **Google Ad Manager (GAM)** | Big Tech Enterprise | Free up to 90M impressions | **Not Recommended.** Conflicts with Alldare's privacy brand due to heavy third-party user tracking. |
+
