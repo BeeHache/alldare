@@ -1,0 +1,276 @@
+# Privacy-Aligned Ad Network & In-House Auction Engine (`alldare-ads`) — Design Document
+
+> **Document Status:** Master Architecture & Technical Design Document  
+> **Target Service:** `alldare-ads`  
+> **Cross-References:** `[monetization_design.md](file:///home/ben/Projects/alldare/docs/monetization_design.md)` (Creator Splits & Payouts), `[deployment_design.md](file:///home/ben/Projects/alldare/docs/deployment_design.md)` (Container Mesh)  
+
+---
+
+## 1. Executive Summary & Core Architectural Goals
+
+The **`alldare-ads`** microservice provides a privacy-first, contextual advertising network for the Alldare Platform. It replaces traditional surveillance-based ad networks (Meta, Google, TikTok) that track users across the web with cross-site pixels and cookies `[1]`.
+
+Alldare enforces **100% Contextual Ad Targeting**, serving ads based strictly on content context (hashtags, video category, post text) and coarse location (country/city). Zero user PII, cross-site cookies, or behavioral tracking profiles are ever collected, stored, or sold.
+
+```mermaid
+flowchart TD
+    AdRequest["Client Feed Request (Web / Mobile)"] --> SubscriberCheck{"Is User an Alldare+ Subscriber?"}
+
+    SubscriberCheck -->|"Yes ($4.99/mo)"| FilterAds["100% Ad Filtered Out<br/>(Zero Third-Party Ads Rendered)"]
+    SubscriberCheck -->|"No (Free Tier)"| AdSelection{"Ad Inventory Selection"}
+
+    AdSelection -->|"Phase 1 Launch"| EthicalAds["EthicalAds Contextual Network<br/>($0/mo SaaS Fee | 70% Rev-Share)"]
+    AdSelection -->|"Phase 2 Growth"| AdSaaS["AdButler Commercial SaaS API<br/>(Direct Brand Campaigns & Self-Serve Portal)"]
+    AdSelection -->|"Phase 3 Native"| NativeAuction["alldare-ads Microservice<br/>(DragonflyDB C++20 Second-Price Auction)"]
+
+    EthicalAds & AdSaaS & NativeAuction --> ContextualEngine["Contextual Signal Matcher<br/>(Hashtags, Category, Coarse Location)"]
+    ContextualEngine --> ServeAd["Render Ad in Post Feed<br/>(55% Creator Share / 45% Platform Cut)"]
+```
+
+### Key Architectural Goals
+- **Privacy-Preserving:** Zero third-party tracking pixels, cookies, or external DSP data sharing.
+- **Ultra-Low Latency:** Complete auction execution in **<50ms p99 end-to-end** (slot detection to creative JSON response).
+- **Second-Price Auction Mechanics:** Fair market clearing price formula: $P_{\text{clearing}} = \max(P_{\text{runner\_up}} + \$0.01, P_{\text{floor}})$.
+- **In-Memory Hot-Path State:** DragonflyDB C++20 integration for campaign scoring, budget pacing, and frequency capping.
+- **Event-Driven Telemetry:** Stream logging to `stream:ads:impressions` and `stream:ads:clicks` for `alldare-statistics` reporting and `alldare-financial` accounting.
+
+---
+
+## 2. Ad Server Infrastructure Roadmap & SaaS Alternatives Evaluation
+
+To balance launch speed with long-term margin control, Alldare implements a **3-Phase Advertising Roadmap**:
+- **Phase 1 (Launch):** Serve 100% privacy-aligned **EthicalAds** contextual ads ($0/month SaaS cost, pays Alldare 70% rev-share). Zero fixed infrastructure SaaS fees at launch.
+- **Phase 2 (Growth):** Introduce commercial REST API ad server SaaS (**AdButler** @ $149/mo) and launch the self-serve **Advertiser Portal** to onboard direct brand campaigns ($10.00–$30.00+ CPM).
+- **Phase 3 (Hyper-Scale):** Transition 100% to **`alldare-ads`**, a native Spring Boot 4.x / DragonflyDB C++20 second-price auction microservice, replacing AdButler and eliminating all third-party ad server SaaS fees.
+
+### 2.1 Ad Infrastructure Alternatives Matrix
+
+| Ad Infrastructure Provider | Architecture Type | Monthly SaaS Cost | Evaluation & Strategic Recommendation |
+| :--- | :--- | :--- | :--- |
+| **EthicalAds (Recommended Launch Network)** ⭐ | Privacy Contextual Ad Network | **$0 / month** (Pays Alldare 70% rev-share) | **Recommended Launch Provider (Phase 1).** $0 fixed SaaS fee; serves privacy-clean contextual ads ($1.50–$3.00 CPM) while scaling initial user base. |
+| **AdButler (Recommended Growth SaaS)** ⭐ | Commercial REST API SaaS | **$149 / month** (Up to 1M impressions) | **Recommended Growth SaaS Provider (Phase 2).** Enables direct brand campaign sales and powers the self-serve advertiser portal prior to native engine rollout. |
+| **Custom In-House Engine (`alldare-ads`)** ⭐ | Native Spring Boot Microservice | **$0 SaaS Fees** | **Recommended Target Engine (Phase 3).** Replaces third-party SaaS fees with a native second-price auction running in DragonflyDB C++20. |
+| **Kevel (Adzerk)** | Commercial REST API SaaS | $250 – $500+ / month | Viable commercial SaaS alternative to AdButler; higher starter tier cost. |
+| **Revive Adserver** | Open-Source Self-Hosted | $0 / month (PHP/MySQL) | Requires separate PHP server maintenance; less ideal for Java microservices mesh. |
+| **Google Ad Manager (GAM)** | Big Tech Enterprise | Free up to 90M impressions | **Not Recommended.** Conflicts with Alldare's privacy brand due to third-party user tracking requirements. |
+
+---
+
+## 3. Privacy-Aligned Contextual Targeting Engine
+
+Alldare rejects third-party behavioral tracking pixels, cross-site cookies, and data brokers. Advertising is executed strictly using **Contextual Signals**:
+
+```mermaid
+flowchart LR
+    PostContent["Post Context Signals<br/>(Hashtags, Category, Post Text)"] --> Matcher["alldare-ads Contextual Matcher"]
+    GeoLocation["Coarse Location<br/>(Country / City Level)"] --> Matcher
+    TimeContext["Time Context<br/>(Hour of Day, Day of Week)"] --> Matcher
+
+    Matcher --> WinningAd["Targeted Privacy-Clean Creative"]
+```
+
+### Allowed vs. Prohibited Targeting Signals
+
+| Signal Category | Permitted Privacy-Clean Signals | Prohibited Tracking Signals |
+| :--- | :--- | :--- |
+| **Content Signals** | Post Hashtags, Content Category (Tech, Fitness, Gaming, Cooking), Post Text. | Cross-site browsing history, third-party pixel tracking. |
+| **Location Signals** | Country, Region/State, City (Coarse IP GeoIP). | Precise GPS coordinates, Bluetooth beacon tracking. |
+| **Device Signals** | Client OS Type (iOS, Android, Web), Screen Resolution. | Device MAC address, IDFA / GAID advertising IDs. |
+| **User Signals** | Account Age, Content Preferences (On-Platform Opt-In). | Personal Identity PII, cross-app tracking cookies. |
+
+---
+
+## 4. Native Microservice Architecture: `alldare-ads` (Phase 3)
+
+The native auction engine lives in a dedicated microservice (`./alldare-ads`) inheriting from `alldare-parent-stateless` (Java 25 / Spring Boot 4.x).
+
+### 4.1 Key Service Responsibilities
+
+| Responsibility | Description |
+| :--- | :--- |
+| **Campaign Management** | CRUD REST APIs for advertiser campaigns, ad sets, target budgets, and creative assets. |
+| **Targeting Evaluator** | Match post contextual signals (hashtags, category, country) against active campaign criteria. |
+| **Second-Price Auction Engine** | Score candidate campaigns, select winner, apply second-price clearing price formula in <50ms. |
+| **Real-Time Budget Pacing** | Dynamic token bucket pacing; throttle campaigns approaching daily spend limits. |
+| **DragonflyDB Frequency Capping** | Track per-user, per-campaign impression counts; exclude over-exposed ads. |
+| **Impression & Click Verification** | Log verified 3-second+ ad views and clicks to DragonflyDB event streams. |
+| **Anti-Fraud Bot Filtering** | Identify bot clicks, click farms, and invalid traffic before billing. |
+
+---
+
+## 5. DragonflyDB Hot-Path State & Data Schemas
+
+For sub-50ms latency, all active campaign criteria, budget states, and frequency caps are cached in **DragonflyDB C++20**:
+
+```mermaid
+flowchart LR
+    AdsService["alldare-ads Microservice"] --> IndexKey["ad:index:category:{category_name}"]
+    AdsService --> CampaignKey["ad:campaign:{campaign_uuid}"]
+    AdsService --> BudgetKey["ad:budget:{campaign_uuid}"]
+    AdsService --> FreqKey["ad:freq:{user_hash}:{campaign_uuid}"]
+
+    IndexKey & CampaignKey & BudgetKey & FreqKey --> Dragonfly["DragonflyDB In-Memory C++20 Cache"]
+```
+
+### 5.1 DragonflyDB Key Structures
+
+```redis
+# 1. Category & Hashtag Index (Set of Active Campaign UUIDs)
+SADD ad:index:category:tech "c8a91b22-4e5f-4a11-890a-112233445566"
+SADD ad:index:hashtag:programming "c8a91b22-4e5f-4a11-890a-112233445566"
+
+# 2. Campaign Metadata Hash
+HSET ad:campaign:c8a91b22-4e5f-4a11-890a-112233445566 \
+    bid_cpm "15.00" \
+    floor_price "2.00" \
+    daily_budget "500.00" \
+    freq_cap_per_day "3" \
+    creative_url "https://cdn.alldare.online/ads/sponsor_banner.mp4"
+
+# 3. Daily Budget Spend Counter (String counter with 24h TTL)
+INCRBYFLOAT ad:budget:2026-08-01:c8a91b22-4e5f-4a11-890a-112233445566 0.015
+
+# 4. User Frequency Cap Counter (String counter with 24h TTL)
+INCR ad:freq:2026-08-01:usr_hash_99a8b7:c8a91b22-4e5f-4a11-890a-112233445566
+EXPIRE ad:freq:2026-08-01:usr_hash_99a8b7:c8a91b22-4e5f-4a11-890a-112233445566 86400
+```
+
+---
+
+## 6. Second-Price Auction & Bidding Algorithm
+
+### 6.1 Campaign Scoring Equation
+
+When a user views a post, candidate campaigns matching the post's hashtags and category are scored using effective eCPM prediction:
+
+$$\text{Score} = \text{Bid}_{\text{eCPM}} \times p(\text{CTR}) \times \text{PacingFactor}$$
+
+- $\text{Bid}_{\text{eCPM}}$: Campaign target bid per 1,000 impressions ($10.00–$30.00+).
+- $p(\text{CTR})$: Predicted click-through rate derived from `alldare-statistics` ML feature store.
+- $\text{PacingFactor}$: Dynamic multiplier ($0.0 \le \text{PacingFactor} \le 1.0$) based on remaining daily budget.
+
+### 6.2 Second-Price Clearing Price Formula
+
+The winning campaign ($C_1$) pays the minimum bid required to clear above the runner-up campaign ($C_2$), bounded by the floor price:
+
+$$P_{\text{clearing}} = \max\left( \text{Bid}_{C_2} + \$0.01, P_{\text{floor}} \right)$$
+
+*Example:* If Winner $C_1$ bids $18.00 CPM, Runner-Up $C_2$ bids $12.50 CPM, and $P_{\text{floor}} = \$2.00$, $C_1$ wins and pays **$12.51 CPM** ($1.251 cents per impression).
+
+---
+
+## 7. Budget Pacing & Frequency Capping
+
+### 7.1 Dynamic Probabilistic Pacing
+To prevent a campaign from exhausting its $500 daily budget in the first hour of the day, `alldare-ads` computes a **Pacing Factor**:
+
+$$\text{PacingFactor} = \min\left( 1.0, \frac{\text{Budget}_{\text{remaining}}}{\text{TargetRate} \times \text{Hours}_{\text{remaining}}} \right)$$
+
+If spend velocity exceeds the target rate, candidate campaigns enter a probabilistic lottery (e.g. 40% skip probability) to smooth out impression delivery across 24 hours.
+
+### 7.2 Frequency Capping
+If a campaign specifies a cap of **3 impressions per user per day**, DragonflyDB evaluates `ad:freq:{date}:{user_hash}:{campaign_id}`. If the value reaches 3, the campaign is excluded from the auction candidate pool for that user.
+
+---
+
+## 8. Anti-Fraud & Invalid Traffic Filtering
+
+To protect advertisers and maintain platform integrity, `alldare-ads` filters invalid traffic before billing:
+
+| Anti-Fraud Rule | Evaluation Logic | Action Taken |
+| :--- | :--- | :--- |
+| **Fast-Scroll Filter** | View duration <3.0 continuous seconds. | Impression discarded; $0 billed. |
+| **Viewport Coverage** | Post container <50% visible in active viewport. | Impression discarded; $0 billed. |
+| **IP Velocity Filter** | >20 ad requests per minute from single IP. | Flagged as bot cluster; IP blacklisted. |
+| **Click Timing Filter** | Ad click occurs <0.5 seconds after impression. | Flagged as accidental/bot click; click voided. |
+
+---
+
+## 9. Event Stream Integration & Telemetry Data Flow
+
+`alldare-ads` publishes real-time telemetry events to DragonflyDB streams:
+
+```
+XADD stream:ads:impressions *
+    auction_id      <uuid>
+    campaign_id     <uuid>
+    creative_id     <uuid>
+    user_hash       <hash>
+    clearing_price  12.51
+    context         { hashtags: ["#tech"], category: "gaming" }
+    served_at       "2026-08-01T11:50:00Z"
+
+XADD stream:ads:clicks *
+    auction_id      <uuid>
+    campaign_id     <uuid>
+    user_hash       <hash>
+    time_to_click   3.2
+    clicked_at      "2026-08-01T11:50:03Z"
+```
+
+### Downstream Consumer Microservices
+1. **`alldare-statistics`:** Consumes streams to aggregate impression counts, CTRs, and feed ML model training data.
+2. **`alldare-financial`:** Consumes streams to accumulate advertiser spend, process Stripe invoicing, and calculate the **55% Creator / 45% Platform split**.
+
+---
+
+## 10. REST API Contracts (`alldare-ads`)
+
+### 10.1 `GET /v1/ads/auction` (Internal API Gateway Call)
+
+**Query Parameters:**
+- `category`: String (e.g. `"tech"`)
+- `hashtags`: List<String> (e.g. `["#programming", "#java"]`)
+- `country`: String (e.g. `"US"`)
+- `user_hash`: String (Anonymized user session identifier)
+
+**Response `200 OK`:**
+```json
+{
+  "auction_id": "9b1deb4d-3b7d-4142-9e12-001122334455",
+  "has_winner": true,
+  "clearing_cpm": 12.51,
+  "creative": {
+    "creative_id": "c7a8b9c0-1122-3344-5566-778899aabbcc",
+    "format": "video_banner",
+    "media_url": "https://cdn.alldare.online/ads/sponsor_banner.mp4",
+    "target_url": "https://sponsor.com/deal",
+    "headline": "Build Spring Boot Apps 10x Faster",
+    "sponsor_name": "DevCorp"
+  }
+}
+```
+
+---
+
+## 11. Financial Clearance, Net-30 Schedules & Stripe Integration
+
+Advertising revenue flows through **two payment channels** with different clearance schedules:
+
+```mermaid
+flowchart TD
+    AdTypes["Ad Revenue Channels"] --> Remnant["Remnant Ad Networks (EthicalAds)"]
+    AdTypes --> Direct["Direct Brand Campaigns (AdButler / alldare-ads)"]
+
+    Remnant --> Net30["Net-30 Payment Terms<br/>(Paid 30 days after month end via ACH wire)"]
+    Net30 --> ReserveFloat["Fronted by 18-Day Cash Float Reserve"]
+
+    Direct --> UpfrontInvoicing["Upfront Stripe Invoicing<br/>(Net-2 Instant Clearance)"]
+
+    ReserveFloat & UpfrontInvoicing --> StripeConnect["Stripe Connect Transfer API<br/>(Disburses 55% Ad Share to Creator Bank)"]
+```
+
+1. **Remnant Networks (EthicalAds):** Operates on **Net-30 terms**. Remittances clear via ACH into Stripe Treasury. Alldare's **18-day cash float reserve** fronts weekly Net-12 Friday payouts to creators.
+2. **Direct Brand Campaigns (AdButler / `alldare-ads` Portal):** Brands pay upfront via Stripe Invoicing. Funds clear in **2 business days**, requiring $0 float.
+3. **Creator Payout (55% Share):** Payouts are disbursed automatically every Friday via **Stripe Connect Express**.
+
+---
+
+## 12. Ad Visibility Policy Matrix
+
+| Ad Category | Free Tier Users | `Alldare+` Subscribers ($4.99/mo) | Policy Rationale |
+| :--- | :--- | :--- | :--- |
+| **Programmatic Network Ads** (EthicalAds / AdButler) | **Visible in Feed** | **100% Filtered Out (Hidden)** | Subscribers pay $4.99/mo to filter out all network ads. |
+| **Direct Brand Sponsored Posts** | **Visible in Feed** | **100% Filtered Out (Hidden)** | Network-served brand campaigns are suppressed for subscribers. |
+| **Creator Organic Self-Promotion & Merch** | **Visible in Feed** | **Visible in Feed** | Creators retain the right to promote their own merch and direct sponsors. |
+| **Tagged Product Cards & Shop Buttons** | **Interactive** | **Interactive** | Allows subscribers to purchase creator merchandise seamlessly. |

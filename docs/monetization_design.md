@@ -52,7 +52,10 @@ flowchart LR
   3. Extended Video Upload Length & High-Bitrate Playback.
   4. **Encrypted Cloud Vault Backups & Extended Storage:** Detailed in Section 2.1.1 below.
 
-#### 2.1.1 Deep-Dive: Zero-Knowledge E2EE & Encrypted Vault Storage
+#### 2.1.1 Deep-Dive: Zero-Knowledge E2EE & Encrypted Vault Storage (Monetization Boundary Rationale)
+
+> **Monetization Rationale & Policy Alignment:**  
+> This section is included in the Monetization Design Document to establish the precise boundary between **free messaging capabilities** and **monetized subscriber perks** for `Alldare+` ($4.99/mo). Specifically, it enforces that subscribers are paying for **cloud vault storage and 10 GB media quotas**, while preserving strict **equal network relay priority** across all users.
 
 In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture (`docs/e2ee_messaging_design.md`), the server acts as a **zero-knowledge encrypted relay**:
 
@@ -97,15 +100,20 @@ In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture 
 
 ## 3. Privacy-Aligned Ad Network Infrastructure
 
-Alldare rejects third-party behavioral tracking pixels, cross-site cookies, and data brokers. Advertising is executed strictly using **Contextual Signals**:
+Alldare rejects third-party behavioral tracking pixels, cross-site cookies, and data brokers. Advertising is executed strictly using **Contextual Signals** (hashtags, content categories, coarse location) `[1]`.
+
+> [!NOTE]
+> Detailed ad architecture, auction mechanics, AdButler/EthicalAds SaaS integrations, and the native `alldare-ads` microservice specification are documented in **[`docs/ads_design.md`](file:///home/ben/Projects/alldare/docs/ads_design.md)**.
+
+### 3.1 Macro Ad Architecture Summary
 
 ```mermaid
 flowchart TD
     Slot["User Scrolls to Ad Slot in Feed"] --> CheckSub{"Is User Alldare+ Subscriber?"}
-    CheckSub -->|"Yes"| Skip["Skip Ad Slot (Zero Ads)"]
-    CheckSub -->|"No"| DirectAuction["1. Query Kevel Decision API<br/>(Alldare Direct Brand Campaigns)"]
+    CheckSub -->|"Yes ($4.99/mo)"| Skip["Skip Ad Slot (Zero Ads)"]
+    CheckSub -->|"No (Free Tier)"| DirectAuction["1. Query Ad Server / Auction Engine<br/>(AdButler / alldare-ads)"]
 
-    DirectAuction --> Result{"Kevel Decision Result"}
+    DirectAuction --> Result{"Direct Ad Result"}
     Result -->|"Winning Direct Ad ($10–$30 CPM)"| RenderDirect["Render Native Direct Ad Card"]
     Result -->|"No Direct Fill"| Fallback["2. Query EthicalAds API<br/>(Privacy Remnant Network)"]
 
@@ -114,31 +122,11 @@ flowchart TD
     EthResult -->|"No Fill"| Collapse["Collapse Ad Slot"]
 ```
 
-### 3.1 Primary Ad Infrastructure: Kevel (Direct Brand Sales)
-
-- **Role:** API-first ad decision engine powering Alldare's direct sales network.
-- **CPM Target:** **$10.00 – $30.00+ CPM**.
-- **Privacy Standard:** Requests send only coarse geolocation (`country/region`) and content hashtags (`["#basketball", "#tech"]`). Zero user PII or persistent tracking IDs are shared.
-
-### 3.2 Fallback Ad Network: EthicalAds (Remnant Contextual Fill)
-
-- **Role:** Privacy-respecting ad network providing developer and tech advertisers.
-- **CPM Target:** **$1.50 – $3.00 CPM**.
-- **Privacy Standard:** 100% contextual matching. Zero cookies, zero device fingerprinting, zero user tracking.
-
----
-
-### 3.3 Ad Infrastructure Alternatives & Recommendation Matrix
-
-
-| Ad Infrastructure Provider                 | Architecture Type        | Monthly SaaS Cost                           | Evaluation & Strategic Recommendation                                                                                                                                         |
-| :----------------------------------------- | :----------------------- | :------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **AdButler (Recommended Launch SaaS)**     | Commercial REST API SaaS | **$149 / month** (Up to 1M impressions)     | **Recommended Launch SaaS Provider.** 40–70% cheaper than Kevel ($250–$500/mo). Fast JSON decision API with native feed ad support.                                         |
-| **Custom In-House Engine (`alldare-ads`)** | Native Microservice      | **$0 SaaS Fees**                            | **Recommended Long-Term Target (Phase 3).** Replaces all third-party ad server SaaS fees with a native second-price auction in DragonflyDB (see `docs/ad_auction_design.md`). |
-| **EthicalAds (Recommended Remnant Fill)**  | Contextual Ad Network    | **$0 / month** (Pays Alldare 70% rev-share) | **Recommended Remnant Network.** Fills unsold ad slots with privacy-clean contextual ads ($1.50–$3.00 CPM).                                                                  |
-| **Kevel (Adzerk)**                         | Commercial REST API SaaS | $250 – $500+ / month                       | Viable SaaS alternative to AdButler, but has a higher starter tier price.                                                                                                     |
-| **Revive Adserver**                        | Open-Source Self-Hosted  | $0 / month (PHP/MySQL)                      | Requires separate PHP server maintenance; less ideal for Java microservices mesh.                                                                                             |
-| **Google Ad Manager (GAM)**                | Big Tech Enterprise      | Free up to 90M impressions                  | **Not Recommended.** Conflicts with Alldare's privacy brand due to heavy third-party user tracking.                                                                           |
+### 3.2 Key Ad Infrastructure Components (3-Phase Roadmap)
+- **Phase 1 (Launch Network — EthicalAds):** Serves 100% privacy-clean contextual ads paying **$1.50 – $3.00 CPM** with $0 fixed SaaS costs.
+- **Phase 2 (Growth SaaS — AdButler):** Introduces commercial REST API ad server SaaS ($149/mo) and advertiser portal for direct brand campaigns paying **$10.00 – $30.00+ CPM**.
+- **Phase 3 (Native Engine — `alldare-ads`):** Replaces third-party ad server SaaS fees with a native second-price auction running in DragonflyDB C++20.
+- **Revenue Split:** **55% to Content Creator**, **45% to Alldare Platform**.
 
 ---
 
@@ -156,6 +144,26 @@ $$
 
 - **Creator Share:** **55%** of gross ad revenue generated by their posts (matching the YouTube partner benchmark).
 - **Platform Share:** **45%** for hosting, video streaming, CDN, and infrastructure costs.
+
+---
+
+### 4.2 Channel 2: Creator Subscription Pool Revenue Sharing (55% Net Sub Pool)
+
+For `Alldare+` subscribers ($4.99/mo) who view content completely ad-free, 55% of net subscription fees fund a **Creator Subscription Pool**.
+
+#### 1. Creator Subscription Pool Size Formula ($S_{\text{pool}}$):
+$$S_{\text{pool}} = 0.55 \times N_{\text{subs}} \times P_{\text{sub}} \times (1 - m)$$
+- Where $N_{\text{subs}}$ is the total active `Alldare+` subscriber count.
+- $P_{\text{sub}} = \$4.99$ monthly subscription price.
+- $m = 0.035$ blended Stripe card processing fee rate.
+- Yields a net pool allocation of **~$2.57 per subscriber per month** distributed directly to creators based on subscriber watch time.
+
+#### 2. Subscription Pool Revenue Component per Post ($R_{\text{sub\_pool}}$):
+$$R_{\text{sub\_pool}} = S_{\text{pool}} \times \left( \frac{T_{\text{post\_sub}}}{\sum T_{\text{platform\_sub}}} \right)$$
+- Where $T_{\text{post\_sub}}$ is the total watch time spent by `Alldare+` subscribers on a specific post.
+- $\sum T_{\text{platform\_sub}}$ is the aggregate watch time spent by subscribers across all platform posts during the billing period.
+
+---
 
 ### 4.3 Channel 3: Original Audio Monetization & Derivative Sound Revenue Splitting
 
@@ -184,6 +192,27 @@ $$\text{Earnings}_{\text{audio author}} = 0.20 \times \text{GrossRevenue}(p)$$
 
 ---
 
+### 4.4 Comprehensive Individual Post Revenue & Payout Formulas
+
+The total gross revenue earned by a single post ($R_{\text{post}}$) combines its **Ad Impression Revenue** ($R_{\text{ads}}$ from free-tier views) and its **Subscription Pool Allocation** ($R_{\text{sub\_pool}}$ from ad-free `Alldare+` subscriber watch time):
+
+$$R_{\text{post}} = R_{\text{ads}} + R_{\text{sub\_pool}}$$
+
+#### 1. Ad Impression Revenue Component ($R_{\text{ads}}$):
+$$R_{\text{ads}} = \frac{I_{\text{verified}} \times \text{eCPM}}{\$1,000}$$
+- Where $I_{\text{verified}}$ is the number of verified 3-second+ ad impressions served alongside the post.
+- $\text{eCPM}$ is the effective cost per 1,000 impressions ($1.50 remnant to $30.00+ direct brand CPM).
+
+#### 2. Post Payout Distribution Formulas:
+- **Original Audio Post (100% Creator Owned):**
+  $$E_{\text{creator}} = 0.55 \times R_{\text{post}}$$
+- **Derivative Post (Reusing Third-Party Original Audio Track):**
+  $$E_{\text{video\_creator}} = 0.35 \times R_{\text{post}}$$
+  $$E_{\text{audio\_author}} = 0.20 \times R_{\text{post}}$$
+  $$E_{\text{alldare\_platform}} = 0.45 \times R_{\text{post}}$$
+
+---
+
 ## 5. View Verification & Anti-Fraud Engine (`alldare-statistics`)
 
 To prevent bot networks, click farms, and rapid loop scrolling from diluting payouts:
@@ -200,7 +229,7 @@ To prevent bot networks, click farms, and rapid loop scrolling from diluting pay
 
 ## 6. Creator Payout Cadences & Schedule Mechanics (`alldare-financial`)
 
-Alldare supports flexible payout cadences (**Weekly** or **Bi-Monthly**), using a **Rolling 5-Day Fraud Detection & Ad Clearing Buffer**:
+Alldare operates on an active **Weekly Net-12 Payout Schedule (Disbursed Every Friday)**, using a **Rolling 5-Day Fraud Detection & Ad Clearing Buffer**:
 
 ```mermaid
 flowchart LR
@@ -230,7 +259,118 @@ $$
 
 - **10 Creators:** ~$1,927 float required.
 - **50 Creators:** ~$9,637 float required.
-- *Note:* Alldare+ Subscription revenue and Kevel direct ads require **$0 float** (clears into bank account in 2 days).
+- *Note:* Alldare+ Subscription revenue and AdButler direct ads require **$0 float** (clears into bank account in 2 days).
+
+---
+
+### 6.3 Stripe Architecture & Tokenized Payment Security Specification
+
+```mermaid
+flowchart TD
+    Customer["Customer / Subscriber"] --> PaymentAction{"Payment Action"}
+
+    PaymentAction -->|"Subscribes to Alldare+ / Creator Pro"| StripeBilling["Stripe Billing & Subscriptions<br/>(Recurring Ingress Revenue)"]
+    PaymentAction -->|"Buys Merch / Digital Downloads"| StripeConnect["Stripe Connect Express<br/>(Automated 95% Creator / 5% Platform Split)"]
+
+    StripeBilling & StripeConnect --> TokenVault["Stripe PCI-DSS Level 1 Vault<br/>(Stores Card Data, CVV & Expiration)"]
+    TokenVault --> TokenIssued["Returns Opaque Token: cus_xxx & pm_xxx"]
+    TokenIssued --> AlldareDB["alldare-financial / alldare-commerce Database<br/>(Stores ONLY Opaque Tokens — ZERO Raw Credit Card PII)"]
+
+    TokenIssued --> ExpressCheckout{"Subsequent Purchases"}
+    ExpressCheckout -->|"Web / Mobile"| OneClick["1-Click Purchase (Uses Stored Token pm_xxx)"]
+    ExpressCheckout -->|"iOS / Android Native"| Biometric["Apple Pay / Google Pay (Biometric FaceID Checkout)"]
+```
+
+#### 1. Dual Role of Stripe in Alldare:
+- **Platform Subscriptions (Stripe Billing):** Processes recurring payments for `Alldare+` ($4.99/mo) and `Alldare Creator Pro` ($14.99/mo).
+- **Creator E-Commerce & Payouts (Stripe Connect Express):** 
+  - Onboards creators with automated KYC (W-9 / W-8BEN tax forms, bank routing).
+  - Processes in-feed e-commerce orders, automatically transferring **95% directly to the Creator's account** while retaining the **5% Platform Fee**.
+
+#### 2. Vaulting & PCI Compliance (Does Stripe Save Payment Info?):
+- **Yes, Stripe Vaults Payment Data:** Stripe handles 100% of payment tokenization on its PCI-DSS Level 1 certified infrastructure.
+- **Zero PCI Footprint for Alldare:** Alldare's servers (`alldare-financial`, `alldare-commerce`, PostgreSQL databases) store **0 bytes of credit card numbers, CVVs, or expiration dates**. 
+- **Opaque Tokenization:** Stripe returns an opaque Customer Token (`cus_xxx`) and PaymentMethod Token (`pm_xxx`). Alldare stores only these token strings in PostgreSQL to reference the saved card.
+
+#### 3. User Experience (Do Customers Have to Enter Payment Details Each Time?):
+- **NO. 1-Click Frictionless Checkout:** Once a user subscribes or makes a single purchase, their payment method (`pm_xxx`) is securely linked to their profile token (`cus_xxx`).
+- **Subsequent In-Feed Purchases:** Clicking "Buy Now" on a creator's $15 ebook or $25 t-shirt executes a **1-Click Purchase** instantly without re-entering card details.
+- **Native Apple Pay & Google Pay:** Mobile app users (`alldare-mobile`) checkout in under 2 seconds via **FaceID / TouchID / Biometrics** using Stripe's native Payment Sheet.
+
+---
+
+### 6.4 Ad Sales Revenue Clearance, Net-30 Schedules & Stripe Integration
+
+Advertising revenue in Alldare flows through **two distinct payment channels** with different clearance schedules:
+
+```mermaid
+flowchart TD
+    AdTypes["Alldare Ad Revenue Sources"] --> ChannelA["Type A: Programmatic & Remnant Ad Networks<br/>(EthicalAds / Network Fill)"]
+    AdTypes --> ChannelB["Type B: Direct Brand Campaigns & Sponsorships<br/>(Kevel / AdButler Sponsor Portal)"]
+
+    ChannelA --> Net30["Net-30 Payment Terms<br/>(Paid 30 days after month end via ACH wire)"]
+    Net30 --> FloatGap["Fronted by Alldare 18-Day Cash Float Reserve<br/>(Enables Weekly Net-12 Creator Friday Payouts)"]
+    FloatGap --> StripeTransfer1["Stripe Connect Transfer API<br/>(Pushes 55% Ad Share to Creator Bank)"]
+
+    ChannelB --> StripeInvoicing["Stripe Invoicing & Credit Card Ingress<br/>(Upfront Direct Brand Payment)"]
+    StripeInvoicing --> Net2["Net-2 Instant Clearance<br/>(Funds available in 2 business days)"]
+    Net2 --> StripeTransfer2["Stripe Connect Transfer API<br/>(Pushes 55% Ad Share to Creator Bank)"]
+```
+
+---
+
+#### 1. Type A: Programmatic & Remnant Ad Networks (EthicalAds) — Net-30 Terms
+- **Schedule:** Third-party programmatic ad networks operate on a **Net-30 payment schedule**. Impressions served during July are aggregated and paid out on **August 30th**.
+- **How Stripe is Used:** The network pays Alldare via ACH wire transfer into Alldare's Stripe Treasury / bank account.
+- **The Working Capital Float:** Because Alldare pays creators weekly on Net-12 terms (every Friday), Alldare uses its **$2,500–$10,000 Working Capital Float Reserve** to front the creator's 55% ad share before the network pays. When the Net-30 wire arrives on August 30th, it replenishes the reserve.
+
+#### 2. Type B: Direct Brand Campaigns (Kevel / AdButler) — Upfront Stripe Invoicing
+- **Schedule:** Brands buying direct sponsorships ($15–$30+ CPMs) or custom campaign packages pay **upfront before the ad campaign runs (Net-0 to Net-2 clearance)**.
+- **How Stripe is Used:** 
+  - **Stripe Invoicing & Customer Portal:** Direct brands pay via credit card, ACH, or corporate invoice using Stripe.
+  - **Fast Settlement:** Stripe clears funds into Alldare's account within **2 business days**.
+  - **Zero Working Capital Float:** Direct brand ads require $0 float because cash settles into Stripe before creator weekly payouts occur.
+
+#### 3. How Stripe Connect Disburses the Creator's 55% Ad Share:
+Regardless of whether ad revenue originates from a Net-30 network or an upfront direct brand campaign:
+- **`alldare-financial`** calculates the creator's 55% verified ad share every Monday.
+- On Friday, `alldare-financial` invokes **Stripe Connect Transfer API** (`POST /v1/transfers`), pushing the creator's earnings directly into their linked bank account via Stripe Connect Express.
+
+---
+
+### 6.5 Automated ACH Reconciliation Pipeline (`alldare-financial`)
+
+When an incoming ACH wire transfer (e.g. Net-30 remittance from EthicalAds or direct brand ACH credit) arrives at Alldare's bank account, **`alldare-financial`** executes a 4-step automated reconciliation pipeline:
+
+```mermaid
+flowchart TD
+    ExternalNetwork["External Ad Network (EthicalAds)<br/>or Direct Brand Sponsor"] -->|Sends ACH Wire Transfer| StripeTreasury["Stripe Treasury / Bank Account"]
+
+    StripeTreasury -->|Emits Webhook: treasury.financial_account.received_credits| FinancialService["alldare-financial Microservice<br/>(Spring Boot 4.x Webhook Listener)"]
+
+    FinancialService --> MatchPending["1. Match ACH Statement Descriptor / Memo<br/>against Pending Invoice / Network Cycle ID"]
+
+    MatchPending --> ValidateAmount{"Does ACH Amount Match Ledger Expectation?"}
+
+    ValidateAmount -->|"Exact Match (100%)"| MarkSettled["2. Update Ledger: Status = SETTLED<br/>Replenish Working Capital Float Reserve"]
+    ValidateAmount -->|"Variance Discrepancy"| EscrowReview["3. Flag Ledger: Status = VARIANCE_PENDING_REVIEW<br/>Alert Chatwoot Financial Support Queue"]
+
+    MarkSettled --> LedgerRecord["4. Write Permanent Audit Entry to<br/>ad_network_reconciliations Table in Postgres"]
+```
+
+---
+
+#### The 4-Step Automated Reconciliation Sequence:
+
+1. **Webhook Ingress (`treasury.financial_account.received_credits`):**
+   When an ACH deposit clears into Alldare's Stripe Treasury account, Stripe emits a real-time HTTP webhook event containing the transaction amount, currency (`USD`), deposit timestamp, and the ACH statement descriptor/memo string.
+2. **Automated Memo & Cycle Matching:**
+   `alldare-financial` parses the ACH memo string (e.g., `ETHICALADS-JULY2026-PAYOUT` or Stripe Invoice ID `in_1M000000000`). It matches the incoming payment against the expected ledger entry in `monthly_revenue_cycles` or `direct_brand_invoices`.
+3. **Ledger Status Update & Float Replenishment:**
+   - **If Exact Match:** The ledger record status transitions from `PENDING_REMITTANCE` to `SETTLED`. The cleared funds automatically replenish the **Working Capital Float Reserve**, offsetting the weekly Net-12 creator payouts previously disbursed on Fridays.
+   - **If Variance (Underpayment / Overpayment):** The status transitions to `VARIANCE_PENDING_REVIEW`, calculating the delta ($\Delta = \text{Expected} - \text{Received}$). An automated priority ticket is generated in the Chatwoot financial queue for human review.
+4. **Immutable Audit Logging (`ad_network_reconciliations`):**
+   An immutable ledger entry is recorded in PostgreSQL for corporate accounting, tax reporting (Form 1099-K/1099-MISC), and annual financial auditing.
 
 ---
 
@@ -362,7 +502,10 @@ CREATE INDEX idx_escrow_profile ON viral_escrow_balances(profile_id, status);
 
 ## 9. Dedicated E-Commerce Microservice (`alldare-commerce`)
 
-E-Commerce functionality is decoupled into a dedicated microservice: **`alldare-commerce`**. It supports a **Dual E-Commerce Operating Model**: syncing with creators' external stores (Shopify, WooCommerce, Gumroad) OR providing a native out-of-the-box storefront powered by an off-the-shelf headless engine (**MedusaJS**).
+E-Commerce functionality is decoupled into a dedicated microservice: **`alldare-commerce`**. It supports a **Dual E-Commerce Operating Model**: syncing with creators' external stores (Shopify, WooCommerce, Gumroad) OR providing a native out-of-the-box storefront powered by an off-the-shelf headless engine (**MedusaJS** or **Shopizer Java Spring Boot**).
+
+> [!NOTE]
+> Detailed e-commerce architecture, headless engine evaluations (MedusaJS vs Shopizer), event-driven order routing, database schemas, and PCI security specifications are fully documented in **[`docs/commerce_design.md`](file:///home/ben/Projects/alldare/docs/commerce_design.md)**.
 
 ```mermaid
 flowchart TD
@@ -404,14 +547,57 @@ For creators without an existing online store, `alldare-commerce` runs a contain
 
 ---
 
-### 9.2 Off-the-Shelf Headless E-Commerce Evaluation Matrix
+### 9.2 Off-the-Shelf FLOSS & Java-Based Headless E-Commerce Evaluation Matrix
 
-| Headless E-Commerce Solution | Architecture & Tech Stack | Licensing & Hosting | Evaluation & Suitability for Alldare |
+#### 1. Non-Java FLOSS Alternatives to MedusaJS:
+
+| Solution | Tech Stack & Architecture | License | Strategic Evaluation for Alldare |
 | :--- | :--- | :--- | :--- |
-| **MedusaJS (Recommended Native Engine)** | **Node.js / TypeScript + PostgreSQL + Redis.** 100% Headless API-first architecture. | Open-Source (MIT). Self-hosted in container stack. | **Recommended Native Engine for Model B.** Native multi-vendor support, digital file delivery, out-of-the-box Stripe webhooks, and native Redis event publishing. |
-| **Shopify / WooCommerce APIs (Recommended Bridge)** | **Shopify Storefront GraphQL API & WooCommerce REST API.** | External SaaS / Webhook Bridge. | **Recommended External Bridge for Model A.** Allows creators to keep their existing fulfillment workflows while selling natively inside Alldare. |
-| **Saleor E-Commerce** | **Python / Django + PostgreSQL + GraphQL API.** High-performance headless engine. | Open-Source (BSD-3). Self-hosted or Cloud. | **Strong Alternative.** Ultra-fast GraphQL API for Angular Web and KMP Mobile clients. |
-| **Custom Java Spring Boot** | Custom Spring Boot 4.x / Java 25 microservice. | In-House Codebase. | High engineering overhead compared to leveraging MedusaJS/Shopify APIs. |
+| **MedusaJS (Top Choice Node.js)** ⭐ | **Node.js / TypeScript + PostgreSQL + Redis.** 100% Headless REST API. | MIT License (100% FLOSS) | **Top Choice for Model B (Node.js).** Native multi-tenant creator support, digital file delivery, automated Stripe webhooks, and Redis event stream integration (`stream:commerce:orders`). |
+| **Saleor E-Commerce** | **Python / Django + PostgreSQL + GraphQL API.** High-performance headless engine. | BSD-3 License (100% FLOSS) | **Top Alternative (Python).** Ultra-fast GraphQL API natively suited for Angular Web UI (`alldare-frontend`) and KMP Mobile (`alldare-mobile`). |
+| **Sylius** | **PHP 8.2+ / Symfony + MySQL / PostgreSQL.** Headless & modular architecture. | MIT License (100% FLOSS) | Flexible PHP framework; good REST API, but requires separate PHP runtime environment. |
+| **Bagisto** | **PHP 8.2+ / Laravel + MySQL.** Headless multi-vendor marketplace engine. | MIT License (100% FLOSS) | Strong multi-vendor support out of the box; Laravel-based REST API. |
+
+---
+
+#### 2. Java-Based Open-Source E-Commerce Alternatives (Spring Boot Ecosystem):
+
+If Alldare chooses to align `alldare-commerce` 100% with the platform's core **Java 25 / Spring Boot 4.x microservice stack**, the following Java-native engines can be embedded or self-hosted:
+
+| Java Solution | Tech Stack & Architecture | License | Strategic Evaluation for Alldare |
+| :--- | :--- | :--- | :--- |
+| **Shopizer (Top Java Choice)** ⭐ | **Java 17+ / Spring Boot + Spring Security + REST APIs + PostgreSQL.** Headless commerce engine. | MIT License (100% FLOSS) | **Top Java Choice.** Built natively on Spring Boot and REST APIs. Integrates 1-to-1 into Alldare's `alldare-parent` POM and Spring Cloud microservices mesh without running a separate Node.js container! |
+| **Broadleaf Commerce (Community)** | **Java / Spring Boot + Hibernate + PostgreSQL.** Enterprise modular framework. | Apache 2.0 / Commercial | Powerful enterprise Java e-commerce framework; heavy footprint; advanced features require commercial enterprise license. |
+| **Apache OFBiz** | **Java + Apache Derby / PostgreSQL.** Enterprise ERP and e-commerce suite. | Apache 2.0 (ASF FLOSS) | Extremely mature enterprise suite from the Apache Foundation; complex XML-based configuration; less aligned with modern Spring Boot 4.x REST microservices. |
+
+---
+
+#### 9.2.1 Deep-Dive: Shopizer Headless Configuration & Spring Boot Integration
+
+**Yes! Shopizer is natively headless out of the box.** Its core engine (`sm-shop` / `shopizer-rest`) is decoupled into a set of pure, high-performance RESTful JSON APIs:
+
+```mermaid
+flowchart TD
+    Clients["Alldare Clients"] --> WebUI["Angular 19+ Web UI (alldare-frontend)"]
+    Clients --> MobileApp["Kotlin Multiplatform Mobile (alldare-mobile)"]
+
+    WebUI & MobileApp -->|REST JSON API over HTTPS| ShopizerHeadless["alldare-commerce Microservice<br/>(Shopizer Engine / Spring Boot 4.x)"]
+
+    subgraph "Shopizer Headless REST APIs (/api/v1/)"
+        ShopizerHeadless --> CatalogAPI["/api/v1/products (Catalog & Search)"]
+        ShopizerHeadless --> CartAPI["/api/v1/cart (Shopping Cart State)"]
+        ShopizerHeadless --> CheckoutAPI["/api/v1/checkout (Stripe Payment Integration)"]
+        ShopizerHeadless --> AdminAPI["/api/v1/private/merchant (Creator Dashboard)"]
+    end
+
+    ShopizerHeadless --> RedisEvent["Publish Event to stream:commerce:orders"]
+    RedisEvent --> FinancialService["alldare-financial (Spring Boot 4.x)<br/>Calculates 95% Creator / 5% Platform Split"]
+```
+
+##### Key Advantages of Running Shopizer Headless in `alldare-commerce`:
+1. **Zero HTML Rendering Overhead:** All legacy server-side HTML template rendering (JSP/Thymeleaf) is completely disabled. Shopizer acts exclusively as a headless REST API.
+2. **Native Spring Boot 4.x Compatibility:** Inherits directly from `alldare-parent`, sharing Spring Security JWT validation, Spring Data JPA PostgreSQL drivers, and Spring Boot configuration properties.
+3. **Unified Microservice Lifecycle:** Eliminates the need to maintain, build, and deploy a separate Node.js / Docker container for MedusaJS. The entire Alldare backend remains **100% Java Spring Boot**.
 
 ---
 
@@ -437,7 +623,7 @@ XADD stream:commerce:orders *
 Upon receiving `stream:commerce:orders`, `alldare-financial`:
 1. Calculates the **95% Creator Share** ($47.49) and **5% Platform Transaction Fee** ($2.50).
 2. Updates `creator_accounts.accumulated_balance` in PostgreSQL.
-3. Schedules automatic payout disbursement on the next weekly/bi-monthly payout cycle via Stripe Connect.
+3. Schedules automatic payout disbursement on the next weekly Net-12 Friday payout cycle via Stripe Connect.
 
 ---
 
@@ -455,7 +641,7 @@ Creators can incorporate self-promotions, sponsored products, and merchandise ta
 
 | Ad / Promotion Type | Free Tier Users | `Alldare+` Subscribers ($4.99/mo) | Rationale |
 | :--- | :--- | :--- | :--- |
-| **Third-Party Programmatic Ads** (Kevel / EthicalAds) | **Visible in Feed** | **100% Filtered Out (Hidden)** | Subscribers pay $4.99/mo to skip network advertising. |
+| **Third-Party Programmatic Ads** (AdButler / EthicalAds) | **Visible in Feed** | **100% Filtered Out (Hidden)** | Subscribers pay $4.99/mo to skip network advertising. |
 | **Creator Organic Self-Promotion & Merch** | **Visible in Feed** | **Visible in Feed** | Creators retain the right to promote their own products, merch, and direct sponsors to their audience. |
 | **Tagged Product Cards & Shop Buttons** | **Visible & Interactive** | **Visible & Interactive** | Allows `Alldare+` subscribers to purchase creator products seamlessly. |
 
@@ -497,5 +683,54 @@ CREATE TABLE commerce_order_ledgers (
 
 CREATE INDEX idx_products_creator ON commerce_products(creator_profile_id, status);
 CREATE INDEX idx_commerce_ledger_creator ON commerce_order_ledgers(creator_account_id, status);
+
+---
+
+### 9.6 Datastore Schema Breakdown (MedusaJS vs. Shopizer PostgreSQL Databases)
+
+Both MedusaJS and Shopizer run on **PostgreSQL** as their underlying relational database, but store information across different core domain tables:
+
+```mermaid
+flowchart TD
+    subgraph "MedusaJS PostgreSQL Database (Node.js)"
+        M1["Product Catalog & Variants<br/>(product, product_variant)"]
+        M2["Collections & Tags<br/>(collection, product_tag)"]
+        M3["Customer Store Profiles<br/>(customer, customer_group)"]
+        M4["Carts & Line Items<br/>(cart, line_item)"]
+        M5["Orders & Shipping Fulfillment<br/>(order, fulfillment, tracking_link)"]
+        M6["Discounts & Gift Cards<br/>(discount, gift_card)"]
+        M7["Payment Sessions & Transactions<br/>(payment, refund)"]
+    end
+
+    subgraph "Shopizer PostgreSQL Database (Spring Boot)"
+        S1["Merchant Store Instances<br/>(MERCHANT_STORE)"]
+        S2["Product Catalog & Descriptions<br/>(PRODUCT, PRODUCT_DESCRIPTION)"]
+        S3["Product Options & Variants<br/>(PRODUCT_OPTION, PRODUCT_VARIANT)"]
+        S4["Customer Profiles & Addresses<br/>(CUSTOMER, CUSTOMER_OPTION)"]
+        S5["Shopping Carts & Items<br/>(SHOPPING_CART, SHOPPING_CART_ITEM)"]
+        S6["Orders & Order Items<br/>(ORDERS, ORDER_ACCOUNT, ORDER_PRODUCT)"]
+        S7["Shipping, Tax & Geozones<br/>(GEOZONE, TAX_RATE, COUNTRY)"]
+    end
+```
+
+---
+
+#### Detailed Data Storage Breakdown:
+
+| Storage Data Category | MedusaJS PostgreSQL Schema | Shopizer PostgreSQL Schema | Information Preserved in Database |
+| :--- | :--- | :--- | :--- |
+| **Merchant / Store Profiles** | Embedded inside `store` & `user` tables. | `MERCHANT_STORE` table. | Store code, currency (USD), store name, merchant owner profile ID, store email. |
+| **Product Catalog & Variants** | `product`, `product_variant`, `product_category`. | `PRODUCT`, `PRODUCT_DESCRIPTION`, `PRODUCT_VARIANT`. | SKUs, titles, localized descriptions, stock quantities, dimensions, price matrices, media URLs (`alldare-media` S3 links). |
+| **Digital Goods & Downloads** | `attachment`, `product_variant` (digital flag). | `DIGITAL_PRODUCT`, `PRODUCT_DIGITAL`. | Encrypted asset keys for digital file downloads (ebooks, presets, audio stems) delivered via pre-signed S3 URLs. |
+| **Shopping Carts & State** | `cart`, `line_item`, `shipping_method`. | `SHOPPING_CART`, `SHOPPING_CART_ITEM`. | Session IDs, active cart items, applied coupons, selected shipping methods. |
+| **Orders & Fulfillment Data** | `order`, `line_item`, `fulfillment`, `tracking_link`. | `ORDERS`, `ORDER_PRODUCT`, `ORDER_STATUS_HISTORY`. | Order UUID, buyer profile ID, purchased items, total price, tax amount, shipping address, fulfillment status, and tracking numbers (Printful/Gelato API). |
+| **Payment Transactions** | `payment`, `payment_session`, `refund`. | `ORDER_ACCOUNT`, `ORDER_TOTAL`. | Payment processor type (`stripe`), Stripe Charge / Transfer IDs, transaction status. *(Zero credit card numbers stored).* |
+
+---
+
+#### Alldare Data Isolation & Zero PII Leakage Principle:
+1. **Raw Database UUID Linking:** Creator store instances are linked to `alldare-profiles` using raw database UUIDs.
+2. **Zero Credit Card Storage:** Credit card numbers are handled **exclusively by Stripe / Stripe Connect**. Neither MedusaJS nor Shopizer stores raw PCI credit card numbers.
+3. **Event Stream Decoupling:** `alldare-financial` receives only the `order_id`, `creator_account_id`, and `gross_amount` over Redis Stream `stream:commerce:orders` to calculate the 95% Creator / 5% Platform split.
 ```
 

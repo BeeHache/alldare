@@ -28,15 +28,28 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-posts`**: Core ingestion and storage engine for user updates. Always use the domain term `posts` (never refer to updates as "Dares").
 - **`./alldare-feeds`**: High-performance fan-out engine handling timeline generation. Uses DragonflyDB / Redis Streams for fast event distribution.
 - **`./alldare-comments`**: Dedicated service managing contextual interaction threads on posts.
-- **`./alldare-profiles`**: User identity accounts, metadata, and social graphs.
-- **`./alldare-media`**: Asset upload processing, storage provisioning, and CDN delivery orchestration.
-- **`./alldare-statistics`**: Async analytics processing, view counts, and engagement metrics tracking.
+- **`./alldare-profiles`**: User identity accounts, metadata, custom shop tabs, and social graphs.
+- **`./alldare-media`**: Asset upload processing, GPU 4K video transcoding queues, storage provisioning, and CDN delivery orchestration.
+- **`./alldare-statistics`**: Async analytics processing, ClickHouse watch-time telemetry, 3-second view verification, and anti-fraud bot detection.
+- **`./alldare-financial`**: Financial ledger accounting, Stripe Connect Express creator payouts (55% ad, 55% sub pool, 35%/20% audio, 95% e-commerce), 60-day Retroactive Viral Escrow, weekly Friday Net-12 disbursements, and automated ACH wire reconciliation.
+- **`./alldare-commerce`**: Dedicated e-commerce microservice executing Dual Operating Model: Model A (Shopify/WooCommerce API sync & order routing) and Model B (Headless MedusaJS / Shopizer storefronts for digital downloads & print-on-demand merch).
+- **`./alldare-ads`**: Privacy-preserving contextual ad network and native DragonflyDB C++20 second-price auction engine ($10–$30+ CPM direct brand campaigns).
+- **`./alldare-support`**: Customer support operations, ticket triage, and self-hosted Chatwoot FLOSS priority SLA queue management (<24h Free, <4h `Alldare+`, <1h `Creator Pro`).
+
+#### Documentation & Strategy Manifests
+- **`./docs/business_plan.md`**: Master Strategic Executive Business Plan (financial projections, unit economics, 315-user break-even, citations, 18-month use of funds).
+- **`./docs/investor_pitch_evaluation.md`**: Investor Pitch Evaluation & Pitch Readiness Checklist.
+- **`./docs/monetization_design.md`**: Master Creator Revenue Sharing Framework, `Alldare+` ($4.99/mo) and `Creator Pro` ($14.99/mo) SaaS tiers, E2EE vault boundaries, and Stripe Connect payout schedules.
+- **`./docs/commerce_design.md`**: Dedicated E-Commerce Architecture (`alldare-commerce`), MedusaJS vs Shopizer headless engines, and `stream:commerce:orders` Redis Stream integration.
+- **`./docs/ads_design.md`**: Privacy-Aligned Ad Network Architecture (`alldare-ads`), AdButler / EthicalAds SaaS strategy, and DragonflyDB auction engine mechanics.
+- **`./docs/deployment_design.md`**: Production deployment strategy (Option C: DigitalOcean Droplet + Docker Compose + Managed Postgres 16 + DO Spaces CDN).
+- **`./docs/e2ee_messaging_design.md`**: Signal Protocol End-to-End Encryption zero-knowledge relay architecture.
 
 #### Shared Foundations & Infrastructure
 - **`./alldare-parent-stateless`**: Base parent POM containing shared Java 25 / Spring Boot 4.x configurations, build plugins, linting standards, and non-DB dependency management.
 - **`./alldare-parent`**: Stateful parent POM inheriting from `alldare-parent-stateless`, adding PostgreSQL, JPA, JDBC, and Testcontainers database dependencies.
 - **`./alldare-common`**: Shared backend Java schemas, DTOs, cross-service event contracts, and Redis stream definitions (stateless).
-- **`./alldare-design-system`**: Unified UX tokens, shared UI layout components, and iconography definitions matching across the web and mobile spaces.
+- **`./alldare-design-system`**: Unified UX tokens, shared UI layout components, and iconography definitions matching across web and mobile spaces.
 - **`./alldare-infrastructure`**: Docker Compose, Kubernetes manifests, configuration profiles, and environment orchestrations.
 
 ---
@@ -46,7 +59,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 ### Java Backend Standards
 - **Frameworks:** Spring Boot 4.x using Spring 7.x patterns. For unit and integration mocking, always use `@MockitoBean` for mock injection.
 - **Database:** PostgreSQL. Entities **must** utilize `java.util.UUID` for primary/foreign keys and `java.time.Instant` (mapped to `TIMESTAMP WITH TIME ZONE`) for timestamps.
-- **Asynchronous Messaging:** Inter-service distribution uses Redis Streams. Structure schemas precisely to match `./alldare-common`. Hardcoded literal stream key strings (e.g. `"stream:posts"`) are forbidden in backend logic; always import and use the centralized constants defined in `online.alldare.common.messaging.StreamKeys`.
+- **Asynchronous Messaging:** Inter-service distribution uses Redis Streams. Structure schemas precisely to match `./alldare-common`. Hardcoded literal stream key strings (e.g. `"stream:posts"`) are forbidden in backend logic; always import and use the centralized constants defined in `online.alldare.common.messaging.StreamKeys` (e.g. `STREAM_POSTS`, `STREAM_COMMERCE_ORDERS`, `STREAM_MESSAGING_EVENTS`).
 - **Testing:** Integration tests hitting a datastore **must** use Testcontainers. Web layers use `@WebMvcTest` with `@MockitoBean`.
 
 ### API Client Verification
@@ -68,5 +81,6 @@ Execute these helper scripts from the root directory when testing mobile workflo
 - **Git Commits:** **DO NOT automatically commit code.** Modifications must stop at the local file system layer. Creating commits, pulling branches, or executing git pushes must not be part of your autonomous execution steps.
 - **Error Resiliency:** Stream event listeners **must** catch serialization and processing exceptions gracefully. Never let an unhandled error bubble out and block the Redis messaging streams.
 - **Data Anonymization:** Raw database UUID strings must **never** be exposed directly to end-users in user-facing views. Always resolve them to handles, usernames, or user-friendly labels.
+- **PCI Payment Compliance:** Never log or store raw credit card PII. Payment processing is handled exclusively by **Stripe & Stripe Connect Express** using tokenized Customer (`cus_xxx`) and PaymentMethod (`pm_xxx`) identifiers.
 - **JSON Robustness:** Always set up JSON deserializers to ignore unexpected payload keys (`ignoreUnknownKeys = true` in Kotlin and Jackson) to prevent application crashes during zero-downtime rolling microservice updates.
 - **Iconography Consistency:** Design symbols for user reactions (likes, comments, reposts, shares) and core navigation paradigms must use identical visual design system mappings across both the mobile client (`./alldare-mobile`) and the web client (`./alldare-frontend`).
