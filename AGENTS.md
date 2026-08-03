@@ -20,7 +20,8 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 <Image src="image_agent_tag_15770767506764256826" alt="Microservices architecture routing client applications through an API gateway layer to specific independent downstream backend microservices" caption="Alldare Platform Routing Topology" />
 
 #### Client & Edge Layers
-- **`./alldare-frontend`**: Contains the API Gateway (ingress proxy routing client traffic) and the Angular Web UI application.
+- **`./alldare-frontend`**: Contains the API Gateway (OpenResty edge ingress proxy routing client traffic) and the Angular Web UI application.
+- **`./alldare-api`**: Backend-For-Frontend (BFF) and API Gateway. Orchestrates requests from public clients and translates them downstream to platform microservices via gRPC.
 - **`./alldare-mobile`**: Kotlin Multiplatform (KMP) client application targeting Android and iOS. Built with a "Shared Logic Only" structure (ViewModels/API in `:shared`, native Jetpack Compose for Android UI).
 
 #### Core Java Microservices (Spring Boot 4.x / JDK 25)
@@ -30,11 +31,14 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-comments`**: Dedicated service managing contextual interaction threads on posts.
 - **`./alldare-profiles`**: User identity accounts, metadata, custom shop tabs, and social graphs.
 - **`./alldare-media`**: Asset upload processing, GPU 4K video transcoding queues, storage provisioning, and CDN delivery orchestration.
+- **`./alldare-notifications`**: Stateless event-routing engine dispatching live SSE streams and push alerts.
 - **`./alldare-statistics`**: Async analytics processing, ClickHouse watch-time telemetry, 3-second view verification, and anti-fraud bot detection.
-- **`./alldare-financial`**: Financial ledger accounting, Stripe Connect Express creator payouts (55% ad, 55% sub pool, 35%/20% audio, 95% e-commerce), 60-day Retroactive Viral Escrow, weekly Friday Net-12 disbursements, and automated ACH wire reconciliation.
-- **`./alldare-commerce`**: Dedicated e-commerce microservice executing Dual Operating Model: Model A (Shopify/WooCommerce API sync & order routing) and Model B (Headless MedusaJS / Shopizer storefronts for digital downloads & print-on-demand merch).
-- **`./alldare-ads`**: Privacy-preserving contextual ad network and native DragonflyDB C++20 second-price auction engine ($10–$30+ CPM direct brand campaigns).
-- **`./alldare-support`**: Customer support operations, ticket triage, and self-hosted Chatwoot FLOSS priority SLA queue management (<24h Free, <4h `Alldare+`, <1h `Creator Pro`).
+
+#### Future Development Microservices (Planned)
+- **`./alldare-financial`**: *(Future Development)* Financial ledger accounting, Stripe Connect Express creator payouts (55% ad, 55% sub pool, 35%/20% audio, 95% e-commerce), 60-day Retroactive Viral Escrow, weekly Friday Net-12 disbursements, and automated ACH wire reconciliation.
+- **`./alldare-commerce`**: *(Future Development)* Dedicated e-commerce microservice executing Dual Operating Model: Model A (Shopify/WooCommerce API sync & order routing) and Model B (Headless MedusaJS / Shopizer storefronts for digital downloads & print-on-demand merch).
+- **`./alldare-ads`**: *(Future Development)* Privacy-preserving contextual ad network and native DragonflyDB C++20 second-price auction engine ($10–$30+ CPM direct brand campaigns).
+- **`./alldare-support`**: *(Future Development)* Customer support operations, ticket triage, and self-hosted Chatwoot FLOSS priority SLA queue management (<24h Free, <4h `Alldare+`, <1h `Creator Pro`).
 
 #### Documentation & Strategy Manifests
 - **`./docs/business_plan.md`**: Master Strategic Executive Business Plan (financial projections, unit economics, 315-user break-even, citations, 18-month use of funds).
