@@ -2,6 +2,7 @@
 .idea/
 
 # Microservices (nested git repositories)
+alldare-ads/
 alldare-api/
 alldare-auth/
 alldare-comments/
@@ -14,10 +15,13 @@ alldare-mobile/
 alldare-notifications/
 alldare-parent/
 alldare-parent-stateless/
+alldare-podcasts/
 alldare-posts/
 alldare-profiles/
 alldare-statistics/
+
 android-emulator/
+alldare-mock-ethicalads/
 alldare-design-system/
 
 # Local environment variables

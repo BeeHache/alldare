@@ -301,5 +301,5 @@ These costs scale directly with user growth and active engagement:
 
 - **SMS OTP Registrations (Twilio / TeleSign):** ~$0.0079 per SMS verification (~$7.90 per 1,000 mobile number registrations).
 - **Payment Processing (Stripe for Alldare+ Subscriptions):** 2.9% + $0.30 per transaction (deducted automatically from subscription revenue).
-- **Ad Platform Infrastructure (Kevel / EthicalAds):** Usage-based platform fee offset directly by ad revenue generated from free tier users.
+- **Ad Platform Infrastructure (AdButler / Ad Server SaaS):** Usage-based platform fee offset directly by ad revenue generated from free tier users.
 

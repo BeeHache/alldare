@@ -1,7 +1,7 @@
 # ereMaster Monetization & Creator Revenue — Design Document
 
 > [!NOTE]
-> This is the **unified master monetization design document** for the Alldare Platform. It defines the dual monetization model (Alldare+ subscriptions and privacy-first ads via Kevel/EthicalAds), the creator revenue sharing framework (55% Direct Ad Share + 55% Net Subscription Pool), view verification algorithms, Stripe Connect payout mechanics, cadences, and backend database schemas.
+> This is the **unified master monetization design document** for the Alldare Platform. It defines the dual monetization model (Alldare+ subscriptions and privacy-first ads via AdButler/Contextual Ad Networks), the creator revenue sharing framework (55% Direct Ad Share + 55% Net Subscription Pool), view verification algorithms, Stripe Connect payout mechanics, cadences, and backend database schemas.
 
 ---
 
@@ -14,7 +14,7 @@ flowchart TD
     UserTraffic["Platform User Base"] --> UserType{"User Subscription Status"}
 
     subgraph "Consumer Tier 1: Free Tier Users (Ad Supported)"
-        UserType -->|"Free User"| AdImpressions["Ad Impressions Served<br/>(Kevel & EthicalAds Contextual)"]
+        UserType -->|"Free User"| AdImpressions["Ad Impressions Served<br/>(AdButler & Contextual Networks)"]
         AdImpressions --> DirectAttribution["Direct Content Ad Revenue<br/>Tracked per Creator Post"]
         DirectAttribution --> DirectShare["55% Direct Ad Rev Share<br/>Paid to Post Creator"]
         DirectAttribution --> PlatformAdCut["45% Platform Operations Cut"]
@@ -103,7 +103,7 @@ In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture 
 Alldare rejects third-party behavioral tracking pixels, cross-site cookies, and data brokers. Advertising is executed strictly using **Contextual Signals** (hashtags, content categories, coarse location) `[1]`.
 
 > [!NOTE]
-> Detailed ad architecture, auction mechanics, AdButler/EthicalAds SaaS integrations, and the native `alldare-ads` microservice specification are documented in **[`docs/ads_design.md`](file:///home/ben/Projects/alldare/docs/ads_design.md)**.
+> Detailed ad architecture, auction mechanics, AdButler SaaS integrations, and the native `alldare-ads` microservice specification are documented in **[`docs/ads_design.md`](file:///home/ben/Projects/alldare/docs/ads_design.md)**.
 
 ### 3.1 Macro Ad Architecture Summary
 
@@ -115,16 +115,16 @@ flowchart TD
 
     DirectAuction --> Result{"Direct Ad Result"}
     Result -->|"Winning Direct Ad ($10–$30 CPM)"| RenderDirect["Render Native Direct Ad Card"]
-    Result -->|"No Direct Fill"| Fallback["2. Query EthicalAds API<br/>(Privacy Remnant Network)"]
+    Result -->|"No Direct Fill"| Fallback["2. Query Carbon Ads API<br/>(Privacy Remnant Network)"]
 
-    Fallback --> EthResult{"EthicalAds Result"}
-    EthResult -->|"Contextual Ad ($1.50–$3.00 CPM)"| RenderEth["Render Native Ethical Ad Card"]
+    Fallback --> EthResult{"Carbon Ads Result"}
+    EthResult -->|"Contextual Ad ($2.00–$6.00 CPM)"| RenderEth["Render Native Carbon Ad Card"]
     EthResult -->|"No Fill"| Collapse["Collapse Ad Slot"]
 ```
 
 ### 3.2 Key Ad Infrastructure Components (3-Phase Roadmap)
-- **Phase 1 (Launch Network — EthicalAds):** Serves 100% privacy-clean contextual ads paying **$1.50 – $3.00 CPM** with $0 fixed SaaS costs.
-- **Phase 2 (Growth SaaS — AdButler):** Introduces commercial REST API ad server SaaS ($149/mo) and advertiser portal for direct brand campaigns paying **$10.00 – $30.00+ CPM**.
+- **Phase 1 (Launch Partner — AdButler REST Proxy):** Operates `alldare-ads` as an AdButler REST API proxy ($149/mo SaaS fee), serving direct brand campaigns ($10.00–$30.00+ CPM) with a self-serve Advertiser Portal.
+- **Phase 2 (Growth Remnant Fill):** Introduces Carbon Ads, Playwire, and Ezoic for backup contextual remnant fill ($2.00–$6.00 CPM).
 - **Phase 3 (Native Engine — `alldare-ads`):** Replaces third-party ad server SaaS fees with a native second-price auction running in DragonflyDB C++20.
 - **Revenue Split:** **55% to Content Creator**, **45% to Alldare Platform**.
 
@@ -251,7 +251,7 @@ flowchart LR
 
 ### 6.2 Working Capital Float Calculation
 
-Because external ad networks (EthicalAds) settle payouts on Net-30 terms while Alldare pays creators weekly (Net-12), Alldare fronts an 18-day gap ($\frac{18 \text{ days}}{7 \text{ days}} = 2.57 \text{ weekly cycles}$):
+Because external remnant ad networks (e.g. Carbon Ads) settle payouts on Net-30 terms while Alldare pays creators weekly (Net-12), Alldare fronts an 18-day gap ($\frac{18 \text{ days}}{7 \text{ days}} = 2.57 \text{ weekly cycles}$):
 
 $$
 \text{Required Cash Float} = \text{Active Creators } (N) \times \text{Avg Weekly Payout } (E) \times \mathbf{2.57}
@@ -305,8 +305,8 @@ Advertising revenue in Alldare flows through **two distinct payment channels** w
 
 ```mermaid
 flowchart TD
-    AdTypes["Alldare Ad Revenue Sources"] --> ChannelA["Type A: Programmatic & Remnant Ad Networks<br/>(EthicalAds / Network Fill)"]
-    AdTypes --> ChannelB["Type B: Direct Brand Campaigns & Sponsorships<br/>(Kevel / AdButler Sponsor Portal)"]
+    AdTypes["Alldare Ad Revenue Sources"] --> ChannelA["Type A: Programmatic & Remnant Ad Networks<br/>(Carbon Ads / Playwire Network Fill)"]
+    AdTypes --> ChannelB["Type B: Direct Brand Campaigns & Sponsorships<br/>(AdButler Sponsor Portal)"]
 
     ChannelA --> Net30["Net-30 Payment Terms<br/>(Paid 30 days after month end via ACH wire)"]
     Net30 --> FloatGap["Fronted by Alldare 18-Day Cash Float Reserve<br/>(Enables Weekly Net-12 Creator Friday Payouts)"]
@@ -319,12 +319,12 @@ flowchart TD
 
 ---
 
-#### 1. Type A: Programmatic & Remnant Ad Networks (EthicalAds) — Net-30 Terms
+#### 1. Type A: Programmatic & Remnant Ad Networks (Carbon Ads / Playwire) — Net-30 Terms
 - **Schedule:** Third-party programmatic ad networks operate on a **Net-30 payment schedule**. Impressions served during July are aggregated and paid out on **August 30th**.
 - **How Stripe is Used:** The network pays Alldare via ACH wire transfer into Alldare's Stripe Treasury / bank account.
 - **The Working Capital Float:** Because Alldare pays creators weekly on Net-12 terms (every Friday), Alldare uses its **$2,500–$10,000 Working Capital Float Reserve** to front the creator's 55% ad share before the network pays. When the Net-30 wire arrives on August 30th, it replenishes the reserve.
 
-#### 2. Type B: Direct Brand Campaigns (Kevel / AdButler) — Upfront Stripe Invoicing
+#### 2. Type B: Direct Brand Campaigns (AdButler) — Upfront Stripe Invoicing
 - **Schedule:** Brands buying direct sponsorships ($15–$30+ CPMs) or custom campaign packages pay **upfront before the ad campaign runs (Net-0 to Net-2 clearance)**.
 - **How Stripe is Used:** 
   - **Stripe Invoicing & Customer Portal:** Direct brands pay via credit card, ACH, or corporate invoice using Stripe.
@@ -340,11 +340,11 @@ Regardless of whether ad revenue originates from a Net-30 network or an upfront 
 
 ### 6.5 Automated ACH Reconciliation Pipeline (`alldare-financial`)
 
-When an incoming ACH wire transfer (e.g. Net-30 remittance from EthicalAds or direct brand ACH credit) arrives at Alldare's bank account, **`alldare-financial`** executes a 4-step automated reconciliation pipeline:
+When an incoming ACH wire transfer (e.g. Net-30 remittance from Carbon Ads or direct brand ACH credit) arrives at Alldare's bank account, **`alldare-financial`** executes a 4-step automated reconciliation pipeline:
 
 ```mermaid
 flowchart TD
-    ExternalNetwork["External Ad Network (EthicalAds)<br/>or Direct Brand Sponsor"] -->|Sends ACH Wire Transfer| StripeTreasury["Stripe Treasury / Bank Account"]
+    ExternalNetwork["External Ad Network (Carbon Ads)<br/>or Direct Brand Sponsor"] -->|Sends ACH Wire Transfer| StripeTreasury["Stripe Treasury / Bank Account"]
 
     StripeTreasury -->|Emits Webhook: treasury.financial_account.received_credits| FinancialService["alldare-financial Microservice<br/>(Spring Boot 4.x Webhook Listener)"]
 
@@ -365,7 +365,7 @@ flowchart TD
 1. **Webhook Ingress (`treasury.financial_account.received_credits`):**
    When an ACH deposit clears into Alldare's Stripe Treasury account, Stripe emits a real-time HTTP webhook event containing the transaction amount, currency (`USD`), deposit timestamp, and the ACH statement descriptor/memo string.
 2. **Automated Memo & Cycle Matching:**
-   `alldare-financial` parses the ACH memo string (e.g., `ETHICALADS-JULY2026-PAYOUT` or Stripe Invoice ID `in_1M000000000`). It matches the incoming payment against the expected ledger entry in `monthly_revenue_cycles` or `direct_brand_invoices`.
+   `alldare-financial` parses the ACH memo string (e.g., `CARBONADS-JULY2026-PAYOUT` or Stripe Invoice ID `in_1M000000000`). It matches the incoming payment against the expected ledger entry in `monthly_revenue_cycles` or `direct_brand_invoices`.
 3. **Ledger Status Update & Float Replenishment:**
    - **If Exact Match:** The ledger record status transitions from `PENDING_REMITTANCE` to `SETTLED`. The cleared funds automatically replenish the **Working Capital Float Reserve**, offsetting the weekly Net-12 creator payouts previously disbursed on Fridays.
    - **If Variance (Underpayment / Overpayment):** The status transitions to `VARIANCE_PENDING_REVIEW`, calculating the delta ($\Delta = \text{Expected} - \text{Received}$). An automated priority ticket is generated in the Chatwoot financial queue for human review.
@@ -641,7 +641,7 @@ Creators can incorporate self-promotions, sponsored products, and merchandise ta
 
 | Ad / Promotion Type | Free Tier Users | `Alldare+` Subscribers ($4.99/mo) | Rationale |
 | :--- | :--- | :--- | :--- |
-| **Third-Party Programmatic Ads** (AdButler / EthicalAds) | **Visible in Feed** | **100% Filtered Out (Hidden)** | Subscribers pay $4.99/mo to skip network advertising. |
+| **Third-Party Programmatic Ads** (AdButler / Carbon Ads) | **Visible in Feed** | **100% Filtered Out (Hidden)** | Subscribers pay $4.99/mo to skip network advertising. |
 | **Creator Organic Self-Promotion & Merch** | **Visible in Feed** | **Visible in Feed** | Creators retain the right to promote their own products, merch, and direct sponsors to their audience. |
 | **Tagged Product Cards & Shop Buttons** | **Visible & Interactive** | **Visible & Interactive** | Allows `Alldare+` subscribers to purchase creator products seamlessly. |
 

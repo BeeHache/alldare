@@ -12,26 +12,30 @@ The **`alldare-ads`** microservice provides a privacy-first, contextual advertis
 
 Alldare enforces **100% Contextual Ad Targeting**, serving ads based strictly on content context (hashtags, video category, post text) and coarse location (country/city). Zero user PII, cross-site cookies, or behavioral tracking profiles are ever collected, stored, or sold.
 
+At launch, the **`alldare-ads`** microservice is deployed as the centralized ad engine gateway. Internal microservices (`alldare-api`, `alldare-feeds`) communicate with `alldare-ads` via **gRPC**. In Phase 1, `alldare-ads` operates in **Ad-Free Zero-Fill Gateway Mode**, immediately returning `has_winner = false` over gRPC to ensure zero ads are injected into user feeds until direct brand ad server integrations are onboarded.
+
 ```mermaid
 flowchart TD
-    AdRequest["Client Feed Request (Web / Mobile)"] --> SubscriberCheck{"Is User an Alldare+ Subscriber?"}
+    AdRequest["Internal Service Call (alldare-api / alldare-feeds)"] --> SubscriberCheck{"Is User an Alldare+ Subscriber?"}
 
     SubscriberCheck -->|"Yes ($4.99/mo)"| FilterAds["100% Ad Filtered Out<br/>(Zero Third-Party Ads Rendered)"]
-    SubscriberCheck -->|"No (Free Tier)"| AdSelection{"Ad Inventory Selection"}
+    SubscriberCheck -->|"No (Free Tier)"| gRPCCall["gRPC Call (ads.proto)<br/>to alldare-ads Microservice"]
 
-    AdSelection -->|"Phase 1 Launch"| EthicalAds["EthicalAds Contextual Network<br/>($0/mo SaaS Fee | 70% Rev-Share)"]
-    AdSelection -->|"Phase 2 Growth"| AdSaaS["AdButler Commercial SaaS API<br/>(Direct Brand Campaigns & Self-Serve Portal)"]
-    AdSelection -->|"Phase 3 Native"| NativeAuction["alldare-ads Microservice<br/>(DragonflyDB C++20 Second-Price Auction)"]
+    gRPCCall --> PhaseCheck{"Phase Architecture"}
 
-    EthicalAds & AdSaaS & NativeAuction --> ContextualEngine["Contextual Signal Matcher<br/>(Hashtags, Category, Coarse Location)"]
-    ContextualEngine --> ServeAd["Render Ad in Post Feed<br/>(55% Creator Share / 45% Platform Cut)"]
+    PhaseCheck -->|"Phase 1 Launch Gateway"| ZeroFillGateway["alldare-ads Zero-Fill Gateway<br/>(Returns has_winner = false)"]
+    PhaseCheck -->|"Phase 2 Growth"| AdButlerProxy["alldare-ads SaaS Proxy<br/>(AdButler + Direct Brands)"]
+    PhaseCheck -->|"Phase 3 Native"| InHouseAuction["alldare-ads Native Engine<br/>(DragonflyDB C++20 Second-Price Auction)"]
+
+    ZeroFillGateway & AdButlerProxy & InHouseAuction --> ServeAd["Return Standard Ad Response over gRPC"]
 ```
 
 ### Key Architectural Goals
 - **Privacy-Preserving:** Zero third-party tracking pixels, cookies, or external DSP data sharing.
-- **Ultra-Low Latency:** Complete auction execution in **<50ms p99 end-to-end** (slot detection to creative JSON response).
+- **Unified gRPC Interface:** Internal services issue gRPC requests (`ads.proto`) to `alldare-ads`, decoupling the platform mesh from underlying ad providers.
+- **Phase 1 Zero-Fill Mode:** `alldare-ads` returns `has_winner = false` over gRPC to guarantee an ad-free clean feed at launch.
+- **Ultra-Low Latency:** Target complete auction execution in **<50ms p99 end-to-end** when native Phase 3 DragonflyDB engine is active.
 - **Second-Price Auction Mechanics:** Fair market clearing price formula: $P_{\text{clearing}} = \max(P_{\text{runner\_up}} + \$0.01, P_{\text{floor}})$.
-- **In-Memory Hot-Path State:** DragonflyDB C++20 integration for campaign scoring, budget pacing, and frequency capping.
 - **Event-Driven Telemetry:** Stream logging to `stream:ads:impressions` and `stream:ads:clicks` for `alldare-statistics` reporting and `alldare-financial` accounting.
 
 ---
@@ -39,17 +43,21 @@ flowchart TD
 ## 2. Ad Server Infrastructure Roadmap & SaaS Alternatives Evaluation
 
 To balance launch speed with long-term margin control, Alldare implements a **3-Phase Advertising Roadmap**:
-- **Phase 1 (Launch):** Serve 100% privacy-aligned **EthicalAds** contextual ads ($0/month SaaS cost, pays Alldare 70% rev-share). Zero fixed infrastructure SaaS fees at launch.
-- **Phase 2 (Growth):** Introduce commercial REST API ad server SaaS (**AdButler** @ $149/mo) and launch the self-serve **Advertiser Portal** to onboard direct brand campaigns ($10.00–$30.00+ CPM).
-- **Phase 3 (Hyper-Scale):** Transition 100% to **`alldare-ads`**, a native Spring Boot 4.x / DragonflyDB C++20 second-price auction microservice, replacing AdButler and eliminating all third-party ad server SaaS fees.
+- **Phase 1 (Launch - Zero-Fill Gateway):** The `alldare-ads` microservice is deployed from day one as an internal **ad-free gRPC gateway** ($0/month SaaS cost). Internal services issue gRPC requests (`ads.proto`) to `alldare-ads`, which returns `has_winner = false` so zero ads are served.
+- **Phase 2 (Growth):** Extend `alldare-ads` to support commercial REST API ad server SaaS (**AdButler** @ $149/mo) and launch the self-serve **Advertiser Portal** for direct brand campaigns ($10.00–$30.00+ CPM).
+- **Phase 3 (Hyper-Scale):** Transition 100% to **`alldare-ads`** native Spring Boot 4.x / DragonflyDB C++20 second-price auction engine, replacing AdButler and eliminating all third-party ad server SaaS fees.
 
 ### 2.1 Ad Infrastructure Alternatives Matrix
 
 | Ad Infrastructure Provider | Architecture Type | Monthly SaaS Cost | Evaluation & Strategic Recommendation |
 | :--- | :--- | :--- | :--- |
-| **EthicalAds (Recommended Launch Network)** ⭐ | Privacy Contextual Ad Network | **$0 / month** (Pays Alldare 70% rev-share) | **Recommended Launch Provider (Phase 1).** $0 fixed SaaS fee; serves privacy-clean contextual ads ($1.50–$3.00 CPM) while scaling initial user base. |
+| **Zero-Fill Gateway (Phase 1)** ⭐ | Native gRPC Ad Gateway | **$0 / month** | **Recommended Launch Gateway (Phase 1).** `alldare-ads` returns `has_winner = false` over gRPC, serving 0 ads until direct brand sponsorships are active. |
 | **AdButler (Recommended Growth SaaS)** ⭐ | Commercial REST API SaaS | **$149 / month** (Up to 1M impressions) | **Recommended Growth SaaS Provider (Phase 2).** Enables direct brand campaign sales and powers the self-serve advertiser portal prior to native engine rollout. |
 | **Custom In-House Engine (`alldare-ads`)** ⭐ | Native Spring Boot Microservice | **$0 SaaS Fees** | **Recommended Target Engine (Phase 3).** Replaces third-party SaaS fees with a native second-price auction running in DragonflyDB C++20. |
+| **Carbon Ads (by BuySellAds)** ⭐ | Privacy Contextual Ad Network | **$0 / month** (Pays Alldare 70% rev-share) | **Recommended Contextual Remnant Partner.** Single unobtrusive card per page; 100% contextual targeting for tech, design, and creator tools ($2.00–$6.00 CPM). |
+| **Playwire** | Gaming & Creator Video Network | Revenue Share | **Recommended Gaming & Video Partner.** Privacy-safe contextual video units and native in-feed card placements for gaming and youth culture ($3.00–$8.00 CPM). |
+| **Ezoic (Contextual Engine)** | AI Contextual Ad Engine | Revenue Share | **Recommended General Media Engine.** Machine-learning contextual ad server operating without third-party tracking cookies ($4.00–$12.00 CPM). |
+| **Raptive / Mediavine** | Premium Creator Network | Revenue Share | **High-CPM Creator Partner.** High-payout creator network using first-party contextual identity matching ($15.00–$30.00+ CPM). |
 | **Kevel (Adzerk)** | Commercial REST API SaaS | $250 – $500+ / month | Viable commercial SaaS alternative to AdButler; higher starter tier cost. |
 | **Revive Adserver** | Open-Source Self-Hosted | $0 / month (PHP/MySQL) | Requires separate PHP server maintenance; less ideal for Java microservices mesh. |
 | **Google Ad Manager (GAM)** | Big Tech Enterprise | Free up to 90M impressions | **Not Recommended.** Conflicts with Alldare's privacy brand due to third-party user tracking requirements. |
@@ -80,15 +88,22 @@ flowchart LR
 
 ---
 
-## 4. Native Microservice Architecture: `alldare-ads` (Phase 3)
+## 4. Microservice Architecture: `alldare-ads`
 
-The native auction engine lives in a dedicated microservice (`./alldare-ads`) inheriting from `alldare-parent-stateless` (Java 25 / Spring Boot 4.x).
+The `alldare-ads` microservice (`./alldare-ads`) inherits from `alldare-parent-stateless` (Java 25 / Spring Boot 4.x). It serves as the single ad engine entrypoint for the Alldare Platform across all roadmap phases.
 
-### 4.1 Key Service Responsibilities
+### 4.1 Phase 1 Launch Architecture: AdButler gRPC-to-REST Proxy
 
-| Responsibility | Description |
+At launch, `alldare-ads` operates as an internal **proxy for AdButler**:
+
+1. **gRPC Ingestion:** Downstream services (`alldare-api`, `alldare-feeds`) issue a gRPC `GetAdRequest` over the `ads.proto` interface.
+2. **Outbound REST Translation:** `alldare-ads` maps the gRPC request into an HTTP REST call targeting the AdButler API (`https://api.adbutler.com/v1/placement/`).
+3. **Protobuf Normalization:** `alldare-ads` converts the AdButler REST JSON response into the platform's standardized `AdResponse` gRPC message and returns it downstream.
+
+| Sub-Component | Responsibility |
 | :--- | :--- |
-| **Campaign Management** | CRUD REST APIs for advertiser campaigns, ad sets, target budgets, and creative assets. |
+| **AdButler Proxy (Phase 1)** | Translate internal gRPC `GetAdRequest` to AdButler REST API and normalize ad creative response. |
+| **Campaign Management (Phase 2/3)** | CRUD REST APIs for advertiser campaigns, ad sets, target budgets, and creative assets. |
 | **Targeting Evaluator** | Match post contextual signals (hashtags, category, country) against active campaign criteria. |
 | **Second-Price Auction Engine** | Score candidate campaigns, select winner, apply second-price clearing price formula in <50ms. |
 | **Real-Time Budget Pacing** | Dynamic token bucket pacing; throttle campaigns approaching daily spend limits. |
@@ -249,7 +264,7 @@ Advertising revenue flows through **two payment channels** with different cleara
 
 ```mermaid
 flowchart TD
-    AdTypes["Ad Revenue Channels"] --> Remnant["Remnant Ad Networks (EthicalAds)"]
+    AdTypes["Ad Revenue Channels"] --> Remnant["Remnant Ad Networks (Carbon Ads / Playwire)"]
     AdTypes --> Direct["Direct Brand Campaigns (AdButler / alldare-ads)"]
 
     Remnant --> Net30["Net-30 Payment Terms<br/>(Paid 30 days after month end via ACH wire)"]
@@ -260,7 +275,7 @@ flowchart TD
     ReserveFloat & UpfrontInvoicing --> StripeConnect["Stripe Connect Transfer API<br/>(Disburses 55% Ad Share to Creator Bank)"]
 ```
 
-1. **Remnant Networks (EthicalAds):** Operates on **Net-30 terms**. Remittances clear via ACH into Stripe Treasury. Alldare's **18-day cash float reserve** fronts weekly Net-12 Friday payouts to creators.
+1. **Remnant Networks (Carbon Ads / Playwire):** Operates on **Net-30 terms**. Remittances clear via ACH into Stripe Treasury. Alldare's **18-day cash float reserve** fronts weekly Net-12 Friday payouts to creators.
 2. **Direct Brand Campaigns (AdButler / `alldare-ads` Portal):** Brands pay upfront via Stripe Invoicing. Funds clear in **2 business days**, requiring $0 float.
 3. **Creator Payout (55% Share):** Payouts are disbursed automatically every Friday via **Stripe Connect Express**.
 
@@ -270,7 +285,7 @@ flowchart TD
 
 | Ad Category | Free Tier Users | `Alldare+` Subscribers ($4.99/mo) | Policy Rationale |
 | :--- | :--- | :--- | :--- |
-| **Programmatic Network Ads** (EthicalAds / AdButler) | **Visible in Feed** | **100% Filtered Out (Hidden)** | Subscribers pay $4.99/mo to filter out all network ads. |
+| **Programmatic Network Ads** (Carbon Ads / AdButler) | **Visible in Feed** | **100% Filtered Out (Hidden)** | Subscribers pay $4.99/mo to filter out all network ads. |
 | **Direct Brand Sponsored Posts** | **Visible in Feed** | **100% Filtered Out (Hidden)** | Network-served brand campaigns are suppressed for subscribers. |
 | **Creator Organic Self-Promotion & Merch** | **Visible in Feed** | **Visible in Feed** | Creators retain the right to promote their own merch and direct sponsors. |
 | **Tagged Product Cards & Shop Buttons** | **Interactive** | **Interactive** | Allows subscribers to purchase creator merchandise seamlessly. |

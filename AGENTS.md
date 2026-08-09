@@ -31,6 +31,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-comments`**: Dedicated service managing contextual interaction threads on posts.
 - **`./alldare-profiles`**: User identity accounts, metadata, custom shop tabs, and social graphs.
 - **`./alldare-media`**: Asset upload processing, GPU 4K video transcoding queues, storage provisioning, and CDN delivery orchestration.
+- **`./alldare-podcasts`**: Open RSS 2.0 / Atom 1.0 podcast & vodcast syndication, Apple Podcasts iTunes XML extensions, and Strategy B live chunked MP3 streaming proxy.
 - **`./alldare-notifications`**: Stateless event-routing engine dispatching live SSE streams and push alerts.
 - **`./alldare-statistics`**: Async analytics processing, ClickHouse watch-time telemetry, 3-second view verification, and anti-fraud bot detection.
 
@@ -41,6 +42,8 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-support`**: *(Future Development)* Customer support operations, ticket triage, and self-hosted Chatwoot FLOSS priority SLA queue management (<24h Free, <4h `Alldare+`, <1h `Creator Pro`).
 
 #### Documentation & Strategy Manifests
+- **`./docs/phased_rollout_plan.md`**: Master Operational Phased Rollout Plan (4-phase roadmap across microservices, infrastructure costs, monetization milestones, and hyper-scale native ad engine).
+- **`./docs/podcast_design.md`**: Dedicated Podcast & Vodcast Syndication Architecture (`alldare-podcasts`), open RSS 2.0 / Atom 1.0 feed generation, and Strategy B live chunked MP3 streaming proxy.
 - **`./docs/business_plan.md`**: Master Strategic Executive Business Plan (financial projections, unit economics, 315-user break-even, citations, 18-month use of funds).
 - **`./docs/investor_pitch_evaluation.md`**: Investor Pitch Evaluation & Pitch Readiness Checklist.
 - **`./docs/monetization_design.md`**: Master Creator Revenue Sharing Framework, `Alldare+` ($4.99/mo) and `Creator Pro` ($14.99/mo) SaaS tiers, E2EE vault boundaries, and Stripe Connect payout schedules.
@@ -64,7 +67,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **Frameworks:** Spring Boot 4.x using Spring 7.x patterns. For unit and integration mocking, always use `@MockitoBean` for mock injection.
 - **Database:** PostgreSQL. Entities **must** utilize `java.util.UUID` for primary/foreign keys and `java.time.Instant` (mapped to `TIMESTAMP WITH TIME ZONE`) for timestamps.
 - **Asynchronous Messaging:** Inter-service distribution uses Redis Streams. Structure schemas precisely to match `./alldare-common`. Hardcoded literal stream key strings (e.g. `"stream:posts"`) are forbidden in backend logic; always import and use the centralized constants defined in `online.alldare.common.messaging.StreamKeys` (e.g. `STREAM_POSTS`, `STREAM_COMMERCE_ORDERS`, `STREAM_MESSAGING_EVENTS`).
-- **Testing:** Integration tests hitting a datastore **must** use Testcontainers. Web layers use `@WebMvcTest` with `@MockitoBean`.
+- **Testing:** Integration tests hitting a datastore **must** use Testcontainers. Web layers use `@WebMvcTest` with `@MockitoBean`. A minimum test coverage threshold of **80%** must be maintained across all backend services (measured via JaCoCo).
 
 ### API Client Verification
 - The mobile app client is auto-generated from `./alldare-mobile/api-contract.yaml` via OpenAPI generator. Do not manually modify generated client code.
@@ -88,3 +91,4 @@ Execute these helper scripts from the root directory when testing mobile workflo
 - **PCI Payment Compliance:** Never log or store raw credit card PII. Payment processing is handled exclusively by **Stripe & Stripe Connect Express** using tokenized Customer (`cus_xxx`) and PaymentMethod (`pm_xxx`) identifiers.
 - **JSON Robustness:** Always set up JSON deserializers to ignore unexpected payload keys (`ignoreUnknownKeys = true` in Kotlin and Jackson) to prevent application crashes during zero-downtime rolling microservice updates.
 - **Iconography Consistency:** Design symbols for user reactions (likes, comments, reposts, shares) and core navigation paradigms must use identical visual design system mappings across both the mobile client (`./alldare-mobile`) and the web client (`./alldare-frontend`).
+- **Prohibition of Hardcoded Literals:** Avoid inline hardcoded string literals, raw route paths, or magic numbers across UI components, ViewModels, backend services, or repositories. User-facing strings must be localized via `strings.xml` / `Localizable.strings`, and route keys must use centralized constants (e.g. `StreamKeys`, `SecurityConstants`, or `BuildKonfig`).

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Alldare Platform — Launch Phase 0 Podcast Studio & RSS Engine Docker Stack
+# ==============================================================================
+
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INFRA_DIR="$SCRIPT_DIR/alldare-infrastructure/docker"
+
+echo "🚀 Launching Alldare Phase 0 Podcast Studio & RSS Engine Stack..."
+echo "📂 Working Directory: $INFRA_DIR"
+
+cd "$INFRA_DIR"
+
+# Launch Phase 0 Docker Compose Stack
+docker compose -f docker-compose.phase0.yml up -d --build
+
+echo ""
+echo "✅ Alldare Phase 0 Stack Launched Successfully!"
+echo "------------------------------------------------"
+echo "🌐 Angular Creator Studio Web UI:  http://localhost"
+echo "🎙️  Podcast RSS & DAI Microservice: http://localhost:8089 (gRPC: 9089)"
+echo "📢 Dynamic Ad Injection Engine:   http://localhost:8088 (gRPC: 9088)"
+echo "🗄️  PostgreSQL 16 (alldare_podcasts): localhost:5432"
+echo "⚡ DragonflyDB (Redis Cache):       localhost:6379"
+echo "------------------------------------------------"
+echo "To view logs, run: docker compose -f alldare-infrastructure/docker/docker-compose.phase0.yml logs -f"

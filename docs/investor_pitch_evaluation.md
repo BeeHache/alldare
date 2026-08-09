@@ -67,8 +67,8 @@ flowchart TD
 - **Countermeasure:** Clarify that during Phase 1, **`Alldare Creator Pro` SaaS tools ($14.99/mo)**, **Creator E-Commerce (95% payout)**, and the **55% Subscription Pool** drive 80%+ of creator earnings—not remnant ads.
 
 ### 3.3 Working Capital Float Strain (Net-12 Weekly Payouts)
-- **The VC Pushback:** *"Paying creators every Friday on Net-12 terms while EthicalAds pays on Net-30 creates an 18-day cash gap. If a creator goes super-viral, how do you pay them without running out of cash?"*
-- **Countermeasure:** Highlight the **$2,500–$10,000 Working Capital Reserve Fund** and emphasize that `Alldare+` subscriptions and direct Kevel ads settle into Stripe in **2 business days**, providing liquid cash flow.
+- **The VC Pushback:** *"Paying creators every Friday on Net-12 terms while third-party ad networks pay on Net-30 creates an 18-day cash gap. If a creator goes super-viral, how do you pay them without running out of cash?"*
+- **Countermeasure:** Highlight the **$2,500–$10,000 Working Capital Reserve Fund** and emphasize that `Alldare+` subscriptions and direct AdButler ads settle into Stripe in **2 business days**, providing liquid cash flow.
 
 ---
 
