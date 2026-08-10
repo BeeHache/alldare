@@ -45,8 +45,8 @@ flowchart TD
 ## 2. Open RSS 2.0 & Atom 1.0 Specification
 
 ### 2.1 Endpoint Routing
-* **RSS 2.0 Feed:** `GET /creators/{username}/rss.xml`
-* **Atom 1.0 Feed:** `GET /creators/{username}/atom.xml`
+* **RSS 2.0 Feed:** `GET /podcasts/shows/{slug}/rss.xml`
+* **Atom 1.0 Feed:** `GET /podcasts/shows/{slug}/atom.xml`
 * **Direct MP3 Stream Proxy:** `GET /podcasts/stream/{episode_id}.mp3`
 
 ### 2.2 Sample Generated RSS 2.0 XML Payload
@@ -59,11 +59,11 @@ flowchart TD
      xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
     <title>Ben King - Building Alldare</title>
-    <link>https://alldare.online/profiles/benking</link>
+    <link>https://podcasts.alldare.online/podcasts/shows/building-alldare</link>
     <description>Official podcast stream for Ben King on Alldare.</description>
     <language>en-us</language>
     <copyright>Copyright 2026 Ben King</copyright>
-    <atom:link href="https://podcasts.alldare.online/creators/benking/rss.xml" rel="self" type="application/rss+xml"/>
+    <atom:link href="https://podcasts.alldare.online/podcasts/shows/building-alldare/rss.xml" rel="self" type="application/rss+xml"/>
     
     <itunes:author>Ben King</itunes:author>
     <itunes:summary>Behind the scenes building decentralized scalable microservices.</itunes:summary>

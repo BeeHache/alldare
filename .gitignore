@@ -26,3 +26,5 @@ alldare-design-system/
 
 # Local environment variables
 .env
+*.env
+alldare-infrastructure/docker/.env
