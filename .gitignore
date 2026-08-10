@@ -8,7 +8,7 @@ alldare-auth/
 alldare-comments/
 alldare-common/
 alldare-feeds/
-alldare-frontend/
+alldare-gateway/
 alldare-infrastructure/
 alldare-media/
 alldare-mobile/
@@ -19,6 +19,7 @@ alldare-podcasts/
 alldare-posts/
 alldare-profiles/
 alldare-statistics/
+alldare-web/
 
 android-emulator/
 alldare-mock-ethicalads/

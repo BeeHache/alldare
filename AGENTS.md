@@ -20,7 +20,8 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 <Image src="image_agent_tag_15770767506764256826" alt="Microservices architecture routing client applications through an API gateway layer to specific independent downstream backend microservices" caption="Alldare Platform Routing Topology" />
 
 #### Client & Edge Layers
-- **`./alldare-frontend`**: Contains the API Gateway (OpenResty edge ingress proxy routing client traffic) and the Angular Web UI application.
+- **`./alldare-gateway`**: OpenResty edge ingress proxy microservice routing client traffic, handling CORS, rate limiting, and SSL termination.
+- **`./alldare-web`**: Angular Web UI application serving static SPA assets and user workflows.
 - **`./alldare-api`**: Backend-For-Frontend (BFF) and API Gateway. Orchestrates requests from public clients and translates them downstream to platform microservices via gRPC.
 - **`./alldare-mobile`**: Kotlin Multiplatform (KMP) client application targeting Android and iOS. Built with a "Shared Logic Only" structure (ViewModels/API in `:shared`, native Jetpack Compose for Android UI).
 
