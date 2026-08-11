@@ -26,5 +26,5 @@ echo "⚡ DragonflyDB (Redis Cache):       localhost:6379"
 echo "🪣  MinIO Local S3 Storage:         http://localhost:9000 (Console: http://localhost:9001)"
 echo "------------------------------------------------"
 
-echo "You can now run Angular locally (npm start in alldare-frontend) or Spring Boot locally!"
+echo "You can now run Angular locally (npm start in alldare-web) or Spring Boot locally!"
 echo "To view logs: docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml logs -f"

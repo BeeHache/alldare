@@ -11,7 +11,7 @@ REPOS=(
     "alldare-common"
     "alldare-design-system"
     "alldare-feeds"
-    "alldare-frontend"
+    "alldare-gateway"
     "alldare-infrastructure"
     "alldare-media"
     "alldare-mobile"
@@ -21,5 +21,6 @@ REPOS=(
     "alldare-posts"
     "alldare-profiles"
     "alldare-statistics"
+    "alldare-web"
     "android-emulator"
 )

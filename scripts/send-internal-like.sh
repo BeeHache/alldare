@@ -217,13 +217,13 @@ fi
 
 echo "Triggering internal like on ${TYPE} [${TARGET_ID}] as user [${USER_ID}]..."
 
-if docker ps --format '{{.Names}}' | grep -q "^alldare-frontend$"; then
-    echo "Executing via Docker (alldare-frontend): curl -i -X POST \"$URL\""
+if docker ps --format '{{.Names}}' | grep -q "^alldare-gateway$"; then
+    echo "Executing via Docker (alldare-gateway): curl -i -X POST \"$URL\""
     echo ""
-    RESPONSE=$(docker exec -i alldare-frontend curl -i -s -w "\n%{http_code}" -X POST "$URL")
+    RESPONSE=$(docker exec -i alldare-gateway curl -i -s -w "\n%{http_code}" -X POST "$URL")
 else
     LOCAL_URL="http://localhost:${PORT}/internal/api/v1/${property_name}/${TARGET_ID}/like?userId=${USER_ID}"
-    echo "Warning: 'alldare-frontend' container is not running. Falling back to localhost."
+    echo "Warning: 'alldare-gateway' container is not running. Falling back to localhost."
     echo "Executing: curl -i -X POST \"$LOCAL_URL\""
     echo ""
     RESPONSE=$(curl -i -s -w "\n%{http_code}" -X POST "$LOCAL_URL")
