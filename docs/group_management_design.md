@@ -29,7 +29,7 @@ Groups are a **feature of `alldare-profiles`**. Groups are fundamentally a socia
 
 ```mermaid
 flowchart TB
-    Client -->|"HTTP"| GW["API Gateway<br/>(alldare-frontend)"]
+    Client -->|"HTTP"| GW["API Gateway<br/>(alldare-web)"]
     GW -->|"Group CRUD<br/>Membership"| PROF["alldare-profiles<br/>(group authority)"]
     GW -->|"Media upload URL<br/>Media download URL"| MEDIA["alldare-media<br/>(storage authority)"]
 

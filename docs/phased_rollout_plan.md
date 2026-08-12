@@ -53,7 +53,7 @@ flowchart TD
 ### 🏗️ Infrastructure & Microservices Topology
 * **Operating Budget:** **~$79.48 / month** (Single 8GB Droplet + DO Managed Postgres 16 + DO Spaces S3 CDN + Chatwoot container; or ~$228.48/mo with AdButler SaaS).
 * **Deployed Microservice Mesh:**
-  * [`alldare-frontend`](file:///home/ben/Projects/alldare/alldare-frontend): Angular 19 Web UI & OpenResty edge proxy.
+  * [`alldare-web`](file:///home/ben/Projects/alldare/alldare-web): Angular 19 Web UI & OpenResty edge proxy.
   * [`alldare-mobile`](file:///home/ben/Projects/alldare/alldare-mobile): KMP Android/iOS apps (Jetpack Compose / SwiftUI).
   * [`alldare-api`](file:///home/ben/Projects/alldare/alldare-api): BFF gRPC gateway orchestrator.
   * [`alldare-auth`](file:///home/ben/Projects/alldare/alldare-auth): OAuth2 / OIDC authentication & JWT signing.

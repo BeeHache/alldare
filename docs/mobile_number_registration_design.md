@@ -470,7 +470,7 @@ flowchart TB
 - Request SMS permission for **auto‑read OTP** on Android (optional UX enhancement via SMS Retriever API)
 - Country code picker UI — pre‑populate from device SIM locale
 
-### Web (Angular — `alldare-frontend`)
+### Web (Angular — `alldare-web`)
 
 - Use **`google-libphonenumber`** (JS port) for parsing
 - Country code dropdown with flag icons

@@ -289,7 +289,7 @@ The platform architecture is structured as a decoupled Java 25 / Spring Boot 4.x
 
 | Service Module           | Technology Stack                     | Primary Responsibility                                                       |
 | :----------------------- | :----------------------------------- | :--------------------------------------------------------------------------- |
-| **`alldare-frontend`**   | Angular 19+ / Vanilla CSS            | Web UI & API Gateway ingress proxy.                                          |
+| **`alldare-web`**        | Angular 19+ / Vanilla CSS            | Web UI & API Gateway ingress proxy.                                          |
 | **`alldare-mobile`**     | Kotlin Multiplatform (KMP)           | Shared business logic (`:shared`), Jetpack Compose (Android), SwiftUI (iOS). |
 | **`alldare-auth`**       | Spring Boot 4.x / Postgres           | OAuth2 / OIDC authentication, session lifecycle, JWT signing.                |
 | **`alldare-posts`**      | Spring Boot 4.x / Postgres           | Post ingestion, content state, original audio track metadata.                |
@@ -343,7 +343,7 @@ Initial launch utilizes a single high-performance Linux host running Docker Comp
 [ Internet Traffic ]
         │ (HTTPS Port 443)
         ▼
-[ alldare-frontend: Nginx Ingress Proxy ]
+[ alldare-web: Nginx Ingress Proxy ]
         │
         ├──► [ alldare-auth, posts, feeds, profiles, media, etc. ] (Docker Compose Mesh)
         ├──► [ alldare-support: Chatwoot Server Container ] (Live Chat & SLA Ticket Engine)
@@ -538,7 +538,7 @@ An honest evaluation of potential risks, business model vulnerabilities, and eng
 - **Vulnerability:** In-app purchases for subscriptions (`Alldare+` @ $4.99/mo, `Alldare Creator Pro` @ $14.99/mo) made via iOS App Store or Google Play incur 15% to 30% commission fees, reducing net subscription pool revenue.
 - **Mitigation Strategy:**
   1. Structure all creator revenue pool calculations strictly on **Net Subscription Revenue** (after app store fees).
-  2. Implement **Web-First Checkout Integration:** Encourage users and creators via the Web App (`alldare-frontend`) to subscribe directly via Stripe Checkout (where fees are only 2.9% + $0.30 vs. Apple's 30%).
+  2. Implement **Web-First Checkout Integration:** Encourage users and creators via the Web App (`alldare-web`) to subscribe directly via Stripe Checkout (where fees are only 2.9% + $0.30 vs. Apple's 30%).
   3. Offer annual subscription discounts ($49.99/yr) exclusively via Web checkout.
 
 ---
@@ -635,7 +635,7 @@ flowchart LR
 - **Hosting Location:** Containerized directly inside `alldare-infrastructure` (`alldare-support` Docker container).
 - **Cost:** **$0 / month in software licensing fees** (100% self-hosted).
 - **Key Capabilities:**
-  - **Embedded In-App Live Chat:** Native SDK integration inside Angular Web (`alldare-frontend`) and KMP Mobile (`alldare-mobile`).
+  - **Embedded In-App Live Chat:** Native SDK integration inside Angular Web (`alldare-web`) and KMP Mobile (`alldare-mobile`).
   - **Multi-Queue Priority SLAs:** Automatically routes tickets based on user tier (`Free`, `Alldare+`, `Creator Pro`).
   - **Omnichannel Support:** Unifies Live Chat, Email tickets, WhatsApp, and push notifications into a single agent dashboard.
   - **Automated Bot Triage:** Handles basic password reset FAQs before escalating to human support.

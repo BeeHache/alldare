@@ -229,9 +229,43 @@ XADD stream:ads:clicks *
 
 ---
 
-## 10. REST API Contracts (`alldare-ads`)
+## 10. API Contracts (`alldare-ads`)
 
-### 10.1 `GET /v1/ads/auction` (Internal API Gateway Call)
+### 10.1 `AdServiceGrpc.GetAd` (Internal Microservice gRPC Call)
+
+Internal services (`alldare-api`, `alldare-feeds`, `alldare-podcasts`) communicate with `alldare-ads` via high-performance gRPC over port `9088` (or `9085` in Docker Compose mesh) using the `ads.proto` contract:
+
+**Protobuf Request (`GetAdRequest`):**
+```protobuf
+message GetAdRequest {
+  string user_id = 1;
+  bool is_subscriber = 2;
+  string category = 3;
+  repeated string hashtags = 4;
+  string country = 5;
+}
+```
+
+**Protobuf Response (`AdResponse`):**
+```protobuf
+message AdResponse {
+  string auction_id = 1;
+  bool has_winner = 2;
+  double clearing_cpm = 3;
+  AdCreative creative = 4;
+}
+
+message AdCreative {
+  string creative_id = 1;
+  string format = 2;
+  string media_url = 3;
+  string target_url = 4;
+  string headline = 5;
+  string sponsor_name = 6;
+}
+```
+
+### 10.2 `GET /v1/ads/auction` (External REST / Debug Endpoint)
 
 **Query Parameters:**
 - `category`: String (e.g. `"tech"`)

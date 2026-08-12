@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary & Module Overview
 
-The **`alldare-commerce`** microservice provides an integrated, creator-first social e-commerce engine for the Alldare Platform. It enables content creators, musicians, and brands to sell merchandise, digital downloads, and custom services directly to their audience inside Angular Web (`alldare-frontend`) and Kotlin Multiplatform Mobile (`alldare-mobile`) feeds.
+The **`alldare-commerce`** microservice provides an integrated, creator-first social e-commerce engine for the Alldare Platform. It enables content creators, musicians, and brands to sell merchandise, digital downloads, and custom services directly to their audience inside Angular Web (`alldare-web`) and Kotlin Multiplatform Mobile (`alldare-mobile`) feeds.
 
 To accommodate both established brands and new creators, `alldare-commerce` implements a **Dual E-Commerce Operating Model**:
 - **Model A (External Store Synchronization):** Live catalog sync and automated order routing for creators with existing Shopify or WooCommerce stores.
@@ -67,7 +67,7 @@ For creators without an existing online store, `alldare-commerce` provides a con
 | Solution | Tech Stack & Architecture | License | Strategic Evaluation for Alldare |
 | :--- | :--- | :--- | :--- |
 | **MedusaJS (Top Choice Node.js)** ⭐ | **Node.js / TypeScript + PostgreSQL + Redis.** 100% Headless REST API. | MIT License (100% FLOSS) | **Top Choice for Model B (Node.js).** Native multi-tenant creator support, digital file delivery, automated Stripe webhooks, and Redis event stream integration (`stream:commerce:orders`). |
-| **Saleor E-Commerce** | **Python / Django + PostgreSQL + GraphQL API.** High-performance engine. | BSD-3 License (100% FLOSS) | **Top Alternative (Python).** Ultra-fast GraphQL API natively suited for Angular Web UI (`alldare-frontend`) and KMP Mobile (`alldare-mobile`). |
+| **Saleor E-Commerce** | **Python / Django + PostgreSQL + GraphQL API.** High-performance engine. | BSD-3 License (100% FLOSS) | **Top Alternative (Python).** Ultra-fast GraphQL API natively suited for Angular Web UI (`alldare-web`) and KMP Mobile (`alldare-mobile`). |
 | **Sylius** | **PHP 8.2+ / Symfony + MySQL / PostgreSQL.** Headless & modular architecture. | MIT License (100% FLOSS) | Flexible PHP framework; good REST API, but requires separate PHP runtime environment. |
 | **Bagisto** | **PHP 8.2+ / Laravel + MySQL.** Multi-vendor marketplace engine. | MIT License (100% FLOSS) | Strong multi-vendor support out of the box; Laravel-based REST API. |
 
@@ -91,7 +91,7 @@ If Alldare chooses to align `alldare-commerce` 100% with the platform's core **J
 
 ```mermaid
 flowchart TD
-    Clients["Alldare Clients"] --> WebUI["Angular 19+ Web UI (alldare-frontend)"]
+    Clients["Alldare Clients"] --> WebUI["Angular 19+ Web UI (alldare-web)"]
     Clients --> MobileApp["Kotlin Multiplatform Mobile (alldare-mobile)"]
 
     WebUI & MobileApp -->|REST JSON API over HTTPS| ShopizerHeadless["alldare-commerce Microservice<br/>(Shopizer Engine / Spring Boot 4.x)"]

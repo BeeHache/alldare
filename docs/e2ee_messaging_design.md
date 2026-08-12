@@ -123,7 +123,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    Client["Client (Web / Mobile)"] -->|"TLS"| GW["API Gateway<br/>(alldare-frontend)"]
+    Client["Client (Web / Mobile)"] -->|"TLS"| GW["API Gateway<br/>(alldare-web)"]
     GW -->|"HTTP + WS"| MSG["alldare-messaging<br/>(NEW)"]
     GW -->|"HTTP"| AUTH["alldare-auth"]
     GW -->|"HTTP"| PROF["alldare-profiles"]
