@@ -18,6 +18,7 @@ REPOS=(
     "alldare-notifications"
     "alldare-parent"
     "alldare-parent-stateless"
+    "alldare-phase0-ui"
     "alldare-posts"
     "alldare-profiles"
     "alldare-statistics"

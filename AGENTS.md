@@ -75,6 +75,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 
 ### Web UI / Client Standards (Angular)
 - **Service Initialization:** To prevent circular dependency errors in Angular HTTP interceptors during application bootstrap, do not run HTTP/API requests directly inside service constructors. Always execute service initialization/boot tasks inside deferred microtasks (e.g., `queueMicrotask(() => this.init())` or `setTimeout(() => this.init(), 0)`).
+- **Responsive Layout Design:** All user interfaces (`alldare-web`, `alldare-phase0-ui`, and web clients) **must** be fully responsive across mobile, tablet, and desktop viewports using fluid containers, responsive flex/grid layouts, and breakpoint utility classes.
 
 ---
 
@@ -93,3 +94,4 @@ Execute these helper scripts from the root directory when testing mobile workflo
 - **JSON Robustness:** Always set up JSON deserializers to ignore unexpected payload keys (`ignoreUnknownKeys = true` in Kotlin and Jackson) to prevent application crashes during zero-downtime rolling microservice updates.
 - **Iconography Consistency:** Design symbols for user reactions (likes, comments, reposts, shares) and core navigation paradigms must use identical visual design system mappings across both the mobile client (`./alldare-mobile`) and the web client (`./alldare-frontend`).
 - **Prohibition of Hardcoded Literals:** Avoid inline hardcoded string literals, raw route paths, or magic numbers across UI components, ViewModels, backend services, or repositories. User-facing strings must be localized via `strings.xml` / `Localizable.strings`, and route keys must use centralized constants (e.g. `StreamKeys`, `SecurityConstants`, or `BuildKonfig`).
+- **Mandatory UI Responsiveness:** User interfaces across web and mobile applications must be fully responsive and render cleanly without layout overflow, broken button widths, or horizontal clipping on any screen resolution from mobile devices (360px+) to ultra-wide desktop viewports.
