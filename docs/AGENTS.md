@@ -63,3 +63,5 @@ When modifying any document in `docs/`, enforce strict consistency across these 
 
 - **No Automatic Git Commits:** **DO NOT automatically commit code or documentation.** File modifications must stop at the local filesystem layer.
 - **Preserve Existing Comments & History:** Maintain all structural sections, tables, and mermaid diagrams unless explicitly instructed to refactor.
+
+- **Prohibition of Hardcoded Literals:** Avoid inline hardcoded string literals, raw route paths, or magic numbers across UI components, ViewModels, backend services, or repositories. User-facing strings must be localized via `strings.xml` / `Localizable.strings`, and route keys must use centralized constants (e.g. `StreamKeys`, `SecurityConstants`, or `BuildKonfig`).
