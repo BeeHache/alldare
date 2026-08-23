@@ -29,3 +29,5 @@ alldare-design-system/
 .env
 *.env
 alldare-infrastructure/docker/.env
+.data/
+alldare-infrastructure/docker/.data/

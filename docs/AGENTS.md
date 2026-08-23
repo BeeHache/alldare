@@ -22,10 +22,14 @@ This directory contains the master strategic, architectural, business, and finan
 
 ## 2. Technical & Formatting Standards
 
-### 1. Universal Mermaid Diagram Compatibility
-- **Supported Diagram Types:** Always use universally supported Mermaid diagram types: `flowchart TD`, `flowchart LR`, `sequenceDiagram`, or `pie`.
+### 1. Universal Mermaid Diagram & Graph Standards (Mermaid v9.1.7 Compatibility)
+- **Supported Diagram Types:** Use universally supported Mermaid diagram types: `flowchart TD`, `flowchart LR`, `sequenceDiagram`, `erDiagram`, or `pie`.
 - **Prohibited Types:** **DO NOT use experimental Mermaid diagram types like `timeline`**, as they fail to render in standard IDE Markdown renderers (IntelliJ, WebStorm, VS Code) and GitHub previewers.
-- **Syntax Rules:** Quote node labels containing special characters or parentheses (e.g. `id["Label (Extra Info)"]`). Avoid embedded HTML tags in labels.
+- **Mermaid ER Diagram (`erDiagram`) Syntax Rules:**
+  1. Modifiers on attribute lines MUST be strictly a single `PK` or `FK` (never combine like `PK, FK`, `PK FK`, or use `UK`). Place additional key references inside double quotes, e.g. `uuid comment_id PK "FK to comments.id"`.
+  2. Types must be simple alphanumeric identifiers (e.g. `uuid`, `varchar`, `bigint`, `timestamp`, `boolean`, `jsonb`, `int`, `text`). Avoid special characters or spaces in type names.
+  3. Never insert empty blank lines directly between ` ```mermaid ` and `erDiagram` or `flowchart TD`.
+- **Node Labels & Escaping:** Quote node labels containing special characters, brackets, or parentheses (e.g. `id["Label (Extra Info)"]`). Avoid embedded HTML tags in labels. Escape dollar signs (`\$`) in text strings (e.g. `\$14.99/mo`) to prevent LaTeX math collisions.
 
 ### 2. LaTeX Mathematical Equations
 - Format display equations using standard double dollar signs `$$ ... $$`.
