@@ -31,3 +31,9 @@ alldare-design-system/
 alldare-infrastructure/docker/.env
 .data/
 alldare-infrastructure/docker/.data/
+
+# Screenshots and captured media
+*.png
+*.jpg
+*.jpeg
+Screenshot*
