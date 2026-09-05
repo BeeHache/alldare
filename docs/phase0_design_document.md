@@ -18,7 +18,7 @@ flowchart TD
     
     EdgeGateway -->|UI & Studio SPA| WebUI["alldare-phase0-ui<br/>(Angular 19 Signal SPA @ Port 4200)"]
     EdgeGateway -->|Protected API| PodService["alldare-podcasts<br/>(RSS 2.0 / Atom 1.0 Engine @ Port 8089)"]
-    EdgeGateway -->|Media Uploads| MediaService["alldare-media<br/>(GPU Transcoding & S3 Vault @ Port 8081)"]
+    EdgeGateway -->|Media Uploads| MediaService["alldare-media<br/>(GPU Transcoding & Media Library @ Port 8081)"]
     
     PodService -->|1. Generate RSS Feeds| RSSOut["Public RSS 2.0 & Atom XML"]
     PodService -->|2. Strategy B Stream Proxy| AudioStream["Monolithic MP3/MP4 Stream Pipe"]
@@ -208,7 +208,7 @@ flowchart TD
 ### 4.2 Studio Feature Tabs
 
 1. **Publish Episode Tab:**
-   - **Step 1:** Select a pre-uploaded media asset from the Media Library or trigger a new upload. Displays empty vault hero card when zero assets exist.
+   - **Step 1:** Select a pre-uploaded media asset from the Media Library or trigger a new upload. Displays empty Media Library hero card when zero assets exist.
    - **Step 2:** Configure episode title, description show notes, season/episode numbers, and toggle draft mode vs. live feed publishing.
 2. **Media Library Tab:**
    - Upload raw audio (`.mp3`, `.wav`, `.flac`) and video (`.mp4`, `.mov`) files.

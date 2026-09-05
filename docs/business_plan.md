@@ -46,7 +46,7 @@ flowchart LR
         direction TB
         C1["Alldare+ ($4.99/mo): 100% Ad-Free Feed"]
         C2["Signal Protocol E2EE Private Messaging"]
-        C3["4K High-Bitrate Video & Media Vault"]
+        C3["4K High-Bitrate Video & Media Library"]
     end
 
     subgraph Creators ["For Content Creators"]
@@ -80,7 +80,7 @@ Alldare operates a **Three-Sided Value Exchange** that binds Consumers, Content 
    - **Original Audio Royalties (20%):** Independent musicians and sound authors earn **20% royalties** whenever third-party creators reuse their audio in short video trends.
 2. **For Consumers (The Demand & Audience Layer):**
 
-   - **Privacy-First & Ad-Free Experience:** `Alldare+` ($4.99/mo) provides a 100% ad-free social feed, high-bitrate 4K video playback, 10 GB encrypted media vault storage, and zero-knowledge Signal Protocol E2EE private messaging.
+   - **Privacy-First & Ad-Free Experience:** `Alldare+` ($4.99/mo) provides a 100% ad-free social feed, high-bitrate 4K video playback, 10 GB cloud Media Library storage, and zero-knowledge Signal Protocol E2EE private messaging.
 3. **For Advertisers & Brands (The Revenue Engine):**
 
    - **Surveillance-Free Contextual Targeting:** Ads are targeted strictly based on content context (hashtags, content category, coarse location)—eliminating invasive tracking pixels, cookies, and regulatory data compliance liability.

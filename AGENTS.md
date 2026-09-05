@@ -87,6 +87,7 @@ Execute these helper scripts from the root directory when testing mobile workflo
 ---
 
 ## 4. Operational Boundaries & Guardrails
+- **Domain Terminology (Media Library & Posts):** Always use the domain term `Media Library` for user/creator uploaded media storage and browsing (never refer to user media storage as "Media Vault" or "Vault"). Always use the domain term `posts` (never refer to updates as "Dares"). Cryptographic/compliance features (such as Signal zero-knowledge chat backups or Stripe PCI token vaulting) remain technical encryption descriptions.
 - **Git Commits:** **DO NOT automatically commit code.** Modifications must stop at the local file system layer. Creating commits, pulling branches, or executing git pushes must not be part of your autonomous execution steps.
 - **Error Resiliency:** Stream event listeners **must** catch serialization and processing exceptions gracefully. Never let an unhandled error bubble out and block the Redis messaging streams.
 - **Data Anonymization:** Raw database UUID strings must **never** be exposed directly to end-users in user-facing views. Always resolve them to handles, usernames, or user-friendly labels.
