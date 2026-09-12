@@ -183,6 +183,13 @@ flowchart TD
         BE_GHCR --> BE_DEPLOY["Deploy to DigitalOcean (SSH / K8s Apply)"]
     end
 
+    subgraph "DAST Security Verification Pipeline (.github/workflows/security-scan.yml) [Future]"
+        Router -->|"PR / Security Audit"| SEC_ENV["Boot Ephemeral Compose Stack"]
+        SEC_ENV --> SEC_SMOKE["Run scripts/smoke-test-phase0.sh"]
+        SEC_SMOKE --> SEC_ZAP["OWASP ZAP DAST (API & Baseline Scans)"]
+        SEC_ZAP --> SEC_GATE{"Security Gate (High/Med = Fail)"}
+    end
+
     subgraph "Android Mobile Pipeline (.github/workflows/android-build.yml)"
         Router -->|"Mobile Push / Tag"| AND_SETUP["Setup Java 21 & Android SDK (ubuntu-latest)"]
         AND_SETUP --> AND_TEST["./gradlew :shared:test & spotlessCheck"]
@@ -201,6 +208,31 @@ flowchart TD
     end
 ```
 
+### 4.4 Automated DAST Security Gate with OWASP ZAP (Future Enhancement)
+
+To ensure continuous security posture and enforce zero-trust network boundaries across the OpenResty edge proxy, Spring Boot microservices, and ClickHouse telemetry, automated **Dynamic Application Security Testing (DAST)** via **OWASP ZAP** is scheduled for integration into the verification and CI/CD pipelines.
+
+#### Objectives & Security Audit Scope
+1. **OpenResty Ingress & TLS Verification:** Audit edge proxy TLS configurations, CORS preflight boundaries, security response headers (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`), and cookie flags (`Secure`, `HttpOnly`, `SameSite`).
+2. **Contract-Driven API Fuzzing:** Ingest the OpenAPI contract ([`alldare-mobile/api-contract.yaml`](file:///home/ben/Projects/alldare/alldare-mobile/api-contract.yaml)) into ZAP's API scanner (`zap-api-scan.py`) to systematically test route security with and without Bearer JWT tokens.
+3. **Broken Access Control & IDOR Detection:** Verify that creator-scoped routes (e.g. `/api/v1/statistics/podcasts/{showId}/overview`, `/api/v1/podcasts/shows`) strictly reject unauthorized access attempts or IDOR parameter tampering.
+4. **Information Disclosure Prevention:** Validate that backend 500 exceptions, bad SQL queries, or internal gRPC failures never leak raw Java stack traces, database schema details, or connection strings to clients.
+5. **Automated CI/CD Quality Gate:** Automatically block builds and pull requests if **High** or **Medium** severity alerts (e.g. SQLi, auth bypass, IDOR, SSRF) are discovered.
+
+#### Execution Architecture & Test Sequence
+```
+1. Boot Local / CI Stack       → docker compose -f docker-compose.phase0.local.yml up -d
+2. Warmup & Seed State          → ./scripts/smoke-test-phase0.sh (verifies 31/31 passing)
+3. Acquire Test JWT Token       → POST /api/v1/auth/login (mint temporary test Bearer token)
+4. Execute ZAP DAST Container   → docker run ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py
+5. Parse Alert Thresholds       → Fail build if High or Medium alerts > 0; export HTML report
+```
+
+#### Planned Implementation Artifacts
+* **Runner Script:** `scripts/security-scan-phase0.sh` executing containerized ZAP API and baseline scans against `https://localhost`.
+* **Rules & Exemption Config:** `.zap/rules.tsv` configuring alert thresholds and suppressing known local development artifacts (e.g. local self-signed certificate warnings).
+* **CI/CD Workflow:** `.github/workflows/security-scan.yml` running on pull requests targeting `main` and scheduled nightly audits.
+
 ---
 
 ## 5. Phased Infrastructure & Release Roadmap
@@ -210,7 +242,7 @@ flowchart TD
 | **Phase 1** | **Cloud Provisioning** | Create DO Account, provision DO Spaces bucket (`alldare-media`) + CDN, provision DO Managed Postgres 16 cluster. | ~$20 / mo |
 | **Phase 2** | **Backend Staging (Option C)** | Provision initial 8 GB Droplet, deploy Docker Compose stack (DragonflyDB, ClickHouse, microservices, Nginx Ingress). | ~$68 / mo |
 | **Phase 3** | **Mobile Signing Setup** | Register Apple Developer ($99/yr) & Google Play ($25 one-time) accounts; generate keystores, `.p12` certs, and populate GitHub Secrets. | — |
-| **Phase 4** | **CI/CD Automation** | Commit `.github/workflows/backend-deploy.yml`, `android-build.yml`, and `ios-build.yml`. Verify automated TestFlight, Play Store, and Droplet deploys. | — |
+| **Phase 4** | **CI/CD & Security Automation** | Commit `.github/workflows/backend-deploy.yml`, `android-build.yml`, `ios-build.yml`, and `security-scan.yml` (OWASP ZAP DAST scan). Verify automated TestFlight, Play Store, Droplet deploys, and security gating. | — |
 | **Phase 5** | **Production Migration (Option B)** | Migrate backend mesh to DigitalOcean Kubernetes (DOKS) when platform traffic requires horizontal scaling. | ~$120+ / mo |
 
 ---
