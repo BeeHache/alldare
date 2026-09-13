@@ -1,0 +1,96 @@
+# Master Pre-Public Launch Security & Operational Checklist
+
+> [!IMPORTANT]
+> This checklist tracks all required security hardening, edge defense, compliance, and infrastructure readiness tasks that **must be completed and verified** prior to opening public network access to the Alldare Platform.
+
+---
+
+## 1. Edge Security & Ingress Threat Detection
+
+- [ ] **Inbound Identity Header Sanitization & Spoof Detection** *(High Priority)*
+  - **Description:** Detect when external untrusted clients send internal forwarding headers (`X-User-Id`, `X-User-Roles`, `X-Is-Subscriber`).
+  - **Action:**
+    1. OpenResty edge proxy immediately clears/sanitizes inbound `X-User-Id` unless explicitly validated by `verify_jwt.lua`.
+    2. Record structured security incident logs for any inbound spoof attempt:
+       ```json
+       {
+         "timestamp": "ISO-8601",
+         "event": "SECURITY_HEADER_SPOOF_ATTEMPT",
+         "client_ip": "$remote_addr",
+         "uri": "$request_uri",
+         "method": "$request_method",
+         "user_agent": "$http_user_agent",
+         "spoofed_header": "X-User-Id",
+         "action": "SANITIZED_AND_FLAGGED"
+       }
+       ```
+    3. Route security log entries to Loki / Vector under `job="gateway-security"`.
+    4. Connect log stream to Fail2ban or Cloudflare/DigitalOcean firewall for automated temporary IP bans on repeated probes.
+
+- [ ] **Production Gateway Defense-in-Depth Secret (`GATEWAY_INTERNAL_SECRET`)**
+  - **Description:** Ensure backend microservices accept HTTP traffic only when routed through the edge proxy.
+  - **Action:** Provision high-entropy 256-bit cryptographically random secret in production `.env` files for `alldare-gateway` and `alldare-api`.
+
+- [ ] **Rate Limiting & Brute-Force Throttling**
+  - **Description:** Prevent credential stuffing and API abuse.
+  - **Action:** Enforce OpenResty `limit_req_zone` per client IP:
+    - `/api/v1/auth/login`: 5 req/min burst=10.
+    - `/api/v1/auth/register`: 3 req/min burst=5.
+    - `/api/v1/posts` (write): 30 req/min burst=10.
+    - General read endpoints: 120 req/min burst=30.
+
+- [ ] **Strict Ingress CORS & CSP Whitelisting**
+  - **Description:** Prevent cross-site scripting and unauthorized cross-origin requests.
+  - **Action:** Lock CORS allowed origins strictly to `https://alldare.online`, `https://*.alldare.online`, and authorized mobile app bundle identifiers.
+
+---
+
+## 2. Cryptography, Tokens & Identity
+
+- [ ] **Production RSA Keypair Generation for JWT (`alldare-auth`)**
+  - **Description:** Replace development RS256 signing keys (`jwt-private-key.pem`) with 4096-bit production keys generated inside the secure deployment environment.
+- [ ] **JWKS Caching & Rotation Pipeline**
+  - **Description:** Verify OpenResty `verify_jwt.lua` handles key rotation gracefully with background JWKS refreshes.
+- [ ] **Mobile Number OTP Verification Rate Limits**
+  - **Description:** Implement per-phone number daily SMS caps to prevent SMS pumping/toll fraud attacks.
+
+---
+
+## 3. Vulnerability Scanning & Dynamic Application Security Testing (DAST)
+
+- [ ] **Automated OWASP ZAP Full Scan**
+  - **Description:** Run full baseline and active penetration scans against public gateway domain (`https://alldare.online`).
+  - **Criteria:** Zero HIGH or CRITICAL findings. All MEDIUM findings triaged with documented rationale.
+- [ ] **Dependency Vulnerability Scanning (Dependabot / Snyk / OWASP Dependency-Check)**
+  - **Description:** Audit all Java Maven POMs, Angular npm dependencies, and Docker base images for known CVEs.
+
+---
+
+## 4. Backing Stores, Reliability & Data Protection
+
+- [ ] **DigitalOcean Managed PostgreSQL 16 Hardening**
+  - **Description:**
+    - Enforce SSL mode (`?sslmode=require`) on all service JDBC pools.
+    - Configure automated daily snapshots with 7-day retention.
+    - Restrict database firewall strictly to the Droplet / Kubernetes worker node private IPs.
+- [ ] **DragonflyDB Memory Policies & Redis Stream Retention**
+  - **Description:**
+    - Enforce `--maxmemory=2gb` with `noeviction` on stream broker namespaces.
+    - Configure MAXLEN trim policies on active streams (`stream:posts`, `stream:comments`, `stream:notifications`).
+- [ ] **DO Spaces S3 Storage Security**
+  - **Description:**
+    - Verify private bucket permissions (`private/{authorId}/*` accessible only via presigned URLs).
+    - Enable S3 bucket lifecycle rules for temporary asset cleanup.
+
+---
+
+## 5. Observability, Alerting & Incident Response
+
+- [ ] **Security Incident Alerting (Grafana / Alertmanager)**
+  - **Description:** Real-time Slack / Discord / PagerDuty alerts configured for:
+    - Inbound header spoofing probe rate $> 10/\text{min}$.
+    - HTTP 5xx error rate $> 1\%$.
+    - Failed login spike $> 50/\text{min}$.
+    - Container OOM / restart events.
+- [ ] **Audit Trail Storage**
+  - **Description:** Security event logs retained for a minimum of 90 days for forensic readiness and compliance.

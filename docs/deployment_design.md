@@ -335,3 +335,19 @@ These costs scale directly with user growth and active engagement:
 - **Payment Processing (Stripe for Alldare+ Subscriptions):** 2.9% + $0.30 per transaction (deducted automatically from subscription revenue).
 - **Ad Platform Infrastructure (AdButler / Ad Server SaaS):** Usage-based platform fee offset directly by ad revenue generated from free tier users.
 
+---
+
+## 7. Pre-Public Launch Security & Operational Readiness
+
+Prior to opening public DNS and promoting traffic to the production cluster, all items in the Master Pre-Launch Checklist must be verified:
+
+> [!IMPORTANT]
+> Refer to the complete task tracking document: [Master Pre-Public Launch Security & Operational Checklist](./pre_launch_checklist.md).
+>
+> Critical launch gates include:
+> - **Inbound Identity Header Sanitization & Spoof Detection:** OpenResty edge logging and automatic dropping of spoofed `X-User-Id` / `X-User-Roles` headers with security event streaming to Loki.
+> - **Gateway Defense-in-Depth Secret (`GATEWAY_INTERNAL_SECRET`):** Shared secret validation between edge and internal services.
+> - **OWASP ZAP DAST Verification:** Zero HIGH/CRITICAL penetration test vulnerabilities.
+> - **Automated Managed Backups:** Verified daily PostgreSQL snapshot restoration test.
+
+
