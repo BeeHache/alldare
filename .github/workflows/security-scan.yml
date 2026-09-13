@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
@@ -58,7 +58,7 @@ jobs:
 
       - name: Set up Docker Buildx
         if: steps.setup_repos.outputs.STACK_AVAILABLE == 'true'
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Boot Phase 0 Local Environment
         if: steps.setup_repos.outputs.STACK_AVAILABLE == 'true'
@@ -89,7 +89,7 @@ jobs:
 
       - name: OWASP ZAP OpenAPI Contract Fuzzing
         if: steps.setup_repos.outputs.STACK_AVAILABLE == 'true'
-        uses: zaproxy/action-api-scan@v0.9.0
+        uses: zaproxy/action-api-scan@v0.10.0
         with:
           target: 'alldare-mobile/api-contract.yaml'
           format: openapi
@@ -100,7 +100,7 @@ jobs:
 
       - name: OWASP ZAP Edge Gateway Baseline Scan
         if: steps.setup_repos.outputs.STACK_AVAILABLE == 'true'
-        uses: zaproxy/action-baseline@v0.14.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: 'http://localhost'
           rules_file_name: '.zap/rules.tsv'
@@ -110,14 +110,14 @@ jobs:
 
       - name: Upload SARIF Security Findings
         if: steps.setup_repos.outputs.STACK_AVAILABLE == 'true'
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: 'zap-results.sarif'
         continue-on-error: true
 
       - name: Archive ZAP HTML & JSON Reports
         if: steps.setup_repos.outputs.STACK_AVAILABLE == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: zap-security-reports
           path: |
