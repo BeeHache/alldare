@@ -1,14 +1,14 @@
-# Alldare Platform — Phase 0 Master Architecture & Technical Design Document
+# Alldare Platform — Phase 0: Alldare Publisher Master Architecture & Technical Design Document
 
 > **Document Status:** Authoritative Engineering Design & Implementation Specification  
-> **Phase Target:** Phase 0 Pre-Launch (Podcast Creator Studio & Open RSS Syndication Engine)  
+> **Product Identity:** Alldare Publisher (Standalone Creator Publishing & Open RSS Syndication Engine)  
 > **Master References:** [`docs/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/phased_rollout_plan.md), [`docs/podcast_design.md`](file:///home/ben/Projects/alldare/docs/podcast_design.md), [`docs/monetization_design.md`](file:///home/ben/Projects/alldare/docs/monetization_design.md), [`docs/ads_design.md`](file:///home/ben/Projects/alldare/docs/ads_design.md), [`docs/deployment_design.md`](file:///home/ben/Projects/alldare/docs/deployment_design.md)
 
 ---
 
-## 1. Executive Summary & Phase 0 Platform Objectives
+## 1. Executive Summary & Alldare Publisher Objectives
 
-The **Phase 0 Release** of the Alldare Platform establishes a high-performance **Podcast & Vodcast Publishing Studio** and **Open RSS 2.0 / Atom 1.0 Syndication Engine** prior to the full Phase 1 social feed rollout. 
+The **Phase 0 Release** of the Alldare Platform is branded and launched as **Alldare Publisher**, establishing a high-performance **Podcast & Vodcast Publishing Studio** and **Open RSS 2.0 / Atom 1.0 Syndication Engine** prior to the full Phase 1 social feed rollout. 
 
 Phase 0 allows content creators to record and edit audio or video podcasts using their preferred editing suites (**CapCut, Descript, Audacity, Premiere Pro, GarageBand**), import raw `.mp3` or `.mp4` assets into the Alldare Media Library, configure rich iTunes XML metadata, and syndicate feeds to global podcast directories (**Apple Podcasts, Spotify, Podcast Index, Overcast, Pocket Casts**).
 

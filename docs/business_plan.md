@@ -130,9 +130,9 @@ Alldare is committed to an open, accessible model where **100% of core social fe
 
 ---
 
-### 3.1 Phase 0: Standalone Creator Publishing & Multi-Platform Syndication Tool
+### 3.1 Phase 0: Alldare Publisher — Standalone Creator Publishing & Multi-Platform Syndication Tool
 
-> **Phase 0 Architecture Boundary:** Phase 0 operates purely as a **standalone B2B/Creator Publishing & Syndication SaaS Tool**. There is **no internal social feed** in Phase 0. Creators use Alldare to upload or generate content, which is then automatically published to **YouTube, Meta platforms (Facebook Pages, Instagram Reels, Threads), and TikTok**, while optionally syndicating through one or more open **RSS 2.0 / Atom 1.0 feeds**. Internal consumer social feeds and discovery timelines launch in Phase 1.
+> **Phase 0 Product Identity & Architecture Boundary:** Phase 0 is branded and launched as **Alldare Publisher**, operating purely as a **standalone B2B/Creator Publishing & Syndication SaaS Tool**. There is **no internal social feed** in Phase 0. Creators use Alldare Publisher to upload or generate content, which is then automatically published to **YouTube, Meta platforms (Facebook Pages, Instagram Reels, Threads), and TikTok**, while optionally syndicating through one or more open **RSS 2.0 / Atom 1.0 feeds**. Internal consumer social feeds and discovery timelines launch in Phase 1.
 
 - **Target Audience:** Independent podcasters, vodcasters, video creators, audio storytellers, musicians, and broadcast journalists.
 - **Subscription Model:** Included with the **`Alldare Creator Pro` subscription** ($14.99/mo or $149.99/yr), bundling high-speed S3 media hosting, YouTube/Meta/TikTok publishing, open RSS syndication, DAI ad monetization, and automated slideshow creation into a single comprehensive SaaS suite.
@@ -313,7 +313,7 @@ The platform deployment is structured across **5 Strategic Execution Phases** to
 
 ```mermaid
 flowchart TD
-    P0["Phase 0: Standalone Creator Publishing & Syndication Tool (Pre-Launch)<br/>• ZERO Internal Social Feed (Pure B2B Creator Publishing Tool)<br/>• Multi-Platform Publishing: YouTube, Meta (FB/IG/Threads), TikTok<br/>• Open RSS 2.0 / Atom 1.0 Feed Generation & Directory Syndication<br/>• Automated Audio-Driven 4K Slideshow Builder<br/>• Monetization: Alldare Creator Pro ($14.99/mo) & DAI ($15–$50 CPM)"] --> P1
+    P0["Phase 0: Alldare Publisher (Pre-Launch)<br/>• ZERO Internal Social Feed (Pure B2B Creator Publishing Tool)<br/>• Multi-Platform Publishing: YouTube, Meta (FB/IG/Threads), TikTok<br/>• Open RSS 2.0 / Atom 1.0 Feed Generation & Directory Syndication<br/>• Automated Audio-Driven 4K Slideshow Builder<br/>• Monetization: Alldare Creator Pro ($14.99/mo) & DAI ($15–$50 CPM)"] --> P1
 
     P1["Phase 1: Consumer Social Feed & Lean MVP (Months 1–3)<br/>• Launch Internal Consumer Social Feed, Timeline Algorithms & Discovery<br/>• Single Droplet Stack ($79.48/mo baseline)<br/>• Microservices: api, feeds, posts, ads, podcasts, auth, profiles<br/>• Reach 315 Active Users to Achieve Net Operational Break-Even"] --> P2
 
@@ -326,7 +326,7 @@ flowchart TD
 
 #### Strategic Phase Summaries:
 
-1. **Phase 0 (Standalone Creator Publishing & Syndication Tool - Pre-Launch):** Operates purely as a B2B publishing SaaS tool with **no internal social feed**. Creators upload or build slideshows in Alldare, which publishes content to **YouTube, Meta (Facebook, Instagram, Threads), and TikTok**, while syndicating via open **RSS/Atom feeds** and serving DAI ads.
+1. **Phase 0 (Alldare Publisher - Pre-Launch):** Operates purely as a B2B publishing SaaS tool branded as **Alldare Publisher** with **no internal social feed**. Creators upload or build slideshows, publish content to **YouTube, Meta (Facebook, Instagram, Threads), and TikTok**, while syndicating via open **RSS/Atom feeds** and serving optional DAI ads.
 2. **Phase 1 (Lean Launch MVP - Months 1–3):** Deploys baseline social microservices on a single DigitalOcean Droplet (~$79.48/mo footprint) to achieve profitability at 315 active users.
 3. **Phase 2 (Creator Growth & E-Commerce - Months 4–8):** Launches `alldare-financial` (Stripe Connect payouts, 60-day Retroactive Viral Escrow) and `alldare-commerce` (95% creator storefront split).
 4. **Phase 3 (Direct Brand Marketplace - Months 9–14):** Launches the Self-Serve Advertiser Portal, Signal Protocol group E2EE messaging, and <1h SLA support.

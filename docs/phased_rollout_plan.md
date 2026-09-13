@@ -11,7 +11,7 @@ The **Alldare Platform** is deployed in **5 Strategic Execution Phases** (starti
 
 ```mermaid
 flowchart TD
-    P0["Phase 0: Podcast Studio & RSS Engine (Pre-Launch / Months -2 to 0)<br/>• App for Creators to Record, Edit & Upload Audio/Video Podcasts<br/>• Automated RSS 2.0 / Atom 1.0 Feed Generation & Directory Syndication<br/>• Monetization: Dynamic Audio & Video Injection (DAI / Ad Injection)<br/>• Goal: Onboard Audio/Video Creators & Build Catalog Before Feed Launch"] --> P1
+    P0["Phase 0: Alldare Publisher (Pre-Launch / Months -2 to 0)<br/>• Standalone Creator Publishing Studio & RSS Engine<br/>• Automated RSS 2.0 / Atom 1.0 Feed Generation & Directory Syndication<br/>• Zero Internal Social Feed (Pure B2B Creator Publishing Tool)<br/>• Goal: Onboard Audio/Video Creators & Build Catalog Before Feed Launch"] --> P1
 
     P1["Phase 1: Lean Launch MVP (Months 1–3)<br/>• Option C Droplet Stack ($79.48/mo or $228.48/mo with AdButler)<br/>• Microservices: api, feeds, posts, ads, podcasts (RSS Syndication)<br/>• Open RSS 2.0 / Atom 1.0 Podcast Syndication<br/>• Monetization: Alldare+ ($4.99/mo) & AdButler Initial Partner"] --> P2
 
@@ -24,7 +24,7 @@ flowchart TD
 
 ---
 
-## Phase 0: Podcast & Vodcast Creator Publishing Studio & RSS Engine (Pre-Launch / Months -2 to 0)
+## Phase 0: Alldare Publisher — Podcast & Vodcast Publishing Studio & RSS Engine (Pre-Launch / Months -2 to 0)
 
 ### 🎯 Primary Objectives
 * **Lean External Import Workflow:** Creators record and edit audio/video podcasts using their preferred mobile or desktop editing software (**CapCut, Descript, Ferrite, Audacity, Premiere Pro, GarageBand**), then import finalized `.mp3` or `.mp4` media files into Alldare.

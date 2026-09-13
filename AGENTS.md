@@ -51,6 +51,8 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./docs/commerce_design.md`**: Dedicated E-Commerce Architecture (`alldare-commerce`), MedusaJS vs Shopizer headless engines, and `stream:commerce:orders` Redis Stream integration.
 - **`./docs/ads_design.md`**: Privacy-Aligned Ad Network Architecture (`alldare-ads`), AdButler / EthicalAds SaaS strategy, and DragonflyDB auction engine mechanics.
 - **`./docs/deployment_design.md`**: Production deployment strategy (Option C: DigitalOcean Droplet + Docker Compose + Managed Postgres 16 + DO Spaces CDN).
+- **`./docs/phase0_competitor_landscape.md`**: Phase 0 Competitor Landscape & Strategy (Alldare Publisher vs. Spotify for Podcasters, Buzzsprout, Transistor, Repurpose.io; toolchain convergence; defensible moats).
+- **`./docs/phase0_design_document.md`**: Phase 0 Alldare Publisher Technical Design Document (local domains, Docker Compose stack, component specs).
 - **`./docs/e2ee_messaging_design.md`**: Signal Protocol End-to-End Encryption zero-knowledge relay architecture.
 
 #### Shared Foundations & Infrastructure
