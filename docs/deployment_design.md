@@ -208,9 +208,9 @@ flowchart TD
     end
 ```
 
-### 4.4 Automated DAST Security Gate with OWASP ZAP (Future Enhancement)
+### 4.4 Automated DAST Security Gate with OWASP ZAP (Active CI/CD Gate)
 
-To ensure continuous security posture and enforce zero-trust network boundaries across the OpenResty edge proxy, Spring Boot microservices, and ClickHouse telemetry, automated **Dynamic Application Security Testing (DAST)** via **OWASP ZAP** is scheduled for integration into the verification and CI/CD pipelines.
+To ensure continuous security posture and enforce zero-trust network boundaries across the OpenResty edge proxy, Spring Boot microservices, and ClickHouse telemetry, automated **Dynamic Application Security Testing (DAST)** via **OWASP ZAP** is integrated into the verification and CI/CD pipelines.
 
 #### Objectives & Security Audit Scope
 1. **OpenResty Ingress & TLS Verification:** Audit edge proxy TLS configurations, CORS preflight boundaries, security response headers (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`), and cookie flags (`Secure`, `HttpOnly`, `SameSite`).
@@ -228,10 +228,10 @@ To ensure continuous security posture and enforce zero-trust network boundaries 
 5. Parse Alert Thresholds       → Fail build if High or Medium alerts > 0; export HTML report
 ```
 
-#### Planned Implementation Artifacts
-* **Runner Script:** `scripts/security-scan-phase0.sh` executing containerized ZAP API and baseline scans against `https://localhost`.
-* **Rules & Exemption Config:** `.zap/rules.tsv` configuring alert thresholds and suppressing known local development artifacts (e.g. local self-signed certificate warnings).
-* **CI/CD Workflow:** `.github/workflows/security-scan.yml` running on pull requests targeting `main` and scheduled nightly audits.
+#### Active Implementation Artifacts
+* **Runner Script:** [`scripts/security-scan-phase0.sh`](file:///home/ben/Projects/alldare/scripts/security-scan-phase0.sh) executing containerized ZAP API and baseline scans against OpenResty edge gateway and microservices.
+* **Rules & Exemption Config:** [`.zap/rules.tsv`](file:///home/ben/Projects/alldare/.zap/rules.tsv) configuring alert thresholds and suppressing known local development artifacts (e.g. local self-signed certificate warnings).
+* **CI/CD Workflow:** [`.github/workflows/security-scan.yml`](file:///home/ben/Projects/alldare/.github/workflows/security-scan.yml) running on pull requests targeting `master` and scheduled nightly audits.
 
 ---
 

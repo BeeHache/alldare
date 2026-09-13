@@ -1,0 +1,29 @@
+# OWASP ZAP Threshold & Suppression Rules
+# Format: <rule_id>\t<action>\t<comment>
+# Actions: IGNORE, INFO, WARN, FAIL
+
+# Passive Rules - Informational / Suppressions for Stateless Bearer JWT APIs
+10015	IGNORE	# Incomplete or No Cache-control and Pragma Header Set
+10020	IGNORE	# Anti-CSRF tokens not required for Bearer JWT authenticated APIs
+10054	IGNORE	# Cookie without SameSite attribute (not applicable to Bearer token APIs)
+10096	WARN	# Timestamp Disclosure (expected in timestamp fields of JSON responses)
+10027	WARN	# Information Disclosure - Suspicious Comments
+10038	WARN	# Content Security Policy (CSP) Header Not Set (Handled at Edge Gateway)
+10021	WARN	# X-Content-Type-Options Header Missing
+10035	WARN	# Strict-Transport-Security Header Not Set (Dev/local TLS)
+
+# Active Attack Rules - Strict Failure Gates
+10045	FAIL	# Source Code Disclosure
+40012	FAIL	# Reflected Cross Site Scripting
+40014	FAIL	# Persistent Cross Site Scripting
+40016	FAIL	# Cross Site Scripting (DOM Based)
+40018	FAIL	# SQL Injection
+40019	FAIL	# Remote File Inclusion
+40020	FAIL	# Server Side Include
+40026	FAIL	# Cross Site Request Forgery
+40028	FAIL	# Open Redirect
+40032	FAIL	# .htaccess Information Leak
+90019	FAIL	# Server Side Code Injection
+90020	FAIL	# Remote OS Command Injection
+90022	FAIL	# Application Error Disclosure
+90028	FAIL	# Insecure HTTP Method
