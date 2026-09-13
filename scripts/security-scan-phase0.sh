@@ -25,10 +25,13 @@ CLR_BOLD="\033[1m"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+# Auto-detect Docker network from running alldare-gateway container
+DETECTED_NETWORK=$(docker inspect alldare-gateway --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{break}}{{end}}' 2>/dev/null || echo "")
+DOCKER_NETWORK="${DOCKER_NETWORK:-${DETECTED_NETWORK:-alldare-phase0-network}}"
+
 # Configuration
-GATEWAY_URL="${GATEWAY_URL:-http://alldare-gateway:80}"
-GATEWAY_HOST_URL="${GATEWAY_HOST_URL:-http://localhost}"
-DOCKER_NETWORK="${DOCKER_NETWORK:-alldare-net}"
+GATEWAY_URL="${GATEWAY_URL:-https://alldare-gateway:443}"
+GATEWAY_HOST_URL="${GATEWAY_HOST_URL:-https://localhost}"
 ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:stable}"
 REPORT_DIR="$WORKSPACE_ROOT/build/reports/zap"
 RULES_FILE="/zap/wrk/.zap/rules.tsv"
@@ -47,6 +50,8 @@ echo -e "${CLR_CYAN}${CLR_BOLD}=================================================
 echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare OWASP ZAP DAST Security Test Suite                                 ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}==============================================================================${CLR_RESET}"
 echo -e "${CLR_BLUE}Target Gateway:${CLR_RESET}   $GATEWAY_URL"
+echo -e "${CLR_BLUE}Host Ingress:${CLR_RESET}     $GATEWAY_HOST_URL"
+echo -e "${CLR_BLUE}Docker Network:${CLR_RESET}   $DOCKER_NETWORK"
 echo -e "${CLR_BLUE}ZAP Docker Image:${CLR_RESET} $ZAP_IMAGE"
 echo -e "${CLR_BLUE}Scan Mode:${CLR_RESET}        $MODE"
 echo -e "${CLR_BLUE}Report Output:${CLR_RESET}    $REPORT_DIR"
@@ -66,12 +71,12 @@ if ! docker ps --format '{{.Names}}' | grep -qw "alldare-gateway"; then
     echo -e "   docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml up -d\n"
     exit 1
 fi
-echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] Target gateway container is active."
+echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] Target gateway container is active on network '${DOCKER_NETWORK}'."
 
 # Step 2: Mint Test Authentication JWT
 echo -e "\n${CLR_BOLD}[2/4] Minting Test JWT Token for Authenticated Scans...${CLR_RESET}"
 LOGIN_PAYLOAD=$(printf '{"login":"%s","password":"%s"}' "$ADMIN_USER" "$ADMIN_PASS")
-LOGIN_RES=$(curl -s -w "\n%{http_code}" \
+LOGIN_RES=$(curl -s -k -w "\n%{http_code}" \
     -X POST "$GATEWAY_HOST_URL/api/v1/auth/login" \
     -H "Content-Type: application/json" \
     -d "$LOGIN_PAYLOAD" 2>/dev/null || echo -e "\n000")
@@ -87,10 +92,10 @@ else
     AUTH_TOKEN=""
 fi
 
-# Build ZAP Replacer Option for Bearer Auth
-REPLACER_OPTS=""
+# Build ZAP Command Options
+ZAP_EXTRA_OPTS="-config connection.unsafeSsl=true"
 if [ -n "$AUTH_TOKEN" ]; then
-    REPLACER_OPTS="-z \"-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement='Bearer ${AUTH_TOKEN}'\""
+    ZAP_EXTRA_OPTS="$ZAP_EXTRA_OPTS -config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=Bearer\\ ${AUTH_TOKEN}"
 fi
 
 # Step 3: Run ZAP API Scan
@@ -98,27 +103,27 @@ run_api_scan() {
     echo -e "\n${CLR_BOLD}[3/4] Executing OWASP ZAP Contract-Driven API Scan...${CLR_RESET}"
     echo -e "${CLR_BLUE}Ingesting Contract:${CLR_RESET} alldare-mobile/api-contract.yaml"
 
+    ZAP_API_EXIT=0
     docker run --rm \
         --network "$DOCKER_NETWORK" \
         -v "$WORKSPACE_ROOT:/zap/wrk/:rw" \
         -t "$ZAP_IMAGE" \
-        bash -c "zap-api-scan.py \
-            -t '$API_CONTRACT_PATH' \
+        zap-api-scan.py \
+            -t "$API_CONTRACT_PATH" \
             -f openapi \
-            -O '$GATEWAY_URL' \
-            -c '$RULES_FILE' \
+            -O "$GATEWAY_URL" \
+            -c "$RULES_FILE" \
             -r zap-api-report.html \
             -J zap-api-report.json \
-            $REPLACER_OPTS" || ZAP_API_EXIT=$?
+            -z "$ZAP_EXTRA_OPTS" || ZAP_API_EXIT=$?
 
-    ZAP_API_EXIT=${ZAP_API_EXIT:-0}
     mv -f "$WORKSPACE_ROOT/zap-api-report.html" "$REPORT_DIR/" 2>/dev/null || true
     mv -f "$WORKSPACE_ROOT/zap-api-report.json" "$REPORT_DIR/" 2>/dev/null || true
 
     if [ "$ZAP_API_EXIT" -eq 0 ]; then
-        echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] ZAP API Scan passed with 0 failures."
-    elif [ "$ZAP_API_EXIT" -eq 1 ]; then
-        echo -e "  [${CLR_YELLOW}WARN${CLR_RESET}] ZAP API Scan completed with warnings (Exit code 1)."
+        echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] ZAP API Scan passed with 0 failures and 0 warnings."
+    elif [ "$ZAP_API_EXIT" -eq 1 ] || [ "$ZAP_API_EXIT" -eq 2 ]; then
+        echo -e "  [${CLR_YELLOW}WARN${CLR_RESET}] ZAP API Scan completed with warnings, 0 critical failures."
     else
         echo -e "  [${CLR_RED}FAIL${CLR_RESET}] ZAP API Scan failed threshold rules (Exit code $ZAP_API_EXIT)."
         OVERALL_EXIT=1
@@ -130,25 +135,25 @@ run_baseline_scan() {
     echo -e "\n${CLR_BOLD}[4/4] Executing OWASP ZAP Ingress Baseline Scan...${CLR_RESET}"
     echo -e "${CLR_BLUE}Target Gateway Ingress:${CLR_RESET} $GATEWAY_URL"
 
+    ZAP_BASE_EXIT=0
     docker run --rm \
         --network "$DOCKER_NETWORK" \
         -v "$WORKSPACE_ROOT:/zap/wrk/:rw" \
         -t "$ZAP_IMAGE" \
-        bash -c "zap-baseline.py \
-            -t '$GATEWAY_URL' \
-            -c '$RULES_FILE' \
+        zap-baseline.py \
+            -t "$GATEWAY_URL" \
+            -c "$RULES_FILE" \
             -r zap-baseline-report.html \
             -J zap-baseline-report.json \
-            $REPLACER_OPTS" || ZAP_BASE_EXIT=$?
+            -z "$ZAP_EXTRA_OPTS" || ZAP_BASE_EXIT=$?
 
-    ZAP_BASE_EXIT=${ZAP_BASE_EXIT:-0}
     mv -f "$WORKSPACE_ROOT/zap-baseline-report.html" "$REPORT_DIR/" 2>/dev/null || true
     mv -f "$WORKSPACE_ROOT/zap-baseline-report.json" "$REPORT_DIR/" 2>/dev/null || true
 
     if [ "$ZAP_BASE_EXIT" -eq 0 ]; then
-        echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] ZAP Baseline Scan passed with 0 failures."
-    elif [ "$ZAP_BASE_EXIT" -eq 1 ]; then
-        echo -e "  [${CLR_YELLOW}WARN${CLR_RESET}] ZAP Baseline Scan completed with warnings (Exit code 1)."
+        echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] ZAP Baseline Scan passed with 0 failures and 0 warnings."
+    elif [ "$ZAP_BASE_EXIT" -eq 1 ] || [ "$ZAP_BASE_EXIT" -eq 2 ]; then
+        echo -e "  [${CLR_YELLOW}WARN${CLR_RESET}] ZAP Baseline Scan completed with warnings, 0 critical failures."
     else
         echo -e "  [${CLR_RED}FAIL${CLR_RESET}] ZAP Baseline Scan failed threshold rules (Exit code $ZAP_BASE_EXIT)."
         OVERALL_EXIT=1

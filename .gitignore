@@ -39,3 +39,10 @@ alldare-infrastructure/docker/.data/
 *.jpg
 *.jpeg
 Screenshot*
+
+# Build outputs & test reports
+build/
+zap.yaml
+zap-*.html
+zap-*.json
+*.sarif

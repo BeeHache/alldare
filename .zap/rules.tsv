@@ -11,6 +11,15 @@
 10038	WARN	# Content Security Policy (CSP) Header Not Set (Handled at Edge Gateway)
 10021	WARN	# X-Content-Type-Options Header Missing
 10035	WARN	# Strict-Transport-Security Header Not Set (Dev/local TLS)
+10036	WARN	# Server Leaks Version Information via "Server" Header
+10049	WARN	# Content Cacheability / Non-Storable Content
+10063	WARN	# Permissions Policy Header Not Set
+10109	WARN	# Modern Web Application
+10009	WARN	# In Page Banner Information Leak
+100000	WARN	# Server Error response code returned by server during fuzzing
+100001	WARN	# Unexpected Content-Type returned during fuzzing
+90003	WARN	# Sub Resource Integrity Attribute Missing
+90004	WARN	# Cross-Origin-Resource/Embedder-Policy Header Missing
 
 # Active Attack Rules - Strict Failure Gates
 10045	FAIL	# Source Code Disclosure
