@@ -31,6 +31,7 @@ ADMIN_PASS="${ADMIN_PASS:-admin}"
 GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-alldare-gateway}"
 API_SERVICE_URL="http://api:8080"
 ADMIN_UUID="00000000-0000-0000-0000-000000000001"
+GATEWAY_SECRET="${GATEWAY_INTERNAL_SECRET:-local-phase0-gateway-secret}"
 
 TESTS_RUN=0
 TESTS_PASSED=0
@@ -178,6 +179,7 @@ REG_PAYLOAD=$(printf '{"login":"%s","password":"%s","email":"%s","displayName":"
 REG_RES=$(docker exec "$GATEWAY_CONTAINER" curl -s -w "\n%{http_code}" \
     -X POST "$API_SERVICE_URL/api/v1/auth/register" \
     -H "Content-Type: application/json" \
+    -H "X-Gateway-Secret: $GATEWAY_SECRET" \
     -d "$REG_PAYLOAD" 2>/dev/null || echo -e "\n000")
 
 REG_CODE=$(echo "$REG_RES" | tail -n1)
@@ -196,6 +198,7 @@ LOGIN_PAYLOAD=$(printf '{"login":"%s","password":"%s"}' "$ADMIN_USER" "$ADMIN_PA
 LOGIN_RES=$(docker exec "$GATEWAY_CONTAINER" curl -s -w "\n%{http_code}" \
     -X POST "$API_SERVICE_URL/api/v1/auth/login" \
     -H "Content-Type: application/json" \
+    -H "X-Gateway-Secret: $GATEWAY_SECRET" \
     -d "$LOGIN_PAYLOAD" 2>/dev/null || echo -e "\n000")
 
 LOGIN_CODE=$(echo "$LOGIN_RES" | tail -n1)
