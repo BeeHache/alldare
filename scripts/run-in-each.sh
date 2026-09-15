@@ -20,7 +20,7 @@ show_help() {
   echo -e "${BOLD}Examples:${NC}"
   echo "  $0 git status"
   echo "  $0 --fail-fast mvn clean compile"
-  echo "  $0 --exclude=alldare-mobile,alldare-frontend git pull"
+  echo "  $0 --exclude=alldare-mobile,alldare-web git pull"
 }
 
 # Parse flags

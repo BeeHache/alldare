@@ -11,7 +11,7 @@ This repository serves as the parent coordination space for the Alldare workspac
 ```mermaid
 graph TD
     %% Clients & Actors
-    Web[alldare-frontend <br/> Angular Web UI]
+    Web[alldare-web <br/> Angular Web UI]
     Mobile[alldare-mobile <br/> Kotlin Multiplatform App]
     S3[(Object Storage <br/> MinIO/Spaces)]
     CDN([Content Delivery <br/> Network])
@@ -81,7 +81,7 @@ The Alldare platform is split across specialized repositories:
 *   **[alldare-statistics](file:///home/ben/Projects/alldare/alldare-statistics)**: Collects analytics and post engagement metrics.
 
 ### Frontends & Apps
-*   **[alldare-frontend](file:///home/ben/Projects/alldare/alldare-frontend)**: Web application interface.
+*   **[alldare-web](file:///home/ben/Projects/alldare/alldare-web)**: Web application interface.
 *   **[alldare-mobile](file:///home/ben/Projects/alldare/alldare-mobile)**: Native mobile app built using a **Kotlin Multiplatform (KMP)** shared-logic architecture.
 
 ### Infrastructure & Developer Tools
