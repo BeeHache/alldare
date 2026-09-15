@@ -9,6 +9,7 @@ REPOS=(
     "alldare-auth"
     "alldare-comments"
     "alldare-common"
+    "alldare-common-stateful"
     "alldare-design-system"
     "alldare-feeds"
     "alldare-gateway"

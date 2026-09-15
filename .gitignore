@@ -7,6 +7,7 @@ alldare-api/
 alldare-auth/
 alldare-comments/
 alldare-common/
+alldare-common-stateful/
 alldare-feeds/
 alldare-gateway/
 alldare-infrastructure/

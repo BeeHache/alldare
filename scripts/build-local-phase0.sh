@@ -11,6 +11,7 @@ echo "=========================================================="
 mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
 mvn -f alldare-parent/pom.xml install -N -DskipTests
 mvn -f alldare-common/pom.xml install -DskipTests
+mvn -f alldare-common-stateful/pom.xml install -DskipTests
 
 # Phase 0.1 active Java microservices
 SERVICES=("alldare-auth" "alldare-posts" "alldare-media" "alldare-profiles" "alldare-ads" "alldare-api" "alldare-podcasts" "alldare-statistics")
