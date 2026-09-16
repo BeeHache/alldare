@@ -21,7 +21,9 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 
 #### Client & Edge Layers
 - **`./alldare-gateway`**: OpenResty edge ingress proxy microservice routing client traffic, handling CORS, rate limiting, and SSL termination.
-- **`./alldare-web`**: Angular Web UI application serving static SPA assets and user workflows.
+- **`./alldare-publisher`**: Angular Web UI dedicated podcast & vodcast creator publishing studio SPA.
+- **`./alldare-phase0-ui`**: Legacy Phase 0 Angular Web UI application.
+- **`./alldare-web`**: Angular Web UI main social platform application serving static SPA assets and user workflows.
 - **`./alldare-api`**: Backend-For-Frontend (BFF) and API Gateway. Orchestrates requests from public clients and translates them downstream to platform microservices via gRPC.
 - **`./alldare-mobile`**: Kotlin Multiplatform (KMP) client application targeting Android and iOS. Built with a "Shared Logic Only" structure (ViewModels/API in `:shared`, native Jetpack Compose for Android UI).
 
@@ -56,9 +58,10 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./docs/e2ee_messaging_design.md`**: Signal Protocol End-to-End Encryption zero-knowledge relay architecture.
 
 #### Shared Foundations & Infrastructure
-- **`./alldare-parent-stateless`**: Base parent POM containing shared Java 25 / Spring Boot 4.x configurations, build plugins, linting standards, and non-DB dependency management.
+- **`./alldare-parent-stateless`**: Base parent POM containing shared Java 25 / Spring Boot 4.x configurations, build plugins, linting standards, and non-DB dependency management. Enforces the platform $\ge 80\%$ JaCoCo test coverage verification check.
 - **`./alldare-parent`**: Stateful parent POM inheriting from `alldare-parent-stateless`, adding PostgreSQL, JPA, JDBC, and Testcontainers database dependencies.
-- **`./alldare-common`**: Shared backend Java schemas, DTOs, cross-service event contracts, and Redis stream definitions (stateless).
+- **`./alldare-common`**: Shared backend Java schemas, DTOs, protobuf definitions, cross-service event contracts, and Redis stream definitions (stateless).
+- **`./alldare-common-stateful`**: Shared stateful library providing `BaseEntity`, the atomic 2-phase claim outbox worker (`OutboxWorker`), and `@Primary` `OutboxMessagePublisher` for all PostgreSQL-backed microservices.
 - **`./alldare-design-system`**: Unified UX tokens, shared UI layout components, and iconography definitions matching across web and mobile spaces.
 - **`./alldare-infrastructure`**: Docker Compose, Kubernetes manifests, configuration profiles, and environment orchestrations.
 
@@ -68,16 +71,17 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 
 ### Java Backend Standards
 - **Frameworks:** Spring Boot 4.x using Spring 7.x patterns. For unit and integration mocking, always use `@MockitoBean` for mock injection.
-- **Database:** PostgreSQL. Entities **must** utilize `java.util.UUID` for primary/foreign keys and `java.time.Instant` (mapped to `TIMESTAMP WITH TIME ZONE`) for timestamps.
-- **Asynchronous Messaging:** Inter-service distribution uses Redis Streams. Structure schemas precisely to match `./alldare-common`. Hardcoded literal stream key strings (e.g. `"stream:posts"`) are forbidden in backend logic; always import and use the centralized constants defined in `online.alldare.common.messaging.StreamKeys` (e.g. `STREAM_POSTS`, `STREAM_COMMERCE_ORDERS`, `STREAM_MESSAGING_EVENTS`).
-- **Testing:** Integration tests hitting a datastore **must** use Testcontainers. Web layers use `@WebMvcTest` with `@MockitoBean`. A minimum test coverage threshold of **80%** must be maintained across all backend services (measured via JaCoCo).
+- **Database:** PostgreSQL. Entities **must** utilize `java.util.UUID` for primary/foreign keys and `java.time.Instant` (mapped to `TIMESTAMP WITH TIME ZONE`) for timestamps. Inherit common entity fields from `online.alldare.common.stateful.domain.BaseEntity`.
+- **Asynchronous Messaging:** Inter-service distribution uses Redis Streams. Structure schemas precisely to match `./alldare-common`. Hardcoded literal stream key strings (e.g. `"stream:posts"`) are forbidden in backend logic; always import and use the centralized constants defined in `online.alldare.common.messaging.StreamKeys` (e.g. `StreamKeys.POSTS`, `StreamKeys.COMMERCE_ORDERS`, `StreamKeys.MESSAGING_EVENTS`).
+- **Transactional Outbox Processing:** Inter-service event publication must utilize the shared `OutboxWorker` and `@Primary` `OutboxMessagePublisher` provided by `./alldare-common-stateful`. Per-service custom outbox worker implementations are deprecated. Outbox claims execute an atomic 2-phase pattern (`SELECT ... FOR UPDATE SKIP LOCKED` inside a short write transaction) with automated 5-minute stale-claim recovery.
+- **Testing & Coverage Build Guardrail:** Integration tests hitting a datastore **must** use Testcontainers. Web layers use `@WebMvcTest` with `@MockitoBean`. A minimum test coverage threshold of **80%** must be maintained across all backend services (enforced via JaCoCo in `alldare-parent-stateless` during `mvn verify`). Active development ratchets: `alldare-podcasts` (74%) and `alldare-statistics` (59%). Pure schema/DTO contract libraries (`alldare-common`) are exempted (`jacoco.skip=true`). Fast packaging without test execution is preserved via `-DskipTests`.
 
 ### API Client Verification
 - The mobile app client is auto-generated from `./alldare-mobile/api-contract.yaml` via OpenAPI generator. Do not manually modify generated client code.
 
 ### Web UI / Client Standards (Angular)
 - **Service Initialization:** To prevent circular dependency errors in Angular HTTP interceptors during application bootstrap, do not run HTTP/API requests directly inside service constructors. Always execute service initialization/boot tasks inside deferred microtasks (e.g., `queueMicrotask(() => this.init())` or `setTimeout(() => this.init(), 0)`).
-- **Responsive Layout Design:** All user interfaces (`alldare-web`, `alldare-phase0-ui`, and web clients) **must** be fully responsive across mobile, tablet, and desktop viewports using fluid containers, responsive flex/grid layouts, and breakpoint utility classes.
+- **Responsive Layout Design:** All user interfaces (`alldare-publisher`, `alldare-web`, `alldare-phase0-ui`, and web clients) **must** be fully responsive across mobile, tablet, and desktop viewports using fluid containers, responsive flex/grid layouts, and breakpoint utility classes.
 
 ---
 
@@ -91,6 +95,7 @@ Execute these helper scripts from the root directory when testing mobile workflo
 ## 4. Operational Boundaries & Guardrails
 - **Domain Terminology (Media Library & Posts):** Always use the domain term `Media Library` for user/creator uploaded media storage and browsing (never refer to user media storage as "Media Vault" or "Vault"). Always use the domain term `posts` (never refer to updates as "Dares"). Cryptographic/compliance features (such as Signal zero-knowledge chat backups or Stripe PCI token vaulting) remain technical encryption descriptions.
 - **Git Commits:** **DO NOT automatically commit code.** Modifications must stop at the local file system layer. Creating commits, pulling branches, or executing git pushes must not be part of your autonomous execution steps.
+- **Secret & Key Isolation:** Plaintext credentials, live OAuth secrets, and production RSA private keys must **NEVER** be committed to version control. Production JWT signing keys are externalized to secret managers and mounted into `JWT_PRIVATE_KEY_PATH` / `JWT_PUBLIC_KEY_PATH`, or dynamically verified by edge proxies and services via the `/oauth2/jwks` discovery endpoint. Keys in `alldare-infrastructure/keys/` are strictly mock local development keys and must never be deployed to production.
 - **Error Resiliency:** Stream event listeners **must** catch serialization and processing exceptions gracefully. Never let an unhandled error bubble out and block the Redis messaging streams.
 - **Data Anonymization:** Raw database UUID strings must **never** be exposed directly to end-users in user-facing views. Always resolve them to handles, usernames, or user-friendly labels.
 - **PCI Payment Compliance:** Never log or store raw credit card PII. Payment processing is handled exclusively by **Stripe & Stripe Connect Express** using tokenized Customer (`cus_xxx`) and PaymentMethod (`pm_xxx`) identifiers.

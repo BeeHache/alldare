@@ -27,6 +27,13 @@ for repo in "${REPOS[@]}"; do
     fi
 done
 
+# Initialize development cryptographic keys if alldare-infrastructure exists
+if [ -f "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-keys.sh" ]; then
+    echo "-----------------------------------------"
+    "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-keys.sh"
+fi
+
 echo "========================================="
 echo "      Workspace Setup Complete!"
 echo "========================================="
+
