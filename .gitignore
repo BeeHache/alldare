@@ -1,5 +1,6 @@
 # IDE configurations
 .idea/
+.zap/
 
 # Microservices (nested git repositories)
 alldare-ads/
