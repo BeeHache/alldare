@@ -33,6 +33,12 @@ if [ -f "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-keys.sh" ]; t
     "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-keys.sh"
 fi
 
+# Initialize development TLS certificates if alldare-infrastructure exists
+if [ -f "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-certs.sh" ]; then
+    echo "-----------------------------------------"
+    "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-certs.sh"
+fi
+
 echo "========================================="
 echo "      Workspace Setup Complete!"
 echo "========================================="
