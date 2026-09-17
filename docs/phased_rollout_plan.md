@@ -65,7 +65,7 @@ flowchart TD
   * [`alldare-ads`](file:///home/ben/Projects/alldare/alldare-ads): **Phase 1 AdButler gRPC-to-REST Proxy**.
   * [`alldare-podcasts`](file:///home/ben/Projects/alldare/alldare-podcasts): **Open RSS 2.0 / Atom 1.0 Podcast Syndication & Strategy B MP3 Stream Proxy**.
   * [`alldare-statistics`](file:///home/ben/Projects/alldare/alldare-statistics): ClickHouse analytics & 3-second view verification.
-  * [`alldare-support`](file:///home/ben/Projects/alldare/alldare-support): Chatwoot SLA support desk (<24h Free, <4h `Alldare+`).
+  * **`alldare-support`** *(Planned)*: Chatwoot SLA support desk (<24h Free, <4h `Alldare+`).
 * **Security & Ingress Quality Gates:** Automated DAST verification pipeline via OWASP ZAP container (`zap-api-scan.py`) validating OpenAPI contract boundaries, zero-trust JWT enforcement, and OpenResty TLS/CORS hygiene prior to production releases.
 
 ### 💰 Monetization & Creator Revenue Engine

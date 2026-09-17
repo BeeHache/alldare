@@ -1,4 +1,4 @@
-# ereMaster Monetization & Creator Revenue — Design Document
+# Master Monetization & Creator Revenue — Design Document
 
 > [!NOTE]
 > This is the **unified master monetization design document** for the Alldare Platform. It defines the dual monetization model (Alldare+ subscriptions and privacy-first ads via AdButler/Contextual Ad Networks), the creator revenue sharing framework (55% Direct Ad Share + 55% Net Subscription Pool), view verification algorithms, Stripe Connect payout mechanics, cadences, and backend database schemas.
