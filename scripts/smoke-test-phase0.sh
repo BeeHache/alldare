@@ -465,6 +465,46 @@ else
 fi
 
 # ==============================================================================
+# 8. End-to-End Distributed Tracing & Request ID Propagation (X-Request-ID)
+# ==============================================================================
+print_header "8. End-to-End Distributed Tracing & Request ID Validation"
+
+# Test: Ingress assigns X-Request-ID when absent
+HEALTH_HEADERS=$(curl -s -i -k "$BASE_URL/health")
+ASSIGNED_REQ_ID=$(echo "$HEALTH_HEADERS" | grep -i "^x-request-id:" | head -n1 | awk '{print $2}' | tr -d '\r\n')
+
+if [ -n "$ASSIGNED_REQ_ID" ]; then
+    record_pass "Gateway assigns native X-Request-ID" "$ASSIGNED_REQ_ID"
+else
+    record_fail "Gateway assigns native X-Request-ID" "Missing X-Request-ID header in /health response"
+fi
+
+# Test: Ingress preserves caller-supplied X-Request-ID
+CUSTOM_REQ_ID="smoke-trace-$(date +%s)"
+ECHO_HEADERS=$(curl -s -i -k -H "X-Request-ID: $CUSTOM_REQ_ID" "$BASE_URL/health")
+ECHO_REQ_ID=$(echo "$ECHO_HEADERS" | grep -i "^x-request-id:" | head -n1 | awk '{print $2}' | tr -d '\r\n')
+
+if [ "$ECHO_REQ_ID" = "$CUSTOM_REQ_ID" ]; then
+    record_pass "Gateway preserves client X-Request-ID" "$CUSTOM_REQ_ID"
+else
+    record_fail "Gateway preserves client X-Request-ID" "Expected '$CUSTOM_REQ_ID', got '$ECHO_REQ_ID'"
+fi
+
+# Test: Protected API echoes X-Request-ID through BFF and downstream
+API_CUSTOM_REQ_ID="api-smoke-trace-$(date +%s)"
+API_TRACE_HEADERS=$(curl -s -i -k \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    -H "X-Request-ID: $API_CUSTOM_REQ_ID" \
+    "$BASE_URL/api/v1/podcasts/shows" 2>/dev/null)
+API_TRACE_ECHO=$(echo "$API_TRACE_HEADERS" | grep -i "^x-request-id:" | head -n1 | awk '{print $2}' | tr -d '\r\n')
+
+if [ "$API_TRACE_ECHO" = "$API_CUSTOM_REQ_ID" ]; then
+    record_pass "API BFF echoes X-Request-ID on authenticated requests" "$API_CUSTOM_REQ_ID"
+else
+    record_fail "API BFF echoes X-Request-ID" "Expected '$API_CUSTOM_REQ_ID', got '$API_TRACE_ECHO'"
+fi
+
+# ==============================================================================
 # Final Report & Summary
 # ==============================================================================
 END_TIME=$(date +%s)

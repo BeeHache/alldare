@@ -108,6 +108,7 @@ flowchart TD
 2. **Signal Protocol Group E2EE Messaging:** Group encrypted messaging (`stream:groups` & `stream:messaging:events`).
 3. **Mobile Number Registration & Anti-Sybil:** SMS verification engine preventing bot farm view manipulation.
 4. **Dedicated Partner Managers:** <1 hour SLA response for `Alldare Creator Pro` subscribers via Chatwoot live chat.
+5. **IAB Tech Lab Membership & Independent Audit:** Formal IAB Tech Lab corporate onboarding and accredited third-party audit (e.g., BPA Worldwide) to attain official IAB-certified podcast measurement for enterprise brand advertisers.
 
 ---
 
@@ -137,6 +138,7 @@ flowchart TD
 | **Ad Engine (`alldare-ads`)** | Audio DAI Proxy | AdButler Proxy | Carbon Ads Proxy | AdButler ($149/mo) | Native DragonflyDB C++20 |
 | **Podcast Engine (`alldare-podcasts`)** | ✅ RSS/Atom Studio | ✅ Open RSS/Atom & DAI | ✅ Open RSS/Atom & DAI | ✅ Open RSS/Atom & DAI | ✅ Open RSS/Atom & DAI |
 | **Ad CPM Rates** | $15.00 – $50.00+ Audio CPM | $10.00 – $30.00+ CPM | $10.00 – $30.00+ CPM | $10.00 – $30.00+ CPM | $10.00 – $30.00+ CPM |
+| **Measurement Certification** | In-House Verification | In-House Verification | In-House Verification | ✅ IAB Tech Lab Audit | ✅ Annual IAB Recertification |
 | **E-Commerce (`alldare-commerce`)** | ❌ Planned | ❌ Planned | ✅ Model A & Model B | ✅ Model A & Model B | ✅ Native Hyper-Scale |
 | **Payout Engine (`alldare-financial`)**| Direct Payouts | Batch Payouts | ✅ Stripe Connect Net-12 | ✅ Stripe Connect Net-12 | ✅ Global Automated Payouts |
 | **Viral Escrow Engine** | ❌ Planned | ❌ Planned | ✅ 60-Day Escrow Ledger | ✅ 60-Day Escrow Ledger | ✅ 60-Day Escrow Ledger |

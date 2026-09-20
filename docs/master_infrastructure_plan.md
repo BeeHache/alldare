@@ -1,0 +1,330 @@
+# Master Infrastructure Plan — Alldare Platform
+
+> **Document Status:** Master Architecture & Infrastructure Blueprint  
+> **Target Cloud Environment:** DigitalOcean (VPC Network + Managed PostgreSQL + Spaces CDN) & Cloudflare Edge  
+> **Security Baseline:** Zero-Trust Ingress (Cloudflare Access / Tailscale WireGuard) & Air-Gapped Admin Plane  
+> **Master References:** [`docs/deployment_design.md`](file:///home/ben/Projects/alldare/docs/deployment_design.md), [`docs/admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/admin_droplet_infrastructure_design.md), [`docs/request_id_distributed_tracing_plan.md`](file:///home/ben/Projects/alldare/docs/request_id_distributed_tracing_plan.md), [`docs/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/phased_rollout_plan.md), [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)
+
+---
+
+## 1. Executive Summary & Architectural Philosophy
+
+The Alldare platform infrastructure is engineered around four core tenets:
+
+1. **Extreme Capital Efficiency & Low Break-Even:** By coupling containerized microservices on high-performance compute with managed databases and edge CDN caching, the platform launches with a complete, production-ready footprint for **~$80.00 – $92.00 / month**, requiring just **6 creator subscribers** or **18 consumer subscribers** to achieve self-sustaining operational profitability.
+2. **Zero-Trust Network Segmentation:** All incoming public traffic terminates at an OpenResty edge gateway with cryptographic RS256 JWT signature verification at the network edge. Internal microservices communicate over high-speed binary **gRPC**, guarded by private secrets (`X-Gateway-Secret`).
+3. **Air-Gapped Administrative Control Plane:** Staff operations, analytics aggregation, and moderation tools are physically isolated on a **dedicated Admin Droplet** residing within a private DigitalOcean VPC (`10.106.0.0/16`) with **zero open public ports (`0.0.0.0/0` dropped)**, accessible exclusively via a private **Tailscale WireGuard Mesh** (`tailscale0`) with SSO and WebAuthn hardware 2FA.
+4. **Unified Observability & Host Monitoring:** Compute nodes run lightweight Vector daemons shipping container stdout/stderr and host health metrics directly into an in-VPC Grafana Loki and Grafana stack, providing real-time visibility into CPU, memory, and container lifecycle events without third-party SaaS log ingestion costs.
+
+---
+
+## 2. Master System & Cloud Topology
+
+```mermaid
+flowchart TB
+    subgraph PublicInternet["Public Internet and Clients"]
+        CLIENT_WEB["Creators and Consumers (Web UI and Publisher Studio)"]
+        CLIENT_MOB["Mobile Clients (Android and iOS)"]
+        CLIENT_RSS["Podcast Apps and RSS Readers (Apple, Spotify)"]
+        ATTACKER["Port Scanners and Malicious Crawlers"]
+    end
+
+    subgraph CloudflarePerimeter["Cloudflare Edge Security and CDN"]
+        CF_WAF["Cloudflare Public CDN and WAF (alldare.online)"]
+    end
+
+    subgraph TailscaleMesh["Tailscale Encrypted WireGuard Overlay (Private CGNAT 100.x.y.z)"]
+        TS_CTRL["Tailscale Coordination Plane (Key Exchange and ACLs)"]
+    end
+
+    subgraph DO_VPC["DigitalOcean Private VPC (10.106.0.0/16)"]
+        subgraph DropletA["Droplet A: Public Edge and Platform Node (4 vCPU / 8 GB RAM)"]
+            GW["alldare-gateway (OpenResty Ports 80 and 443)"]
+            PUB_UI["alldare-publisher (Angular Studio SPA)"]
+            WEB_UI["alldare-web (Angular Social SPA)"]
+            API_BFF["alldare-api (REST to gRPC BFF Router)"]
+            CORE_SVC["Core Java Microservices (auth, podcasts, posts, media, profiles, stats)"]
+            DFD["DragonflyDB and Redis (In-Memory Cache and Streams)"]
+            CH["ClickHouse OLAP (Columnar Analytics Telemetry)"]
+            WORKER["alldare-media-worker (FFmpeg Transcoder)"]
+            VECTOR["alldare-vector (Host and Container Log Shipper)"]
+            LOKI["Grafana Loki and Grafana (In-VPC Monitoring)"]
+        end
+
+        subgraph DropletB["Droplet B: Air-Gapped Admin Node (1-2 vCPU / 2-4 GB RAM)"]
+            TS_DAEMON["tailscaled (Outbound WireGuard to Tailnet)"]
+            ADMIN_UI["alldare-admin-ui (Dedicated Staff SPA Port 3000)"]
+            ADMIN_API["alldare-admin-api (Staff Operations BFF Port 8095)"]
+        end
+
+        subgraph ManagedDataLayer["DigitalOcean Managed Data and Storage Layer"]
+            DO_PG["DO Managed PostgreSQL 16 (Tenant DBs and Backups)"]
+            DO_SPACES["DO Spaces S3 Storage and Global CDN"]
+        end
+    end
+
+    CLIENT_WEB --> CF_WAF
+    CLIENT_MOB --> CF_WAF
+    CLIENT_RSS --> CF_WAF
+    CF_WAF --> GW
+
+    ATTACKER -.->|Blocked by Cloudflare WAF| DropletA
+    ATTACKER -.->|Dropped by Cloud Firewall (0.0.0.0/0 Blocked)| DropletB
+
+    GW --> PUB_UI
+    GW --> WEB_UI
+    GW --> API_BFF
+    GW --> DO_SPACES
+
+    API_BFF --> CORE_SVC
+
+    CORE_SVC --> DO_PG
+    CORE_SVC --> DFD
+    CORE_SVC --> CH
+    CORE_SVC --> DO_SPACES
+    WORKER --> DO_SPACES
+
+    STAFF["Platform Engineers and Staff"] --> TS_CTRL
+    TS_CTRL --> TS_DAEMON
+    TS_DAEMON --> ADMIN_UI
+    TS_DAEMON --> ADMIN_API
+    ADMIN_API -->|Private VPC gRPC| CORE_SVC
+    ADMIN_API -->|Private VPC SQL| CH
+    ADMIN_API -->|Private VPC SQL| DO_PG
+```
+
+---
+
+## 3. Node & Workload Specification
+
+### 3.1 Droplet A: Public Edge & Platform Node
+* **Compute Tier:** 1× DigitalOcean High-Performance Droplet (4 vCPU / 8 GB RAM, 100 GB NVMe SSD) — **$48.00 / month**.
+* **Public Ports:** `80` (HTTP &rarr; HTTPS Redirect), `443` (TLS Termination).
+* **Included Bandwidth:** **5,000 GB (5 TB)** monthly outbound transfer pool.
+* **Component Responsibilities:**
+  1. **Edge Ingress (`alldare-gateway`):** OpenResty (Nginx + Lua). Performs edge SSL termination, enforces rate limiting, validates RS256 JWT tokens against cached JWKS, injects verified identity headers (`X-User-ID`, `X-User-Roles`, `X-User-Tier`), and enforces private edge secrets (`X-Gateway-Secret`).
+  2. **BFF Gateway (`alldare-api`):** Backend-For-Frontend routing layer translating external REST requests into high-speed internal gRPC calls across the backend mesh.
+  3. **Core Microservices (Spring Boot 4.x / Java 25):**
+     * [`alldare-auth`](file:///home/ben/Projects/alldare/alldare-auth): OAuth2 server, token issuance, JWKS provider.
+     * [`alldare-podcasts`](file:///home/ben/Projects/alldare/alldare-podcasts): RSS 2.0 / Atom syndication feeds, Apple Podcasts iTunes XML generator, Strategy B live chunked MP3 streaming proxy.
+     * [`alldare-posts`](file:///home/ben/Projects/alldare/alldare-posts): Post ingestion, interaction records, transactional outbox publishing.
+     * [`alldare-statistics`](file:///home/ben/Projects/alldare/alldare-statistics): Watch-time telemetry, 3-second view verification, ClickHouse aggregation queries.
+     * [`alldare-profiles`](file:///home/ben/Projects/alldare/alldare-profiles): User metadata, creator bios, social graphs.
+     * [`alldare-media`](file:///home/ben/Projects/alldare/alldare-media) & [`alldare-media-worker`](file:///home/ben/Projects/alldare/alldare-media): S3 upload URL issuance and background FFmpeg transcoding.
+     * [`alldare-ads`](file:///home/ben/Projects/alldare/alldare-ads): Contextual ad matching and second-price auction engine.
+  4. **Stateful In-Memory & Analytical Stores:**
+     * **DragonflyDB / Redis 7:** In-memory caching, timeline fan-out, and Redis Streams (`stream:posts`, `stream:media`, `stream:notifications`).
+     * **ClickHouse v24:** Columnar analytical database for high-throughput view counts, listen telemetry, and analytics queries.
+  5. **Observability Stack:**
+     * **Vector:** Lightweight container log and host metrics collector.
+     * **Grafana Loki:** Distributed log aggregation indexing container stdout/stderr.
+     * **Grafana:** Operational dashboards and infrastructure resource monitoring.
+
+---
+
+### 3.2 Droplet B: Air-Gapped Staff Admin & Operations Node
+* **Compute Tier:** 1× DigitalOcean Basic Droplet (1–2 vCPU / 2–4 GB RAM, 50 GB SSD) — **$12.00 – $24.00 / month**.
+* **Public Ports:** **NONE.** DigitalOcean Cloud Firewall drops all inbound public traffic (`DROP 0.0.0.0/0`).
+* **Ingress Mechanism (Zero-Trust via Tailscale):**
+  * Droplet B runs the background **Tailscale** (`tailscaled`) daemon, establishing an outbound encrypted WireGuard connection to the private Tailnet.
+  * Access to administrative tools is restricted to authenticated staff workstations on the Tailnet, protected by corporate Google Workspace/GitHub SSO and hardware 2FA (WebAuthn / FIDO2).
+  * Lock-in Protection: Uses open-source WireGuard protocol, allowing a seamless zero-client-reconfiguration migration to self-hosted **Headscale** at any time.
+* **Component Responsibilities:**
+  1. **Staff UI (`alldare-admin-ui`):** Standalone Angular SPA dedicated solely to staff workflows (Platform Pulse, Master Shows Catalog, XML Validator, User Triage, Transcoder Worker Queue, DMCA Review). Zero administrative code or staff routes are bundled into public client apps.
+  2. **Admin BFF (`alldare-admin-api`):** Back-office orchestration service communicating across the private DO VPC (`10.106.0.0/16`) with Droplet A's internal microservices via gRPC and ClickHouse JDBC.
+  3. **Blast Radius Isolation:** Heavy admin aggregations and bulk moderation exports run on dedicated compute and cannot starve consumer/creator workloads on Droplet A.
+
+---
+
+### 3.3 Managed Data & Storage Layer
+* **DO Managed PostgreSQL 16:**
+  * **Configuration:** 1 vCPU / 1 GB RAM dedicated database cluster — **$15.00 / month**.
+  * **Features:** Automated daily backups with point-in-time recovery (PITR), automated security patching, standby failover options, and TLS encryption (`?sslmode=require`).
+  * **Multi-Tenancy:** Isolated databases per microservice (`alldare_auth`, `alldare_posts`, `alldare_podcasts`, `alldare_profiles`, etc.).
+  * **Transactional Outbox:** Hosts atomic outbox tables (`outbox`) for resilient Redis Stream publication via [`OutboxWorker`](file:///home/ben/Projects/alldare/alldare-common-stateful/src/main/java/online/alldare/common/stateful/messaging/OutboxWorker.java).
+* **DO Spaces (S3 Object Storage) + Global CDN:**
+  * **Configuration:** Base tier includes 250 GB storage + 1,000 GB (1 TB) outbound transfer — **$5.00 / month** ($0.01/GB overage).
+  * **Workloads:** Podcast episode MP3s, iTunes cover artwork, creator video uploads, transcode outputs.
+  * **Security:** Public assets served via CDN; private vault media restricted to pre-signed S3 URLs.
+
+---
+
+## 4. Comprehensive Security Architecture & Zero-Trust Control Plane
+
+### 4.1 Cloudflare Web Application Firewall (WAF) Integration & Origin Shielding
+
+Public traffic targeting the Alldare platform (`alldare.online`, `podcasts.alldare.online`, `api.alldare.online`) never establishes a direct TCP handshake with origin compute nodes. All ingress routes through Cloudflare's Anycast edge network, where multi-layered perimeter inspection is enforced:
+
+1. **Managed WAF & OWASP Core Ruleset:**
+   * **Payload Inspection:** Cloudflare Managed Rulesets and OWASP ModSecurity Core Rule Set (CRS) inspect HTTP/HTTPS request bodies, query strings, and headers at the edge.
+   * **Threat Neutralization:** Common attack vectors including SQL Injection (SQLi), Cross-Site Scripting (XSS), Remote Code Execution (RCE), and Path Traversal (`../`) are dropped at Cloudflare's edge before ever reaching Droplet A.
+   * **Volumetric DDoS Mitigation:** Layer 3/4 SYN floods and Layer 7 HTTP flood attacks are absorbed by Cloudflare's Anycast network capacity (300+ Tbps).
+2. **Origin Direct-IP Shielding (Preventing WAF Bypass):**
+   * A critical vulnerability in cloud deployments is attackers scanning public IPv4 blocks (e.g. via Shodan or Censys) to discover the origin server's direct IP address and bypass edge WAF protections.
+   * **DigitalOcean Cloud Firewall Enforcement:** Inbound TCP ports `80` and `443` on Droplet A are strictly firewalled at the DigitalOcean hypervisor layer to accept connections **exclusively from published Cloudflare IP prefixes** (such as `173.245.48.0/20`, `103.21.244.0/22`, `104.16.0.0/13`, `2400:cb00::/32`, etc.).
+   * **Direct Attack Dropping:** Any external request sent directly to Droplet A's public IP address (`http://159.x.y.z`) is dropped immediately by the cloud firewall without allocating CPU cycles or reaching OpenResty (`alldare-gateway`).
+3. **Authenticated Origin Pulls & TLS Strict:**
+   * In addition to IP whitelisting, Cloudflare Authenticated Origin Pulls use mutual TLS (mTLS) with Cloudflare client certificates validated by OpenResty.
+   * SSL is set to **Full (Strict)**, requiring valid TLS certificates across both edge-to-client and edge-to-origin legs.
+4. **Real Client IP Restoration (`CF-Connecting-IP`):**
+   * Because incoming packets originate from Cloudflare edge proxy IPs, OpenResty is configured with `set_real_ip_from` directives pointing to Cloudflare CIDR blocks and `real_ip_header CF-Connecting-IP`.
+   * Downstream microservices, the API BFF, and analytics telemetry receive the authentic end-user IP address for abuse prevention, view-count geo-tagging, and localized rate limiting.
+
+---
+
+### 4.2 Administrative Access Architecture (Zero Inbound Exposure via Tailscale)
+
+Administrative workflows, financial operations, and content moderation are completely air-gapped from the public platform on **Droplet B**. The host maintains **zero exposure to the open internet**:
+
+1. **Total Public Ingress Blockade:**
+   * DigitalOcean Cloud Firewall enforces a blanket **`DROP 0.0.0.0/0` on all inbound ports** (including SSH port `22`, HTTP `80`, and HTTPS `443`).
+   * Automated port scanners and botnets discover Droplet B as completely dead, non-existent address space.
+2. **Outbound-Only Ingress via Tailscale WireGuard Mesh:**
+   * **The Outbound Handshake:** On boot, the `tailscaled` daemon on Droplet B initiates an **outbound-only** connection to Tailscale's coordination servers over HTTPS (port 443) and UDP. Because the connection originates from *inside* the droplet, the DO firewall allows it.
+   * **Virtual Network Interface (`tailscale0`):** Tailscale provisions a private virtual network adapter inside the Linux kernel on Droplet B, assigning it a private CGNAT IP address (`100.x.y.z`) and MagicDNS hostname (e.g., `admin-node.alldare.ts.net`).
+   * **NAT Hole Punching & Encrypted Relays:** Tailscale uses UDP NAT hole punching to establish direct, peer-to-peer WireGuard tunnels between the administrator's laptop and Droplet B. If direct UDP is blocked by a restrictive local network, it automatically falls back to encrypted DERP relays over outbound HTTPS, maintaining 100% connectivity without opening any inbound ports on the droplet.
+3. **Admin Web Dashboard Access (`alldare-admin-ui`):**
+   * Staff connect their workstation to the private Tailnet.
+   * Staff open `http://100.x.y.z:3000` (or `http://admin-node:3000`) in their browser.
+   * Traffic is encrypted end-to-end via WireGuard and flows directly into the `alldare-admin-ui` container. No public DNS record exists for the admin interface.
+4. **Terminal / Console Access (Tailscale SSH):**
+   * Standard SSH port 22 is **NOT** exposed to the internet.
+   * Platform engineers use **Tailscale SSH** (`ssh admin@admin-node`). Tailscale intercepts the session, validates user identity via corporate SSO (Google Workspace or GitHub) + hardware 2FA (WebAuthn / FIDO2 security key), and grants access without managing static SSH private/public keys.
+5. **Private VPC Back-Office Isolation (`10.106.0.0/16`):**
+   * `alldare-admin-api` communicates with backend services on Droplet A across the private, unmetered DigitalOcean VPC using internal gRPC and shared edge secrets (`X-Gateway-Secret`).
+   * **Blast Radius Containment:** Heavy administrative batch jobs (such as ClickHouse historical analytics queries, DMCA media purges, or bulk accounting reconciliations) consume CPU and memory strictly on Droplet B, ensuring that user-facing streaming and post ingestion on Droplet A remain completely unaffected.
+6. **Economics & Vendor Independence:**
+   * **$0.00 / month:** Tailscale's permanent free tier covers up to 3 admin users and 100 connected devices at zero cost.
+   * **Self-Hosted Headscale Fallback:** Because Tailscale uses standard WireGuard, the entire mesh can transition to the 100% open-source, self-hosted **Headscale** coordination server at any time with zero client software changes.
+
+---
+
+### 4.3 DigitalOcean Cloud Firewall & Security Matrix
+
+| Node / Target | Direction | Protocol & Port | Allowed Sources | Purpose & Enforcement |
+|---|---|---|---|---|
+| **Droplet A** (Public Node) | Inbound | TCP 80, 443 | Cloudflare IP Ranges Only | Public web, API, and RSS traffic; drops direct-IP scanners |
+| **Droplet A** (Public Node) | Inbound | All internal ports | Droplet B (`10.106.0.0/16`) | Internal VPC communication for admin gRPC and analytics |
+| **Droplet A** (Public Node) | Outbound | All traffic | `0.0.0.0/0` | Upstream APIs, Spaces syncing, package security updates |
+| **Droplet B** (Admin Node) | Inbound | **ALL PORTS** | **BLOCKED (`DROP 0.0.0.0/0`)** | Air-gapped control plane; zero public ports exposed |
+| **Droplet B** (Admin Node) | Inbound | Internal VPC | Droplet A (`10.106.0.0/16`) | Private VPC internal cluster communication |
+| **Droplet B** (Admin Node) | Outbound | UDP 41641 / TCP 443 | Tailscale Coordination & DERP | Outbound-only WireGuard mesh registration and tunnels |
+| **Droplet B** (Admin Node) | Outbound | All internal ports | Droplet A (`10.106.0.0/16`) | VPC gRPC queries to backend services and ClickHouse |
+| **DO Managed PostgreSQL 16** | Inbound | TCP 5432 | Droplet A & B VPC IPs | Managed Trusted Sources; rejects all public internet IPs |
+| **DO Spaces S3 Object Storage**| Inbound | HTTPS 443 | Cloudflare CDN & Pre-signed URLs | Media delivery CDN and creator audio/video uploads |
+
+> [!NOTE]
+> For application-level distributed tracing, request correlation, and MDC header propagation rules across microservices, refer to the dedicated specification in [`docs/request_id_distributed_tracing_plan.md`](file:///home/ben/Projects/alldare/docs/request_id_distributed_tracing_plan.md).
+
+---
+
+## 5. Bandwidth, Storage & Egress Budgeting
+
+### 5.1 Egress Allowance vs. Overage Rates
+* **Droplet Pool:** Droplet A (5 TB) + Droplet B (4 TB) = **9,000 GB (9 TB) pooled transfer/month** included free.
+* **Internal DO VPC:** 100% free and unmetered ($0.00/GB) between all nodes and managed databases.
+* **DO Spaces CDN:** 1,000 GB (1 TB) included in base $5/mo plan; **$0.01 per GB ($10 per TB)** for overage (8–10× cheaper than AWS CloudFront at $0.085/GB).
+* **Cloudflare Edge CDN:** Free unmetered caching for static web assets.
+
+### 5.2 Podcast Audio Streaming Math (Strategy B Live Chunked MP3)
+* Average episode size: **~42 MB** (45-minute episode @ 128 kbps stereo MP3).
+* Base allowance (1,000 GB): Covers **~23,800 full episode listens/downloads per month for $0.00 additional egress**.
+
+| Monthly Episode Listens | Total Egress | Included Transfer | Billable Overage | Additional Egress | Total Spaces Bill |
+|---|---|---|---|---|---|
+| **1,000 listens** | 42 GB | 1,000 GB | 0 GB | **$0.00** | $5.00 / mo |
+| **10,000 listens** | 420 GB | 1,000 GB | 0 GB | **$0.00** | $5.00 / mo |
+| **23,800 listens** *(Baseline limit)* | 1,000 GB (1.0 TB) | 1,000 GB | 0 GB | **$0.00** | $5.00 / mo |
+| **50,000 listens** | 2,100 GB (2.1 TB) | 1,000 GB | 1,100 GB | **$11.00** | $16.00 / mo |
+| **100,000 listens** | 4,200 GB (4.2 TB) | 1,000 GB | 3,200 GB | **$32.00** | $37.00 / mo |
+| **250,000 listens** | 10,500 GB (10.5 TB)| 1,000 GB | 9,500 GB | **$95.00** | $100.00 / mo |
+| **500,000 listens** | 21,000 GB (21.0 TB)| 1,000 GB | 20,000 GB | **$200.00** | $205.00 / mo |
+
+* **Egress vs. Revenue Unit Economics:** At 100,000 listens/mo, gross audio ad revenue ($20 CPM) generates **$2,000.00/mo** ($900 platform cut / $1,100 creator share). The $32 egress cost represents only **1.6%** of gross ad revenue.
+
+---
+
+## 6. Financial Summary & Break-Even Matrix
+
+### 6.1 Monthly Infrastructure Cost Breakdown
+
+| Resource | Configuration | Monthly Cost |
+|---|---|---|
+| **Droplet A (Platform Node)** | 4 vCPU / 8 GB RAM (High-Performance Droplet) | **$48.00** |
+| **Droplet B (Air-Gapped Admin Node)**| 1 vCPU / 2 GB RAM *(or $24.00 for 2 vCPU / 4 GB)* | **$12.00** |
+| **DO Managed PostgreSQL 16** | 1 vCPU / 1 GB RAM Dedicated Cluster | **$15.00** |
+| **DO Spaces S3 + CDN** | 250 GB Storage + 1,000 GB Transfer Base Plan | **$5.00** |
+| **Data Egress (<24,000 listens)** | Fully covered by base quotas | **$0.00** |
+| **DigitalOcean Private VPC** | 10 Gbps Private Subnet (`10.106.0.0/16`) | **$0.00** |
+| **Cloudflare Edge CDN & WAF** | Free Plan (DDoS shield, SSL, edge caching) | **$0.00** |
+| **Tailscale Zero-Trust Mesh** | Free Tier (Up to 3 users + 100 devices) | **$0.00** |
+| **Total Monthly Infrastructure Cost** | | **~$80.00 / month** |
+
+*(Single-Droplet alternative without separate admin node: **$68.00 / month**).*
+
+---
+
+### 6.2 Subscription Break-Even Requirements
+
+Accounting for Stripe payment processing fees (2.9% + $0.30 per transaction):
+
+| Subscription Tier | Retail Price | Net Revenue After Stripe | Paying Subscribers Needed for Break-Even ($80/mo) |
+|---|---|---|---|
+| **`Creator Pro`** *(Podcasters / Creators)* | **$14.99 / mo** | **$14.26 / mo** | **6 subscribers** ($85.56 net) |
+| **`Alldare+`** *(Ad-Free Listeners)* | **$4.99 / mo** | **$4.55 / mo** | **18 subscribers** ($81.90 net) |
+| **Mixed Model** | Both tiers | Blended | **3 Creator Pro + 9 Alldare+ = 12 subscribers** ($83.73 net) |
+
+---
+
+## 7. Phased Infrastructure Scaling Roadmap
+
+```mermaid
+flowchart LR
+    Phase1["Phase 1: Launch and Validation ($80-$92/mo, 0-1,000 Users)"]
+    Phase2["Phase 2: Creator Growth ($150-$320/mo, 1,000-50,000 Users)"]
+    Phase3["Phase 3 and 4: Hyper-Scale Kubernetes ($450-$1,200/mo, 50,000+ Users)"]
+
+    Phase1 -->|Vertical Scaling and Overage| Phase2
+    Phase2 -->|Container Clustering| Phase3
+```
+
+1. **Phase 1: Launch & Validation (Months 1–3, 0–1,000 Users) — ~$80–$92 / mo:**
+   * Launch Dual-Droplet VPC Docker Compose setup.
+   * Verify open RSS syndication across Apple Podcasts, Spotify, and Amazon Music.
+   * Maintain real-time container health and system telemetry.
+2. **Phase 2: Creator Growth & E-Commerce (Months 4–8, 1,000–50,000 Users) — ~$150–$320 / mo:**
+   * Scale Droplet A vertically to 8 vCPU / 16 GB RAM ($96/mo).
+   * Upgrade Managed Postgres to 4 GB RAM ($60/mo).
+   * Introduce [`alldare-financial`](file:///home/ben/Projects/alldare/alldare-financial) (Stripe Connect Express payouts) and [`alldare-commerce`](file:///home/ben/Projects/alldare/alldare-commerce).
+3. **Phase 3 & 4: Hyper-Scale Kubernetes (Months 9+, 50,000–1,000,000+ Users) — ~$450–$1,200 / mo:**
+   * Zero-downtime migration from Docker Compose to **DigitalOcean Kubernetes (DOKS)**.
+   * Dynamic pod auto-scaling (HPA) for Java microservices based on CPU/memory pressure.
+   * Standby HA failover replica for PostgreSQL and dedicated ClickHouse cluster nodes.
+
+---
+
+## 8. Operational Verification Runbook
+
+### Local Environment Verification
+* **Local Stack Initialization:** Run `./setup-workspace.sh` to initialize submodules, libraries, and Docker networks.
+* **Start Container Mesh:** Run `docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml up -d`.
+* **Automated End-to-End Smoke Test:** Run `./scripts/smoke-test-phase0.sh` to execute the full 34-step automated validation suite:
+  ```bash
+  ./scripts/smoke-test-phase0.sh
+  ```
+* **Verify Container Health & Logs:**
+  ```bash
+  # Check service health status
+  docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml ps
+
+  # Inspect gateway ingress logs
+  docker logs alldare-gateway --tail 50
+  ```
+
+### Production Deployment Commands
+1. **Initialize Private VPC:** Provision `10.106.0.0/16` in DigitalOcean NYC3/SFO3.
+2. **Deploy Droplets:** Launch Droplet A (Public) and Droplet B (Admin) within the VPC.
+3. **Apply Cloud Firewall Rules:**
+   * Droplet A: Allow inbound `80`, `443` from Cloudflare IP ranges only; allow private VPC traffic from Droplet B.
+   * Droplet B: Drop all inbound `0.0.0.0/0`; allow outbound HTTPS/UDP only for `tailscaled` mesh connectivity.
+4. **Deploy Database & Storage:** Attach DO Managed PostgreSQL 16 and provision DO Spaces bucket with CDN enabled.

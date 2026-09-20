@@ -108,7 +108,7 @@ flowchart TD
         AW1["1. Record & Edit Media in Favorite Tools"] --> AW2["2. One-Click Upload to Alldare Publisher"]
         AW2 --> AW3["Auto-Generate RSS 2.0 / iTunes XML Feeds"]
         AW2 --> AW4["Auto-Publish to YouTube, Meta (FB/IG/Threads) & TikTok"]
-        AW2 --> AW5["Live ClickHouse IAB Analytics & Geo-Metrics"]
+        AW2 --> AW5["Live ClickHouse Analytics & Geo-Metrics"]
     end
 ```
 

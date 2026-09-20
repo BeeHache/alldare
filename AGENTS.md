@@ -45,6 +45,8 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-support`**: *(Future Development)* Customer support operations, ticket triage, and self-hosted Chatwoot FLOSS priority SLA queue management (<24h Free, <4h `Alldare+`, <1h `Creator Pro`).
 
 #### Documentation & Strategy Manifests
+- **`./docs/master_infrastructure_plan.md`**: Master Infrastructure Plan (Dual-Droplet Private VPC topology, Zero-Trust ingress, Cloud Firewall matrix, Managed Postgres/Spaces, $80/mo break-even budget, and phased scaling roadmap).
+- **`./docs/admin_droplet_infrastructure_design.md`**: Dedicated Isolated Admin Droplet Architecture (air-gapped back-office node, Tailscale WireGuard mesh, zero open public ports, and VPC back-office orchestration).
 - **`./docs/phased_rollout_plan.md`**: Master Operational Phased Rollout Plan (4-phase roadmap across microservices, infrastructure costs, monetization milestones, and hyper-scale native ad engine).
 - **`./docs/podcast_design.md`**: Dedicated Podcast & Vodcast Syndication Architecture (`alldare-podcasts`), open RSS 2.0 / Atom 1.0 feed generation, and Strategy B live chunked MP3 streaming proxy.
 - **`./docs/business_plan.md`**: Master Strategic Executive Business Plan (financial projections, unit economics, 315-user break-even, citations, 18-month use of funds).
