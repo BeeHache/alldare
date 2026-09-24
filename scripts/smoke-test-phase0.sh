@@ -532,6 +532,166 @@ else
     record_fail "Create Stripe Customer Portal Session" "Expected HTTP 200 with portalUrl, got $PORTAL_CODE ($PORTAL_BODY)"
 fi
 
+# Test: Stripe Webhook Lifecycle - checkout.session.completed (Upgrade to CREATOR_PRO)
+SMOKE_SUB_ID="sub_smoke_${RANDOM_ID}"
+SMOKE_CUS_ID="cus_smoke_${RANDOM_ID}"
+
+WEBHOOK_CHECKOUT_PAYLOAD=$(cat <<EOF
+{
+  "id": "evt_smoke_checkout_${RANDOM_ID}",
+  "type": "checkout.session.completed",
+  "data": {
+    "object": {
+      "id": "cs_smoke_${RANDOM_ID}",
+      "customer": "${SMOKE_CUS_ID}",
+      "subscription": "${SMOKE_SUB_ID}",
+      "customer_email": "admin@alldare.online",
+      "metadata": {
+        "user_id": "${ADMIN_UUID}",
+        "tier": "CREATOR_PRO"
+      }
+    }
+  }
+}
+EOF
+)
+
+HOOK_CHECKOUT_RES=$(curl -s -k -w "\n%{http_code}" \
+    -X POST "$BASE_URL/api/v1/billing/webhook" \
+    -H "Content-Type: application/json" \
+    -d "$WEBHOOK_CHECKOUT_PAYLOAD" 2>/dev/null || echo -e "\n000")
+HOOK_CHECKOUT_CODE=$(echo "$HOOK_CHECKOUT_RES" | tail -n1)
+
+SUB_CHECKOUT_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$BASE_URL/api/v1/billing/subscription/me" 2>/dev/null || echo -e "\n000")
+SUB_CHECKOUT_CODE=$(echo "$SUB_CHECKOUT_RES" | tail -n1)
+SUB_CHECKOUT_BODY=$(echo "$SUB_CHECKOUT_RES" | sed '$d')
+CHECKOUT_TIER=$(echo "$SUB_CHECKOUT_BODY" | json_get "tier")
+CHECKOUT_STATUS=$(echo "$SUB_CHECKOUT_BODY" | json_get "status")
+
+if [ "$HOOK_CHECKOUT_CODE" = "200" ] && [ "$SUB_CHECKOUT_CODE" = "200" ] && [ "$CHECKOUT_TIER" = "CREATOR_PRO" ] && [ "$CHECKOUT_STATUS" = "ACTIVE" ]; then
+    record_pass "Stripe Webhook checkout.session.completed (Upgrade to CREATOR_PRO)" "Tier: $CHECKOUT_TIER, Status: $CHECKOUT_STATUS"
+else
+    record_fail "Stripe Webhook checkout.session.completed" "Expected CREATOR_PRO/ACTIVE, got $CHECKOUT_TIER/$CHECKOUT_STATUS (Webhook HTTP $HOOK_CHECKOUT_CODE, Sub HTTP $SUB_CHECKOUT_CODE)"
+fi
+
+# Test: Stripe Webhook Lifecycle - customer.subscription.updated (cancelAtPeriodEnd: true)
+WEBHOOK_UPDATED_PAYLOAD=$(cat <<EOF
+{
+  "id": "evt_smoke_update_${RANDOM_ID}",
+  "type": "customer.subscription.updated",
+  "data": {
+    "object": {
+      "id": "${SMOKE_SUB_ID}",
+      "customer": "${SMOKE_CUS_ID}",
+      "status": "active",
+      "cancel_at_period_end": true,
+      "metadata": {
+        "tier": "CREATOR_PRO"
+      }
+    }
+  }
+}
+EOF
+)
+
+HOOK_UPD_RES=$(curl -s -k -w "\n%{http_code}" \
+    -X POST "$BASE_URL/api/v1/billing/webhook" \
+    -H "Content-Type: application/json" \
+    -d "$WEBHOOK_UPDATED_PAYLOAD" 2>/dev/null || echo -e "\n000")
+HOOK_UPD_CODE=$(echo "$HOOK_UPD_RES" | tail -n1)
+
+SUB_UPD_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$BASE_URL/api/v1/billing/subscription/me" 2>/dev/null || echo -e "\n000")
+SUB_UPD_CODE=$(echo "$SUB_UPD_RES" | tail -n1)
+SUB_UPD_BODY=$(echo "$SUB_UPD_RES" | sed '$d')
+UPD_CANCEL=$(echo "$SUB_UPD_BODY" | python3 -c "import sys, json; print(str(json.load(sys.stdin).get('cancelAtPeriodEnd', '')).lower())" 2>/dev/null || echo "")
+
+if [ "$HOOK_UPD_CODE" = "200" ] && [ "$SUB_UPD_CODE" = "200" ] && [ "$UPD_CANCEL" = "true" ]; then
+    record_pass "Stripe Webhook customer.subscription.updated (Cancel at Period End)" "cancelAtPeriodEnd: $UPD_CANCEL"
+else
+    record_fail "Stripe Webhook customer.subscription.updated" "Expected cancelAtPeriodEnd: true, got $UPD_CANCEL (Webhook HTTP $HOOK_UPD_CODE, Sub HTTP $SUB_UPD_CODE)"
+fi
+
+# Test: Stripe Webhook Lifecycle - customer.subscription.deleted (Revert to FREE, CANCELED)
+WEBHOOK_DELETED_PAYLOAD=$(cat <<EOF
+{
+  "id": "evt_smoke_delete_${RANDOM_ID}",
+  "type": "customer.subscription.deleted",
+  "data": {
+    "object": {
+      "id": "${SMOKE_SUB_ID}",
+      "customer": "${SMOKE_CUS_ID}",
+      "status": "canceled"
+    }
+  }
+}
+EOF
+)
+
+HOOK_DEL_RES=$(curl -s -k -w "\n%{http_code}" \
+    -X POST "$BASE_URL/api/v1/billing/webhook" \
+    -H "Content-Type: application/json" \
+    -d "$WEBHOOK_DELETED_PAYLOAD" 2>/dev/null || echo -e "\n000")
+HOOK_DEL_CODE=$(echo "$HOOK_DEL_RES" | tail -n1)
+
+SUB_DEL_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$BASE_URL/api/v1/billing/subscription/me" 2>/dev/null || echo -e "\n000")
+SUB_DEL_CODE=$(echo "$SUB_DEL_RES" | tail -n1)
+SUB_DEL_BODY=$(echo "$SUB_DEL_RES" | sed '$d')
+DEL_TIER=$(echo "$SUB_DEL_BODY" | json_get "tier")
+DEL_STATUS=$(echo "$SUB_DEL_BODY" | json_get "status")
+
+if [ "$HOOK_DEL_CODE" = "200" ] && [ "$SUB_DEL_CODE" = "200" ] && [ "$DEL_TIER" = "FREE" ] && [ "$DEL_STATUS" = "CANCELED" ]; then
+    record_pass "Stripe Webhook customer.subscription.deleted (Revert to FREE)" "Tier: $DEL_TIER, Status: $DEL_STATUS"
+else
+    record_fail "Stripe Webhook customer.subscription.deleted" "Expected FREE/CANCELED, got $DEL_TIER/$DEL_STATUS (Webhook HTTP $HOOK_DEL_CODE, Sub HTTP $SUB_DEL_CODE)"
+fi
+
+# Test: Redis Stream Event-Driven Tier Sync to alldare-auth
+# Allow OutboxWorker and SubscriptionTierSyncEventListener to process stream:financial
+sleep 1
+AUTH_SYNC_TIER=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT subscription_tier FROM accounts WHERE id = '${ADMIN_UUID}';" 2>/dev/null || echo "")
+
+if [ "$AUTH_SYNC_TIER" = "FREE" ]; then
+    record_pass "Event-Driven Auth Tier Sync (alldare-financial -> Redis -> alldare-auth)" "accounts.subscription_tier: $AUTH_SYNC_TIER"
+else
+    record_fail "Event-Driven Auth Tier Sync" "Expected accounts.subscription_tier: FREE, got '$AUTH_SYNC_TIER'"
+fi
+
+# Cleanup: Restore Admin Subscription to CREATOR_PRO
+RESTORE_PAYLOAD=$(cat <<EOF
+{
+  "id": "evt_smoke_restore_${RANDOM_ID}",
+  "type": "checkout.session.completed",
+  "data": {
+    "object": {
+      "id": "cs_restore_${RANDOM_ID}",
+      "customer": "cus_stripe_admin",
+      "subscription": "sub_stripe_admin_pro",
+      "customer_email": "admin@alldare.online",
+      "metadata": {
+        "user_id": "${ADMIN_UUID}",
+        "tier": "CREATOR_PRO"
+      }
+    }
+  }
+}
+EOF
+)
+curl -s -k -X POST "$BASE_URL/api/v1/billing/webhook" \
+    -H "Content-Type: application/json" \
+    -d "$RESTORE_PAYLOAD" >/dev/null 2>&1 || true
+
+# Also reset cancel_at_period_end to false for admin
+curl -s -k -X POST "$BASE_URL/api/v1/billing/webhook" \
+    -H "Content-Type: application/json" \
+    -d '{"id":"evt_reset_smoke","type":"customer.subscription.updated","data":{"object":{"id":"sub_stripe_admin_pro","customer":"cus_stripe_admin","status":"active","cancel_at_period_end":false,"metadata":{"tier":"CREATOR_PRO"}}}}' >/dev/null 2>&1 || true
+sleep 1
+
 # ==============================================================================
 # 7. Posts, Media Storage & Redis Event Streams
 # ==============================================================================
