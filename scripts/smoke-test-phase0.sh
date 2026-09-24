@@ -652,9 +652,15 @@ else
 fi
 
 # Test: Redis Stream Event-Driven Tier Sync to alldare-auth
-# Allow OutboxWorker and SubscriptionTierSyncEventListener to process stream:financial
-sleep 1
-AUTH_SYNC_TIER=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT subscription_tier FROM accounts WHERE id = '${ADMIN_UUID}';" 2>/dev/null || echo "")
+# Allow OutboxWorker (1s tick) and SubscriptionTierSyncEventListener to process stream:financial
+AUTH_SYNC_TIER=""
+for _ in $(seq 1 10); do
+    AUTH_SYNC_TIER=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT subscription_tier FROM accounts WHERE id = '${ADMIN_UUID}';" 2>/dev/null || echo "")
+    if [ "$AUTH_SYNC_TIER" = "FREE" ]; then
+        break
+    fi
+    sleep 0.5
+done
 
 if [ "$AUTH_SYNC_TIER" = "FREE" ]; then
     record_pass "Event-Driven Auth Tier Sync (alldare-financial -> Redis -> alldare-auth)" "accounts.subscription_tier: $AUTH_SYNC_TIER"
