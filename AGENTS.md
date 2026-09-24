@@ -37,9 +37,9 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-podcasts`**: Open RSS 2.0 / Atom 1.0 podcast & vodcast syndication, Apple Podcasts iTunes XML extensions, and Strategy B live chunked MP3 streaming proxy.
 - **`./alldare-notifications`**: Stateless event-routing engine dispatching live SSE streams and push alerts.
 - **`./alldare-statistics`**: Async analytics processing, ClickHouse watch-time telemetry, 3-second view verification, and anti-fraud bot detection.
+- **`./alldare-financial`**: User subscription billing engine (Stripe Checkout sessions, Stripe Customer Portal, webhook ingestion, tier synchronization) running on HTTP port 8087 / gRPC port 9087 in sandbox/test mode. *(Future Phase 2: Stripe Connect Express creator payouts & ledger accounting).*
 
 #### Future Development Microservices (Planned)
-- **`./alldare-financial`**: *(Future Development)* Financial ledger accounting, Stripe Connect Express creator payouts (55% ad, 55% sub pool, 35%/20% audio, 95% e-commerce), 60-day Retroactive Viral Escrow, weekly Friday Net-12 disbursements, and automated ACH wire reconciliation.
 - **`./alldare-commerce`**: *(Future Development)* Dedicated e-commerce microservice executing Dual Operating Model: Model A (Shopify/WooCommerce API sync & order routing) and Model B (Headless MedusaJS / Shopizer storefronts for digital downloads & print-on-demand merch).
 - **`./alldare-ads`**: *(Future Development)* Privacy-preserving contextual ad network and native DragonflyDB C++20 second-price auction engine ($10–$30+ CPM direct brand campaigns).
 - **`./alldare-support`**: *(Future Development)* Customer support operations, ticket triage, and self-hosted Chatwoot FLOSS priority SLA queue management (<24h Free, <4h `Alldare+`, <1h `Creator Pro`).

@@ -12,6 +12,7 @@ REPOS=(
     "alldare-common-stateful"
     "alldare-design-system"
     "alldare-feeds"
+    "alldare-financial"
     "alldare-gateway"
     "alldare-infrastructure"
     "alldare-media"

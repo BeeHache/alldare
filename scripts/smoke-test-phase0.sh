@@ -87,6 +87,7 @@ REQUIRED_CONTAINERS=(
     "alldare-gateway"
     "alldare-api"
     "alldare-auth"
+    "alldare-financial"
     "alldare-podcasts"
     "alldare-statistics"
     "alldare-posts"
@@ -462,6 +463,73 @@ if [ "$EP_STATS_CODE" = "200" ] && [ "$EP_STATS_VALID" = "valid" ]; then
     record_pass "ClickHouse Episode Analytics (/podcasts/episodes/{episodeId})" "Schema Verified (Total Listens & Trends)"
 else
     record_fail "ClickHouse Episode Analytics" "Expected HTTP 200, got $EP_STATS_CODE ($EP_STATS_BODY)"
+fi
+
+# ==============================================================================
+# 6. Billing & Financial Microservice (Stripe Sandbox)
+# ==============================================================================
+print_header "6. Billing & Financial Microservice (Stripe Sandbox)"
+
+# Test: Ingress Stripe Webhook Endpoint (Unauthenticated Bypass)
+BILLING_HOOK_RES=$(curl -s -k -w "\n%{http_code}" \
+    -X POST "$BASE_URL/api/v1/billing/webhook" \
+    -H "Content-Type: application/json" \
+    -d '{"id":"evt_smoke_ping","type":"test"}' 2>/dev/null || echo -e "\n000")
+BILLING_HOOK_CODE=$(echo "$BILLING_HOOK_RES" | tail -n1)
+BILLING_HOOK_BODY=$(echo "$BILLING_HOOK_RES" | sed '$d')
+
+if [ "$BILLING_HOOK_CODE" = "200" ] && echo "$BILLING_HOOK_BODY" | grep -q '"received":true'; then
+    record_pass "Ingress Stripe Webhook Ingestion (/api/v1/billing/webhook)" "HTTP 200 Received (Unauth Bypass Verified)"
+else
+    record_fail "Ingress Stripe Webhook Ingestion" "Expected HTTP 200 received:true, got $BILLING_HOOK_CODE ($BILLING_HOOK_BODY)"
+fi
+
+# Test: Get Creator Billing Subscription Detail
+BILLING_SUB_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$BASE_URL/api/v1/billing/subscription/me" 2>/dev/null || echo -e "\n000")
+BILLING_SUB_CODE=$(echo "$BILLING_SUB_RES" | tail -n1)
+BILLING_SUB_BODY=$(echo "$BILLING_SUB_RES" | sed '$d')
+SUB_TIER=$(echo "$BILLING_SUB_BODY" | python3 -c "import sys, json; print(json.load(sys.stdin).get('tier', ''))" 2>/dev/null || echo "")
+
+if [ "$BILLING_SUB_CODE" = "200" ] && [ -n "$SUB_TIER" ]; then
+    record_pass "Query Creator Billing Subscription (/api/v1/billing/subscription/me)" "Tier: $SUB_TIER"
+else
+    record_fail "Query Creator Billing Subscription" "Expected HTTP 200 with tier, got $BILLING_SUB_CODE ($BILLING_SUB_BODY)"
+fi
+
+# Test: Create Stripe Checkout Session (Mock Sandbox)
+CHECKOUT_PAYLOAD='{"tier":"CREATOR_GROWTH","successUrl":"https://alldare.local/success","cancelUrl":"https://alldare.local/cancel"}'
+CHECKOUT_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    -H "Content-Type: application/json" \
+    -X POST "$BASE_URL/api/v1/billing/checkout" \
+    -d "$CHECKOUT_PAYLOAD" 2>/dev/null || echo -e "\n000")
+CHECKOUT_CODE=$(echo "$CHECKOUT_RES" | tail -n1)
+CHECKOUT_BODY=$(echo "$CHECKOUT_RES" | sed '$d')
+CHECKOUT_URL=$(echo "$CHECKOUT_BODY" | python3 -c "import sys, json; print(json.load(sys.stdin).get('checkoutUrl', ''))" 2>/dev/null || echo "")
+
+if [ "$CHECKOUT_CODE" = "200" ] && [ -n "$CHECKOUT_URL" ]; then
+    record_pass "Create Stripe Checkout Session (/api/v1/billing/checkout)" "URL: $CHECKOUT_URL"
+else
+    record_fail "Create Stripe Checkout Session" "Expected HTTP 200 with checkoutUrl, got $CHECKOUT_CODE ($CHECKOUT_BODY)"
+fi
+
+# Test: Create Stripe Customer Portal Session
+PORTAL_PAYLOAD='{"returnUrl":"https://alldare.local/publisher"}'
+PORTAL_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    -H "Content-Type: application/json" \
+    -X POST "$BASE_URL/api/v1/billing/portal" \
+    -d "$PORTAL_PAYLOAD" 2>/dev/null || echo -e "\n000")
+PORTAL_CODE=$(echo "$PORTAL_RES" | tail -n1)
+PORTAL_BODY=$(echo "$PORTAL_RES" | sed '$d')
+PORTAL_URL=$(echo "$PORTAL_BODY" | python3 -c "import sys, json; print(json.load(sys.stdin).get('portalUrl', ''))" 2>/dev/null || echo "")
+
+if [ "$PORTAL_CODE" = "200" ] && [ -n "$PORTAL_URL" ]; then
+    record_pass "Create Stripe Customer Portal Session (/api/v1/billing/portal)" "URL: $PORTAL_URL"
+else
+    record_fail "Create Stripe Customer Portal Session" "Expected HTTP 200 with portalUrl, got $PORTAL_CODE ($PORTAL_BODY)"
 fi
 
 # ==============================================================================

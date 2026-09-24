@@ -38,6 +38,7 @@ Alldare offers two distinct subscription products tailored for consumers and pro
 ```mermaid
 flowchart LR
     Subscribers["Platform Revenue Subscriptions"] --> Consumer["Alldare+ ($4.99/mo)<br/>Consumer Ad-Free Tier"]
+    Subscribers --> CreatorGrowth["Creator Growth ($7.99/mo)<br/>Emerging Podcaster & Creator Suite"]
     Subscribers --> CreatorPro["Alldare Creator Pro ($14.99/mo)<br/>SaaS Tool Suite for Creators & Brands"]
 ```
 
@@ -74,7 +75,20 @@ In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture 
 
 ---
 
-### 2.2 Creator SaaS Tier: `Alldare Creator Pro` ($14.99 / month)
+### 2.2 Creator SaaS Tier: `Creator Growth` ($7.99 / month)
+
+- **Target Audience:** Emerging creators, podcasters, and media producers expanding beyond initial limits.
+- **Pricing:** **$7.99 / month** (or **$79.99 / year** — 17% annual discount).
+- **Value Proposition:** An accessible stepping stone between Free and Creator Pro, offering elevated media capacity, multiple podcast shows, and priority transcoding.
+- **Key Allocation & Limits:**
+  - **Storage Allocation:** **25 GB** high-speed storage quota (`26,843,545,600` bytes).
+  - **Podcast Syndication:** Up to **5 Active Podcast Shows** with open RSS 2.0 / iTunes vodcast syndication.
+  - **Upload Duration:** Up to 60 minutes per video post.
+  - **Analytics:** Standard show & episode listener breakdown with geographical metrics.
+
+---
+
+### 2.3 Creator SaaS Tier: `Alldare Creator Pro` ($14.99 / month)
 
 - **Target Audience:** Full-time creators, podcasters, digital brands, media agencies, and influencers.
 - **Pricing:** **$14.99 / month** (or **$149.99 / year** — 17% annual discount).
@@ -732,5 +746,54 @@ flowchart TD
 1. **Raw Database UUID Linking:** Creator store instances are linked to `alldare-profiles` using raw database UUIDs.
 2. **Zero Credit Card Storage:** Credit card numbers are handled **exclusively by Stripe / Stripe Connect**. Neither MedusaJS nor Shopizer stores raw PCI credit card numbers.
 3. **Event Stream Decoupling:** `alldare-financial` receives only the `order_id`, `creator_account_id`, and `gross_amount` over Redis Stream `stream:commerce:orders` to calculate the 95% Creator / 5% Platform split.
+
+---
+
+## 11. Stripe Sandbox & Financial Service Implementation (`alldare-financial`)
+
+### 11.1 Service Overview & Boundaries
+The `alldare-financial` microservice is the centralized domain authority for billing, customer subscriptions, and financial ledgers. In Phase 0/1:
+- **Scope Included:** User subscription billing (`CREATOR_GROWTH` $7.99/mo, `CREATOR_PRO` $14.99/mo, `ALLDARE_PLUS` $4.99/mo, `FREE`), Stripe Checkout sessions, Stripe Customer Portal, webhook ingestion, and profile tier synchronization.
+- **Scope Excluded (Phase 2):** Stripe Connect Express creator payouts, weekly Net-12 disbursements, 60-day Retroactive Viral Escrow, and bank transfers are deferred.
+- **Port Topology:** HTTP `8087`, gRPC `9087`.
+
+```mermaid
+flowchart TD
+    Client["Client / Browser<br/>(alldare-publisher)"] -->|"HTTPS /api/v1/billing/*"| Gateway["OpenResty Edge Gateway<br/>(alldare-gateway:443)"]
+    StripeWebhook["Stripe Cloud Webhook"] -->|"POST /api/v1/billing/webhook<br/>(Unauth Bypass)"| Gateway
+
+    Gateway -->|"Proxy Webhook"| FinancialHTTP["alldare-financial (HTTP:8087)"]
+    Gateway -->|"JWT Verified"| ApiBFF["alldare-api (BFF)"]
+    ApiBFF -->|"gRPC FinancialService"| FinancialgRPC["alldare-financial (gRPC:9087)"]
+
+    FinancialgRPC --> DB[("PostgreSQL 16<br/>alldare_financial")]
+    FinancialHTTP --> DB
+    FinancialHTTP -->|"Sync Profile Tier (gRPC)"| Profiles["alldare-profiles (gRPC:9083)"]
+    FinancialHTTP -->|"Publish Event"| Redis[("Redis Stream<br/>stream:financial")]
 ```
+
+### 11.2 Dual-Mode Operation (Mock Sandbox vs. Live Stripe Test Mode)
+To ensure reliable local development and continuous automated integration without requiring live network access to external Stripe APIs, `alldare-financial` includes dual operating modes:
+
+1. **Local Mock Sandbox Mode (`STRIPE_MOCK_SANDBOX=true`):**
+   - Enabled by default for local development, docker compose, and CI unit/smoke tests.
+   - Generates deterministic mock checkout sessions (`cs_test_mock_<uuid>`) and portal sessions (`?portal_session=mock`).
+   - Automatically provisions customer records if a user on the Free tier requests the customer portal.
+   - Zero outbound HTTP calls to Stripe servers.
+2. **Live Stripe Test Mode (`STRIPE_MOCK_SANDBOX=false`):**
+   - Active when configured with real Stripe sandbox keys:
+     - `STRIPE_API_KEY=sk_test_...`
+     - `STRIPE_WEBHOOK_SECRET=whsec_...`
+     - `STRIPE_PRICE_CREATOR_GROWTH=price_...` ($7.99/mo)
+     - `STRIPE_PRICE_CREATOR_PRO=price_...` ($14.99/mo)
+     - `STRIPE_PRICE_ALLDARE_PLUS=price_...` ($4.99/mo)
+   - Performs HMAC-SHA256 signature verification via `stripeApiAdapter.constructEvent()`.
+
+### 11.3 Webhook Event Lifecycle
+Stripe webhooks enter through `/api/v1/billing/webhook` (bypassing JWT verification at the edge gateway) and are processed with safe deserialization fallback (`deserializeUnsafe()`):
+- **`checkout.session.completed`**: Upserts `financial_customers` and `financial_subscriptions`, invokes `ProfileService.updateSubscriptionTier` over gRPC to allocate storage quota (e.g. 25 GB for `CREATOR_GROWTH`, 100 GB for `CREATOR_PRO`), and publishes a `SubscriptionChangedEvent` to `stream:financial`.
+- **`customer.subscription.updated`**: Synchronizes current billing status (`ACTIVE`, `PAST_DUE`, `CANCELED`) and subscription period dates.
+- **`customer.subscription.deleted`**: Reverts subscription status to `FREE` and triggers profile quota recalibration.
+- **`invoice.payment_succeeded` / `invoice.payment_failed`**: Updates real-time payment settlement state.
+
 

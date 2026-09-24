@@ -14,7 +14,7 @@ mvn -f alldare-common/pom.xml install -DskipTests
 mvn -f alldare-common-stateful/pom.xml install -DskipTests
 
 # Phase 0.1 active Java microservices
-SERVICES=("alldare-auth" "alldare-posts" "alldare-media" "alldare-profiles" "alldare-ads" "alldare-api" "alldare-podcasts" "alldare-statistics")
+SERVICES=("alldare-auth" "alldare-posts" "alldare-media" "alldare-profiles" "alldare-ads" "alldare-api" "alldare-podcasts" "alldare-statistics" "alldare-financial")
 for service in "${SERVICES[@]}"; do
   if [ -d "$service" ]; then
     echo "📦 Packaging $service..."
