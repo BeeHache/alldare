@@ -533,6 +533,126 @@ else
 fi
 
 # ==============================================================================
+# 7. Posts, Media Storage & Redis Event Streams
+# ==============================================================================
+print_header "7. Posts, Media Storage & Redis Event Streams"
+
+# Test: Create Standard TEXT Post via BFF
+POST_CONTENT_TEXT="Smoke verification post ${RANDOM_ID}"
+CREATE_POST_PAYLOAD=$(cat <<EOF
+{
+  "authorId": "${ADMIN_UUID}",
+  "postType": "TEXT",
+  "content": {
+    "text": "${POST_CONTENT_TEXT}",
+    "hashtags": ["alldare", "smoketest"],
+    "mentions": []
+  },
+  "publishedAt": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+}
+EOF
+)
+
+CREATE_POST_RES=$(curl -s -k -w "\n%{http_code}" \
+    -X POST "$BASE_URL/api/v1/posts" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d "$CREATE_POST_PAYLOAD" 2>/dev/null || echo -e "\n000")
+CREATE_POST_CODE=$(echo "$CREATE_POST_RES" | tail -n1)
+CREATE_POST_BODY=$(echo "$CREATE_POST_RES" | sed '$d')
+CREATED_POST_ID=$(echo "$CREATE_POST_BODY" | json_get "id")
+
+if [ "$CREATE_POST_CODE" = "201" ] && [ -n "$CREATED_POST_ID" ]; then
+    record_pass "Create Post (/api/v1/posts)" "Post ID: $CREATED_POST_ID"
+else
+    record_fail "Create Post" "Expected HTTP 201, got $CREATE_POST_CODE ($CREATE_POST_BODY)"
+fi
+
+# Test: Fetch Created Post by ID
+FETCH_POST_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$BASE_URL/api/v1/posts/$CREATED_POST_ID" 2>/dev/null || echo -e "\n000")
+FETCH_POST_CODE=$(echo "$FETCH_POST_RES" | tail -n1)
+FETCH_POST_BODY=$(echo "$FETCH_POST_RES" | sed '$d')
+
+if [ "$FETCH_POST_CODE" = "200" ] && [ "$(echo "$FETCH_POST_BODY" | json_get "id")" = "$CREATED_POST_ID" ]; then
+    record_pass "Fetch Post by ID (/api/v1/posts/{id})" "Verified Post ID: $CREATED_POST_ID"
+else
+    record_fail "Fetch Post by ID" "Expected HTTP 200 with matching id, got $FETCH_POST_CODE"
+fi
+
+# Test: Like Post
+LIKE_POST_RES=$(curl -s -k -w "\n%{http_code}" \
+    -X POST "$BASE_URL/api/v1/posts/$CREATED_POST_ID/like" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" 2>/dev/null || echo -e "\n000")
+LIKE_POST_CODE=$(echo "$LIKE_POST_RES" | tail -n1)
+
+if [ "$LIKE_POST_CODE" = "200" ]; then
+    record_pass "Like Post (/api/v1/posts/{id}/like)" "HTTP 200 OK"
+else
+    record_fail "Like Post" "Expected HTTP 200, got $LIKE_POST_CODE"
+fi
+
+# Test: Presigned Upload URL Minting (alldare-media)
+STORAGE_URL_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$BASE_URL/api/v1/storage/presigned-url?contentType=audio/mpeg" 2>/dev/null || echo -e "\n000")
+STORAGE_URL_CODE=$(echo "$STORAGE_URL_RES" | tail -n1)
+STORAGE_URL_BODY=$(echo "$STORAGE_URL_RES" | sed '$d')
+PRESIGNED_PUT_URL=$(echo "$STORAGE_URL_BODY" | json_get "uploadUrl")
+
+if [ "$STORAGE_URL_CODE" = "200" ] && [ -n "$PRESIGNED_PUT_URL" ]; then
+    record_pass "Generate Media Presigned S3 URL (/api/v1/storage/presigned-url)" "Presigned PUT URL Minted"
+else
+    record_fail "Generate Media Presigned S3 URL" "Expected HTTP 200 with uploadUrl, got $STORAGE_URL_CODE"
+fi
+
+# Test: Fetch Creator Media Library
+MEDIA_LIST_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$BASE_URL/api/v1/storage/my-media" 2>/dev/null || echo -e "\n000")
+MEDIA_LIST_CODE=$(echo "$MEDIA_LIST_RES" | tail -n1)
+MEDIA_LIST_BODY=$(echo "$MEDIA_LIST_RES" | sed '$d')
+
+if [ "$MEDIA_LIST_CODE" = "200" ]; then
+    MEDIA_ITEM_COUNT=$(echo "$MEDIA_LIST_BODY" | python3 -c "import sys, json; print(len(json.load(sys.stdin)))" 2>/dev/null || echo "0")
+    record_pass "Query Creator Media Library (/api/v1/storage/my-media)" "Found $MEDIA_ITEM_COUNT item(s)"
+else
+    record_fail "Query Creator Media Library" "Expected HTTP 200, got $MEDIA_LIST_CODE"
+fi
+
+# Test: Redis Stream Event Distribution (stream:posts & stream:likes)
+REDIS_CONTAINER="alldare-redis"
+POSTS_STREAM_LEN=$(docker exec "$REDIS_CONTAINER" redis-cli -a password XLEN "stream:posts" 2>/dev/null | tr -d '\r\n' || echo "0")
+LIKES_STREAM_LEN=$(docker exec "$REDIS_CONTAINER" redis-cli -a password XLEN "stream:likes" 2>/dev/null | tr -d '\r\n' || echo "0")
+
+if [ "$POSTS_STREAM_LEN" -gt 0 ] && [ "$LIKES_STREAM_LEN" -gt 0 ]; then
+    record_pass "Redis Stream Event Propagation (stream:posts & stream:likes)" "posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
+else
+    record_fail "Redis Stream Event Propagation" "Expected >0 stream entries, got posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
+fi
+
+# Test: OpenResty Virtual Host Routing (podcasts.alldare.local)
+PODCASTS_VHOST_RES=$(curl -s -k -w "\n%{http_code}" -H "Host: podcasts.alldare.local" "$BASE_URL/health" 2>/dev/null || echo -e "\n000")
+PODCASTS_VHOST_CODE=$(echo "$PODCASTS_VHOST_RES" | tail -n1)
+
+if [ "$PODCASTS_VHOST_CODE" = "200" ]; then
+    record_pass "OpenResty Virtual Host Ingress (podcasts.alldare.local)" "HTTP 200 OK"
+else
+    record_fail "OpenResty Virtual Host Ingress" "Expected HTTP 200, got $PODCASTS_VHOST_CODE"
+fi
+
+# Test: PostgreSQL Transactional Outbox Worker Claim & Dispatch
+OUTBOX_PENDING=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT count(*) FROM outbox WHERE status = 'PENDING';" 2>/dev/null | tr -d '\r\n' || echo "0")
+OUTBOX_PROCESSED=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT count(*) FROM outbox WHERE status = 'PROCESSED';" 2>/dev/null | tr -d '\r\n' || echo "0")
+
+if [ "$OUTBOX_PROCESSED" -gt 0 ] && [ "$OUTBOX_PENDING" -eq 0 ]; then
+    record_pass "Transactional Outbox Processing (alldare-auth)" "All $OUTBOX_PROCESSED events PROCESSED (0 PENDING)"
+else
+    record_fail "Transactional Outbox Processing" "Expected 0 PENDING, got PENDING: $OUTBOX_PENDING, PROCESSED: $OUTBOX_PROCESSED"
+fi
+
+# ==============================================================================
 # 8. End-to-End Distributed Tracing & Request ID Propagation (X-Request-ID)
 # ==============================================================================
 print_header "8. End-to-End Distributed Tracing & Request ID Validation"
