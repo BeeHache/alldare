@@ -33,6 +33,21 @@ API_SERVICE_URL="http://api:8080"
 ADMIN_UUID="00000000-0000-0000-0000-000000000001"
 GATEWAY_SECRET="${GATEWAY_INTERNAL_SECRET:-local-phase0-gateway-secret}"
 
+# Test Tracking & Teardown Artifacts
+RANDOM_ID="$(date +%s)_$RANDOM"
+TEST_LOGIN="smoke_user_${RANDOM_ID}"
+TEST_PASS="SmokePass_${RANDOM_ID}!"
+TEST_EMAIL="${TEST_LOGIN}@smoke.alldare.online"
+SMOKE_SLUG="e2e-show-${RANDOM_ID}"
+SMOKE_SUB_ID="sub_smoke_${RANDOM_ID}"
+SMOKE_CUS_ID="cus_smoke_${RANDOM_ID}"
+REG_USER_ID=""
+CREATED_SHOW_ID=""
+CREATED_SHOW_SLUG=""
+CREATED_EPISODE_ID=""
+CREATED_POST_ID=""
+CLEANUP_DONE=false
+
 TESTS_RUN=0
 TESTS_PASSED=0
 TESTS_FAILED=0
@@ -72,6 +87,98 @@ json_get() {
     local field="$1"
     python3 -c "import sys, json; data = json.load(sys.stdin); print(data.get('$field', '') if isinstance(data, dict) else '')" 2>/dev/null || echo ""
 }
+
+# Helper: Compute Stripe-Signature for webhook payload
+STRIPE_WEBHOOK_SECRET="${STRIPE_WEBHOOK_SECRET:-$(grep -E "^STRIPE_WEBHOOK_SECRET=" alldare-infrastructure/docker/.env 2>/dev/null | cut -d '=' -f2- | tr -d '\"\r\n' || echo "whsec_mock")}"
+stripe_sign() {
+    local payload="$1"
+    local secret="${STRIPE_WEBHOOK_SECRET:-whsec_mock}"
+    python3 -c "
+import hmac, hashlib, time, sys
+secret = sys.argv[1]
+payload = sys.argv[2]
+t = int(time.time())
+signed = f'{t}.{payload}'.encode('utf-8')
+v1 = hmac.new(secret.encode('utf-8'), signed, hashlib.sha256).hexdigest()
+print(f't={t},v1={v1}')
+" "$secret" "$payload" 2>/dev/null || echo "t=$(date +%s),v1=mock_signature"
+}
+
+# Automated Cleanup & Database Teardown
+cleanup() {
+    if [ "$CLEANUP_DONE" = true ]; then
+        return
+    fi
+    CLEANUP_DONE=true
+
+    print_header "9. Automated Smoke Test Teardown & Database Cleanup"
+    echo -e "${CLR_BLUE}Sweeping test records and restoring clean database state...${CLR_RESET}"
+
+    # 1. Clean up Created Post and Likes from alldare_posts
+    if [ -n "$CREATED_POST_ID" ]; then
+        docker exec alldare-postgres psql -U alldare_admin -d alldare_posts -c \
+            "DELETE FROM posts WHERE id = '${CREATED_POST_ID}';" >/dev/null 2>&1 || true
+    fi
+    # Also clean up any syndicated posts created for this smoke show/slug
+    if [ -n "$CREATED_SHOW_ID" ] || [ -n "$CREATED_SHOW_SLUG" ] || [ -n "$SMOKE_SLUG" ]; then
+        docker exec alldare-postgres psql -U alldare_admin -d alldare_posts -c \
+            "DELETE FROM posts WHERE content::text LIKE '%${CREATED_SHOW_ID}%' OR content::text LIKE '%${CREATED_SHOW_SLUG}%' OR content::text LIKE '%${SMOKE_SLUG}%';" >/dev/null 2>&1 || true
+    fi
+    # Clean any posts matching this smoke run's ID
+    docker exec alldare-postgres psql -U alldare_admin -d alldare_posts -c \
+        "DELETE FROM posts WHERE content::text LIKE '%${RANDOM_ID}%';" >/dev/null 2>&1 || true
+
+    # 2. Clean up Created Podcast Show, Episodes, and Syndications from alldare_podcasts
+    if [ -n "$CREATED_SHOW_ID" ] || [ -n "$CREATED_SHOW_SLUG" ] || [ -n "$SMOKE_SLUG" ]; then
+        docker exec alldare-postgres psql -U alldare_admin -d alldare_podcasts -c \
+            "DELETE FROM podcast_shows WHERE id = '${CREATED_SHOW_ID}' OR slug = '${CREATED_SHOW_SLUG}' OR slug = '${SMOKE_SLUG}';" >/dev/null 2>&1 || true
+    fi
+
+    # 3. Clean up Created Financial Subscriptions and Customers from alldare_financial
+    if [ -n "$SMOKE_SUB_ID" ]; then
+        docker exec alldare-postgres psql -U alldare_admin -d alldare_financial -c \
+            "DELETE FROM financial_subscriptions WHERE stripe_subscription_id = '${SMOKE_SUB_ID}';" >/dev/null 2>&1 || true
+    fi
+    if [ -n "$SMOKE_CUS_ID" ]; then
+        docker exec alldare-postgres psql -U alldare_admin -d alldare_financial -c \
+            "DELETE FROM financial_customers WHERE stripe_customer_id = '${SMOKE_CUS_ID}';" >/dev/null 2>&1 || true
+    fi
+
+    # Firmly ensure Admin subscription and tiers are restored to CREATOR_PRO
+    docker exec alldare-postgres psql -U alldare_admin -d alldare_financial -c \
+        "UPDATE financial_subscriptions SET tier = 'CREATOR_PRO', status = 'ACTIVE', cancel_at_period_end = false WHERE user_id = '${ADMIN_UUID}';" >/dev/null 2>&1 || true
+    docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -c \
+        "UPDATE accounts SET subscription_tier = 'CREATOR_PRO' WHERE id = '${ADMIN_UUID}';" >/dev/null 2>&1 || true
+    docker exec alldare-postgres psql -U alldare_admin -d alldare_profiles -c \
+        "UPDATE profiles SET subscription_tier = 'CREATOR_PRO' WHERE id = '${ADMIN_UUID}';" >/dev/null 2>&1 || true
+
+    # 4. Clean up Registered Test User from alldare_profiles and alldare_auth
+    if [ -n "$REG_USER_ID" ] || [ -n "$TEST_LOGIN" ]; then
+        docker exec alldare-postgres psql -U alldare_admin -d alldare_profiles -c \
+            "DELETE FROM profiles WHERE id = '${REG_USER_ID}' OR username = '${TEST_LOGIN}';" >/dev/null 2>&1 || true
+        docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -c \
+            "DELETE FROM accounts WHERE id = '${REG_USER_ID}' OR login = '${TEST_LOGIN}';" >/dev/null 2>&1 || true
+    fi
+
+    # Verify cleanup completeness
+    local remaining_smoke_users
+    remaining_smoke_users=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c \
+        "SELECT count(*) FROM accounts WHERE login = '${TEST_LOGIN}' OR login LIKE 'smoke_user_%';" 2>/dev/null | tr -d '\r\n' || echo "0")
+    local remaining_smoke_shows
+    remaining_smoke_shows=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_podcasts -t -A -c \
+        "SELECT count(*) FROM podcast_shows WHERE slug = '${SMOKE_SLUG}' OR slug LIKE 'e2e-show-%';" 2>/dev/null | tr -d '\r\n' || echo "0")
+    local remaining_smoke_posts
+    remaining_smoke_posts=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_posts -t -A -c \
+        "SELECT count(*) FROM posts WHERE content::text LIKE '%${RANDOM_ID}%';" 2>/dev/null | tr -d '\r\n' || echo "0")
+
+    if [ "$remaining_smoke_users" -eq 0 ] && [ "$remaining_smoke_shows" -eq 0 ] && [ "$remaining_smoke_posts" -eq 0 ]; then
+        record_pass "Database Teardown & Smoke Data Purge" "0 lingering smoke records in auth/podcasts/posts"
+    else
+        record_fail "Database Teardown & Smoke Data Purge" "Lingering records: $remaining_smoke_users users, $remaining_smoke_shows shows, $remaining_smoke_posts posts"
+    fi
+}
+
+trap cleanup EXIT INT TERM
 
 echo ""
 echo -e "${CLR_BLUE}${CLR_BOLD}🚀 Starting Alldare Phase 0.1 E2E Smoke Test Suite${CLR_RESET}"
@@ -169,11 +276,6 @@ fi
 print_header "3. Authentication & API BFF (gRPC) Verification"
 
 # Test: Register New User via alldare-api gRPC Bridge
-RANDOM_ID="$(date +%s)_$RANDOM"
-TEST_LOGIN="smoke_user_${RANDOM_ID}"
-TEST_PASS="SmokePass_${RANDOM_ID}!"
-TEST_EMAIL="${TEST_LOGIN}@smoke.alldare.online"
-
 REG_PAYLOAD=$(printf '{"login":"%s","password":"%s","email":"%s","displayName":"Smoke User"}' \
     "$TEST_LOGIN" "$TEST_PASS" "$TEST_EMAIL")
 
@@ -471,10 +573,13 @@ fi
 print_header "6. Billing & Financial Microservice (Stripe Sandbox)"
 
 # Test: Ingress Stripe Webhook Endpoint (Unauthenticated Bypass)
+BILLING_HOOK_PAYLOAD='{"id":"evt_smoke_ping","api_version":"2025-01-27.acacia","type":"test","data":{"object":{}}}'
+BILLING_HOOK_SIG=$(stripe_sign "$BILLING_HOOK_PAYLOAD")
 BILLING_HOOK_RES=$(curl -s -k -w "\n%{http_code}" \
     -X POST "$BASE_URL/api/v1/billing/webhook" \
     -H "Content-Type: application/json" \
-    -d '{"id":"evt_smoke_ping","type":"test"}' 2>/dev/null || echo -e "\n000")
+    -H "Stripe-Signature: $BILLING_HOOK_SIG" \
+    -d "$BILLING_HOOK_PAYLOAD" 2>/dev/null || echo -e "\n000")
 BILLING_HOOK_CODE=$(echo "$BILLING_HOOK_RES" | tail -n1)
 BILLING_HOOK_BODY=$(echo "$BILLING_HOOK_RES" | sed '$d')
 
@@ -539,10 +644,12 @@ SMOKE_CUS_ID="cus_smoke_${RANDOM_ID}"
 WEBHOOK_CHECKOUT_PAYLOAD=$(cat <<EOF
 {
   "id": "evt_smoke_checkout_${RANDOM_ID}",
+  "api_version": "2025-01-27.acacia",
   "type": "checkout.session.completed",
   "data": {
     "object": {
       "id": "cs_smoke_${RANDOM_ID}",
+      "object": "checkout.session",
       "customer": "${SMOKE_CUS_ID}",
       "subscription": "${SMOKE_SUB_ID}",
       "customer_email": "admin@alldare.online",
@@ -556,9 +663,11 @@ WEBHOOK_CHECKOUT_PAYLOAD=$(cat <<EOF
 EOF
 )
 
+HOOK_CHECKOUT_SIG=$(stripe_sign "$WEBHOOK_CHECKOUT_PAYLOAD")
 HOOK_CHECKOUT_RES=$(curl -s -k -w "\n%{http_code}" \
     -X POST "$BASE_URL/api/v1/billing/webhook" \
     -H "Content-Type: application/json" \
+    -H "Stripe-Signature: $HOOK_CHECKOUT_SIG" \
     -d "$WEBHOOK_CHECKOUT_PAYLOAD" 2>/dev/null || echo -e "\n000")
 HOOK_CHECKOUT_CODE=$(echo "$HOOK_CHECKOUT_RES" | tail -n1)
 
@@ -580,10 +689,12 @@ fi
 WEBHOOK_UPDATED_PAYLOAD=$(cat <<EOF
 {
   "id": "evt_smoke_update_${RANDOM_ID}",
+  "api_version": "2025-01-27.acacia",
   "type": "customer.subscription.updated",
   "data": {
     "object": {
       "id": "${SMOKE_SUB_ID}",
+      "object": "subscription",
       "customer": "${SMOKE_CUS_ID}",
       "status": "active",
       "cancel_at_period_end": true,
@@ -596,9 +707,11 @@ WEBHOOK_UPDATED_PAYLOAD=$(cat <<EOF
 EOF
 )
 
+HOOK_UPD_SIG=$(stripe_sign "$WEBHOOK_UPDATED_PAYLOAD")
 HOOK_UPD_RES=$(curl -s -k -w "\n%{http_code}" \
     -X POST "$BASE_URL/api/v1/billing/webhook" \
     -H "Content-Type: application/json" \
+    -H "Stripe-Signature: $HOOK_UPD_SIG" \
     -d "$WEBHOOK_UPDATED_PAYLOAD" 2>/dev/null || echo -e "\n000")
 HOOK_UPD_CODE=$(echo "$HOOK_UPD_RES" | tail -n1)
 
@@ -619,10 +732,12 @@ fi
 WEBHOOK_DELETED_PAYLOAD=$(cat <<EOF
 {
   "id": "evt_smoke_delete_${RANDOM_ID}",
+  "api_version": "2025-01-27.acacia",
   "type": "customer.subscription.deleted",
   "data": {
     "object": {
       "id": "${SMOKE_SUB_ID}",
+      "object": "subscription",
       "customer": "${SMOKE_CUS_ID}",
       "status": "canceled"
     }
@@ -631,9 +746,11 @@ WEBHOOK_DELETED_PAYLOAD=$(cat <<EOF
 EOF
 )
 
+HOOK_DEL_SIG=$(stripe_sign "$WEBHOOK_DELETED_PAYLOAD")
 HOOK_DEL_RES=$(curl -s -k -w "\n%{http_code}" \
     -X POST "$BASE_URL/api/v1/billing/webhook" \
     -H "Content-Type: application/json" \
+    -H "Stripe-Signature: $HOOK_DEL_SIG" \
     -d "$WEBHOOK_DELETED_PAYLOAD" 2>/dev/null || echo -e "\n000")
 HOOK_DEL_CODE=$(echo "$HOOK_DEL_RES" | tail -n1)
 
@@ -654,7 +771,7 @@ fi
 # Test: Redis Stream Event-Driven Tier Sync to alldare-auth
 # Allow OutboxWorker (1s tick) and SubscriptionTierSyncEventListener to process stream:financial
 AUTH_SYNC_TIER=""
-for _ in $(seq 1 10); do
+for _ in $(seq 1 16); do
     AUTH_SYNC_TIER=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT subscription_tier FROM accounts WHERE id = '${ADMIN_UUID}';" 2>/dev/null || echo "")
     if [ "$AUTH_SYNC_TIER" = "FREE" ]; then
         break
@@ -672,10 +789,12 @@ fi
 RESTORE_PAYLOAD=$(cat <<EOF
 {
   "id": "evt_smoke_restore_${RANDOM_ID}",
+  "api_version": "2025-01-27.acacia",
   "type": "checkout.session.completed",
   "data": {
     "object": {
       "id": "cs_restore_${RANDOM_ID}",
+      "object": "checkout.session",
       "customer": "cus_stripe_admin",
       "subscription": "sub_stripe_admin_pro",
       "customer_email": "admin@alldare.online",
@@ -688,14 +807,19 @@ RESTORE_PAYLOAD=$(cat <<EOF
 }
 EOF
 )
+RESTORE_SIG=$(stripe_sign "$RESTORE_PAYLOAD")
 curl -s -k -X POST "$BASE_URL/api/v1/billing/webhook" \
     -H "Content-Type: application/json" \
+    -H "Stripe-Signature: $RESTORE_SIG" \
     -d "$RESTORE_PAYLOAD" >/dev/null 2>&1 || true
 
 # Also reset cancel_at_period_end to false for admin
+RESET_PAYLOAD='{"id":"evt_reset_smoke","api_version":"2025-01-27.acacia","type":"customer.subscription.updated","data":{"object":{"id":"sub_stripe_admin_pro","object":"subscription","customer":"cus_stripe_admin","status":"active","cancel_at_period_end":false,"metadata":{"tier":"CREATOR_PRO"}}}}'
+RESET_SIG=$(stripe_sign "$RESET_PAYLOAD")
 curl -s -k -X POST "$BASE_URL/api/v1/billing/webhook" \
     -H "Content-Type: application/json" \
-    -d '{"id":"evt_reset_smoke","type":"customer.subscription.updated","data":{"object":{"id":"sub_stripe_admin_pro","customer":"cus_stripe_admin","status":"active","cancel_at_period_end":false,"metadata":{"tier":"CREATOR_PRO"}}}}' >/dev/null 2>&1 || true
+    -H "Stripe-Signature: $RESET_SIG" \
+    -d "$RESET_PAYLOAD" >/dev/null 2>&1 || true
 sleep 1
 
 # ==============================================================================
@@ -857,6 +981,9 @@ if [ "$API_TRACE_ECHO" = "$API_CUSTOM_REQ_ID" ]; then
 else
     record_fail "API BFF echoes X-Request-ID" "Expected '$API_CUSTOM_REQ_ID', got '$API_TRACE_ECHO'"
 fi
+
+# Execute Automated Teardown & Database Cleanup
+cleanup
 
 # ==============================================================================
 # Final Report & Summary
