@@ -58,6 +58,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./docs/phase0_competitor_landscape.md`**: Phase 0 Competitor Landscape & Strategy (Alldare Publisher vs. Spotify for Podcasters, Buzzsprout, Transistor, Repurpose.io; toolchain convergence; defensible moats).
 - **`./docs/phase0_design_document.md`**: Phase 0 Alldare Publisher Technical Design Document (local domains, Docker Compose stack, component specs).
 - **`./docs/e2ee_messaging_design.md`**: Signal Protocol End-to-End Encryption zero-knowledge relay architecture.
+- **`./docs/valkey_chronicle_glide_messaging_architecture.md`**: Next-Generation Messaging System Architecture & Migration Plan (Tiered Hybrid Messaging: Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver).
 
 #### Shared Foundations & Infrastructure
 - **`./alldare-parent-stateless`**: Base parent POM containing shared Java 25 / Spring Boot 4.x configurations, build plugins, linting standards, and non-DB dependency management. Enforces the platform $\ge 80\%$ JaCoCo test coverage verification check.
