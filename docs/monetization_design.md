@@ -38,7 +38,6 @@ Alldare offers two distinct subscription products tailored for consumers and pro
 ```mermaid
 flowchart LR
     Subscribers["Platform Revenue Subscriptions"] --> Consumer["Alldare+ ($4.99/mo)<br/>Consumer Ad-Free Tier"]
-    Subscribers --> CreatorGrowth["Creator Growth ($7.99/mo)<br/>Emerging Podcaster & Creator Suite"]
     Subscribers --> CreatorPro["Alldare Creator Pro ($14.99/mo)<br/>SaaS Tool Suite for Creators & Brands"]
 ```
 
@@ -75,20 +74,7 @@ In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture 
 
 ---
 
-### 2.2 Creator SaaS Tier: `Creator Growth` ($7.99 / month)
-
-- **Target Audience:** Emerging creators, podcasters, and media producers expanding beyond initial limits.
-- **Pricing:** **$7.99 / month** (or **$79.99 / year** — 17% annual discount).
-- **Value Proposition:** An accessible stepping stone between Free and Creator Pro, offering elevated media capacity, multiple podcast shows, and priority transcoding.
-- **Key Allocation & Limits:**
-  - **Storage Allocation:** **25 GB** high-speed storage quota (`26,843,545,600` bytes).
-  - **Podcast Syndication:** Up to **5 Active Podcast Shows** with open RSS 2.0 / iTunes vodcast syndication.
-  - **Upload Duration:** Up to 60 minutes per video post.
-  - **Analytics:** Standard show & episode listener breakdown with geographical metrics.
-
----
-
-### 2.3 Creator SaaS Tier: `Alldare Creator Pro` ($14.99 / month)
+### 2.2 Creator SaaS Tier: `Alldare Creator Pro` ($14.99 / month)
 
 - **Target Audience:** Full-time creators, podcasters, digital brands, media agencies, and influencers.
 - **Pricing:** **$14.99 / month** (or **$149.99 / year** — 17% annual discount).
@@ -753,7 +739,7 @@ flowchart TD
 
 ### 11.1 Service Overview & Boundaries
 The `alldare-financial` microservice is the centralized domain authority for billing, customer subscriptions, and financial ledgers. In Phase 0/1:
-- **Scope Included:** User subscription billing (`CREATOR_GROWTH` $7.99/mo, `CREATOR_PRO` $14.99/mo, `ALLDARE_PLUS` $4.99/mo, `FREE`), Stripe Checkout sessions, Stripe Customer Portal, webhook ingestion, and profile tier synchronization.
+- **Scope Included:** User subscription billing (`CREATOR_PRO` $14.99/mo, `ALLDARE_PLUS` $4.99/mo, `FREE`), Stripe Checkout sessions, Stripe Customer Portal, webhook ingestion, and profile tier synchronization.
 - **Scope Excluded (Phase 2):** Stripe Connect Express creator payouts, weekly Net-12 disbursements, 60-day Retroactive Viral Escrow, and bank transfers are deferred.
 - **Port Topology:** HTTP `8087`, gRPC `9087`.
 
@@ -784,14 +770,13 @@ To ensure reliable local development and continuous automated integration withou
    - Active when configured with real Stripe sandbox keys:
      - `STRIPE_API_KEY=sk_test_...`
      - `STRIPE_WEBHOOK_SECRET=whsec_...`
-     - `STRIPE_PRICE_CREATOR_GROWTH=price_...` ($7.99/mo)
      - `STRIPE_PRICE_CREATOR_PRO=price_...` ($14.99/mo)
      - `STRIPE_PRICE_ALLDARE_PLUS=price_...` ($4.99/mo)
    - Performs HMAC-SHA256 signature verification via `stripeApiAdapter.constructEvent()`.
 
 ### 11.3 Webhook Event Lifecycle
 Stripe webhooks enter through `/api/v1/billing/webhook` (bypassing JWT verification at the edge gateway) and are processed with safe deserialization fallback (`deserializeUnsafe()`):
-- **`checkout.session.completed`**: Upserts `financial_customers` and `financial_subscriptions`, invokes `ProfileService.updateSubscriptionTier` over gRPC to allocate storage quota (e.g. 25 GB for `CREATOR_GROWTH`, 100 GB for `CREATOR_PRO`), and publishes a `SubscriptionChangedEvent` to `stream:financial`.
+- **`checkout.session.completed`**: Upserts `financial_customers` and `financial_subscriptions`, invokes `ProfileService.updateSubscriptionTier` over gRPC to allocate storage quota (e.g. 100 GB for `CREATOR_PRO`), and publishes a `SubscriptionChangedEvent` to `stream:financial`.
 - **`customer.subscription.updated`**: Synchronizes current billing status (`ACTIVE`, `PAST_DUE`, `CANCELED`) and subscription period dates.
 - **`customer.subscription.deleted`**: Reverts subscription status to `FREE` and triggers profile quota recalibration.
 - **`invoice.payment_succeeded` / `invoice.payment_failed`**: Updates real-time payment settlement state.
