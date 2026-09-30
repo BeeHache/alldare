@@ -125,7 +125,7 @@ flowchart TD
 ### 3.2 Key Ad Infrastructure Components (3-Phase Roadmap)
 - **Phase 1 (Launch Partner — AdButler REST Proxy):** Operates `alldare-ads` as an AdButler REST API proxy ($149/mo SaaS fee), serving direct brand campaigns ($10.00–$30.00+ CPM) with a self-serve Advertiser Portal.
 - **Phase 2 (Growth Remnant Fill):** Introduces Carbon Ads, Playwire, and Ezoic for backup contextual remnant fill ($2.00–$6.00 CPM).
-- **Phase 3 (Native Engine — `alldare-ads`):** Replaces third-party ad server SaaS fees with a native second-price auction running in DragonflyDB C++20.
+- **Phase 3 (Native Engine — `alldare-ads`):** Replaces third-party ad server SaaS fees with a native in-memory second-price auction running in Valkey 8.0.
 - **Revenue Split:** **55% to Content Creator**, **45% to Alldare Platform**.
 
 ---

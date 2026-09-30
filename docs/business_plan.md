@@ -295,14 +295,14 @@ The platform architecture is structured as a decoupled Java 25 / Spring Boot 4.x
 | **`alldare-mobile`**     | Kotlin Multiplatform (KMP)           | Shared business logic (`:shared`), Jetpack Compose (Android), SwiftUI (iOS). |
 | **`alldare-auth`**       | Spring Boot 4.x / Postgres           | OAuth2 / OIDC authentication, session lifecycle, JWT signing.                |
 | **`alldare-posts`**      | Spring Boot 4.x / Postgres           | Post ingestion, content state, original audio track metadata.                |
-| **`alldare-feeds`**      | Spring Boot 4.x / DragonflyDB        | High-performance timeline generation, Redis Streams fan-out.                 |
+| **`alldare-feeds`**      | Spring Boot 4.x / Kvrocks & Valkey   | High-performance timeline generation, persistent Streams fan-out.            |
 | **`alldare-comments`**   | Spring Boot 4.x / Postgres           | Threaded post comments & interaction trees.                                  |
 | **`alldare-profiles`**   | Spring Boot 4.x / Postgres           | User identity accounts, social graphs, team RBAC seats.                      |
 | **`alldare-podcasts`**   | Spring Boot 4.x / DO Spaces          | Open RSS 2.0 / Atom 1.0 syndication, Strategy B DAI MP3/MP4 proxy.           |
 | **`alldare-statistics`** | ClickHouse / Spring Boot 4.x         | Real-time analytics, view verification, anti-fraud engine.                   |
 | **`alldare-financial`**  | Spring Boot 4.x / Postgres           | Stripe Connect payouts, subscription pools, viral escrow ledgers.            |
 | **`alldare-commerce`**   | MedusaJS / Node.js / Postgres        | Creator storefronts, Shopify sync, order routing, digital downloads.         |
-| **`alldare-ads`**        | Spring Boot 4.x / DragonflyDB        | First-party real-time ad auction engine (<80ms second-price auction).        |
+| **`alldare-ads`**        | Spring Boot 4.x / Valkey 8.0         | First-party real-time ad auction engine (<80ms second-price auction).        |
 | **`alldare-support`**    | Chatwoot Container / Ruby / Postgres | Self-hosted open-source support desk, live chat widget, priority SLA queues. |
 
 ---
@@ -321,7 +321,7 @@ flowchart TD
 
     P3["Phase 3: Direct Brand Marketplace (Months 9–14)<br/>• alldare-ads Phase 2 (Self-Serve Advertiser Portal @ $10–$30 CPM)<br/>• Signal Protocol Group E2EE Messaging & SMS Anti-Sybil Verification<br/>• Dedicated Partner Managers (<1h SLA for Creator Pro)<br/>• Scale Active User Base from 50,000 to 500,000 Users"] --> P4
 
-    P4["Phase 4: Native Engine Hyper-Scale (Months 15–24+)<br/>• alldare-ads Phase 3 (DragonflyDB C++20 Second-Price Auction)<br/>• Multi-Region Kubernetes & Regional S3 Edge CDN ($0 Ad SaaS Fees)<br/>• Global Automated Stripe Connect Express Payouts<br/>• Target: 500,000 to 2,000,000+ Active Users"]
+    P4["Phase 4: Native Engine Hyper-Scale (Months 15–24+)<br/>• alldare-ads Phase 3 (Valkey 8.0 In-Memory Second-Price Auction)<br/>• Multi-Region Kubernetes & Regional S3 Edge CDN ($0 Ad SaaS Fees)<br/>• Global Automated Stripe Connect Express Payouts<br/>• Target: 500,000 to 2,000,000+ Active Users"]
 ```
 
 #### Strategic Phase Summaries:
@@ -330,7 +330,7 @@ flowchart TD
 2. **Phase 1 (Lean Launch MVP - Months 1–3):** Deploys baseline social microservices on a single DigitalOcean Droplet (~$79.48/mo footprint) to achieve profitability at 315 active users.
 3. **Phase 2 (Creator Growth & E-Commerce - Months 4–8):** Launches `alldare-financial` (Stripe Connect payouts, 60-day Retroactive Viral Escrow) and `alldare-commerce` (95% creator storefront split).
 4. **Phase 3 (Direct Brand Marketplace - Months 9–14):** Launches the Self-Serve Advertiser Portal, Signal Protocol group E2EE messaging, and <1h SLA support.
-5. **Phase 4 (Native Engine Hyper-Scale - Months 15–24+):** Shifts ad auctioning to DragonflyDB C++20 native second-price auction, eliminating third-party ad server fees and scaling across multi-region Kubernetes.
+5. **Phase 4 (Native Engine Hyper-Scale - Months 15–24+):** Shifts ad auctioning to Valkey 8.0 native in-memory second-price auction, eliminating third-party ad server fees and scaling across multi-region Kubernetes.
 
 ---
 
@@ -350,7 +350,8 @@ Initial launch utilizes a single high-performance Linux host running Docker Comp
         ├──► [ alldare-support: Chatwoot Server Container ] (Live Chat & SLA Ticket Engine)
         │
         ├──► [ DO Managed PostgreSQL 16 ] (Isolated Managed DB)
-        ├──► [ DragonflyDB In-Memory Container ] (Port 6379)
+        ├──► [ Apache Kvrocks Container ] (Port 6379 - RocksDB Streams)
+        ├──► [ Valkey 8.0 In-Memory Container ] (Port 6380 - Cache)
         ├──► [ ClickHouse Columnar DB Container ] (Port 8123)
         └──► [ DO Spaces S3 CDN Bucket: alldare-media ]
 ```
@@ -508,7 +509,7 @@ Alldare executes a **3-Tier Go-To-Market Strategy** to overcome the cold-start p
 
 ## 9. Conclusion & Next Execution Steps
 
-Alldare combines **state-of-the-art software engineering (Spring Boot 4.x, KMP, DragonflyDB, ClickHouse)** with a **disruptive creator-first revenue model**.
+Alldare combines **state-of-the-art software engineering (Spring Boot 4.x, KMP, Valkey 8.0, Apache Kvrocks, ClickHouse)** with a **disruptive creator-first revenue model**.
 
 With Phase 1 infrastructure costs capped at **~$79.48/month**, the platform achieves profitability at just **315 active users**, providing a low-risk, high-upside foundation for launch.
 
@@ -861,7 +862,7 @@ An investor-grade breakdown of the founding leadership, technical mastery, and e
 
 ```mermaid
 flowchart TD
-    Founder["Benjamin King — Founder & Lead Architect<br/>(20+ Years Enterprise Backend & Systems Engineering)"] --> SystemsEng["Distributed Microservices & Cloud Infrastructure<br/>(Java 25 / Spring Boot 4.x / DragonflyDB / ClickHouse)"]
+    Founder["Benjamin King — Founder & Lead Architect<br/>(20+ Years Enterprise Backend & Systems Engineering)"] --> SystemsEng["Distributed Microservices & Cloud Infrastructure<br/>(Java 25 / Spring Boot 4.x / Valkey / Kvrocks / ClickHouse)"]
     Founder --> MobileEng["Mobile & Web Application Architecture<br/>(Kotlin Multiplatform / Jetpack Compose / SwiftUI / Angular)"]
     Founder --> BizStrategy["Product & Financial Strategy<br/>(55% Rev Share, 20% Audio Royalty, Dual E-Commerce)"]
 ```
@@ -883,7 +884,7 @@ As the sole founder, Benjamin directly oversees:
 #### Core Systems & Architectural Mastery:
 
 - **Distributed Microservices Mesh:** Mastered and architected a Java 25 / Spring Boot 4.x decoupled microservice topology spanning 12 specialized repositories (`alldare-auth`, `posts`, `feeds`, `comments`, `profiles`, `media`, `statistics`, `financial`, `commerce`, `ads`, `support`).
-- **High-Concurrency Hot-Path Caching:** DragonflyDB (multi-threaded C++20 engine executing sub-millisecond timeline feed generation and event streaming at 500M+ DAU scale).
+- **High-Concurrency Hot-Path Caching & Streaming:** Valkey 8.0 & Apache Kvrocks (sub-millisecond in-memory timeline feed generation and disk-backed RocksDB event streaming at 500M+ DAU scale).
 - **Big Data Analytics & Anti-Fraud:** ClickHouse columnar database (`alldare-statistics`) for real-time video watch-time telemetry, view verification, and anti-fraud bot detection.
 - **Privacy Cryptography:** Signal Protocol End-to-End Encryption (E2EE) zero-knowledge relay architecture storing 0 bytes of plain-text chat history on the server.
 - **Native Cross-Platform Mobile:** Kotlin Multiplatform (KMP) shared business logic (`:shared`) with native UI rendering via Jetpack Compose (Android) and SwiftUI (iOS).
@@ -935,7 +936,7 @@ All market projections, technical performance benchmarks, regulatory statements,
    - **Spotify "Loud & Clear" Music Economics Report (2024):** *Spotify Technology S.A.* Confirms Spotify pays ~70% of gross revenue back to music rights holders (divided between recording labels, publishers, and performing artists).
 3. **[3] High-Performance Infrastructure & Database Engine Benchmarks:**
 
-   - **DragonflyDB Architectural Benchmarks (2023):** *Dragonfly C++20 Multi-Threaded Engine Performance vs. Redis 7.0*. Demonstrates 3.8 Million Queries Per Second (QPS) on an 8-core AWS `c6g.2xlarge` instance compared to 1.0M QPS for Redis (3.8× throughput advantage with sub-millisecond tail latency).
+   - **Valkey & Apache Kvrocks High-Performance Benchmarks:** *Linux Foundation Valkey 8.0 & Apache Software Foundation Kvrocks (2024)*. Demonstrates multi-million QPS throughput with RocksDB disk-backed persistence and sub-millisecond tail latency without unconstrained RAM expansion.
    - **ClickHouse Columnar Database Benchmarks:** *ClickHouse Inc. & VLDB Conference Proceedings (2020)*. Proves sub-second analytical aggregations over 100 Million+ rows per CPU core for real-time engagement telemetry and view fraud detection.
 4. **[4] Customer Support Ticket Volume & Contact Rate Benchmarks:**
 

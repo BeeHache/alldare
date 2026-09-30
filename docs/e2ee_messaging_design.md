@@ -11,7 +11,7 @@
 - Add **1:1 and group direct messaging** to the Alldare platform
 - All message content is **end‑to‑end encrypted** — the server never sees plaintext
 - Support **both clients**: Angular web UI and Kotlin Multiplatform mobile app
-- Reuse the existing **DragonflyDB** cluster as the primary data store
+- Leverage **Valkey 8.0 & Apache Kvrocks** (and Redpanda at scale) as the backing data stores
 - Support **multi‑device** usage (phone + web simultaneously)
 - Handle **offline delivery** (store‑and‑forward)
 
@@ -73,7 +73,7 @@ flowchart LR
     end
 
     subgraph "Every message (O(1) encrypt)"
-        A2["Alice encrypts<br/>ONCE with<br/>her Sender Key"] --> S["DragonflyDB<br/>group stream"]
+        A2["Alice encrypts<br/>ONCE with<br/>her Sender Key"] --> S["Kvrocks / Redpanda<br/>group stream"]
         S --> B2["Bob decrypts<br/>with Alice's<br/>Sender Key"]
         S --> C2["Carol decrypts"]
         S --> D2["Dave decrypts"]
@@ -107,7 +107,7 @@ flowchart LR
 | Responsibility | Description |
 |----------------|-------------|
 | **Key bundle CRUD** | Store/serve users' **public** identity keys, signed pre‑keys, and one‑time pre‑key pools |
-| **Message routing** | Accept ciphertext from senders, store in DragonflyDB, push to recipients |
+| **Message routing** | Accept ciphertext from senders, store in Kvrocks / Redpanda, push to recipients |
 | **Conversation management** | Create/list 1:1 and group conversations, manage membership |
 | **WebSocket gateway** | Persistent connections for real‑time message delivery, typing indicators, presence |
 | **Offline delivery** | Store‑and‑forward for users not currently connected |
@@ -128,22 +128,22 @@ flowchart TB
     GW -->|"HTTP"| AUTH["alldare-auth"]
     GW -->|"HTTP"| PROF["alldare-profiles"]
 
-    MSG -->|"RESP"| DFD["DragonflyDB Cluster"]
+    MSG -->|"RESP"| DFD["Valkey & Kvrocks"]
     MSG -->|"Stream event"| STATS["alldare-statistics<br/>(message count metrics)"]
 
-    subgraph "DragonflyDB"
-        DFD --- KB["Key Bundles<br/>(HASH)"]
-        DFD --- OTP["One‑Time Pre‑Keys<br/>(LIST)"]
-        DFD --- INB["Message Inboxes<br/>(STREAM)"]
-        DFD --- GRP["Group Data<br/>(SET + HASH)"]
-        DFD --- PRS["Presence<br/>(KEY + TTL)"]
-        DFD --- PS["Typing / Receipts<br/>(PUB/SUB)"]
+    subgraph "Backing Stores"
+        DFD --- KB["Key Bundles<br/>(Valkey HASH)"]
+        DFD --- OTP["One‑Time Pre‑Keys<br/>(Valkey LIST)"]
+        DFD --- INB["Message Inboxes<br/>(Kvrocks STREAM)"]
+        DFD --- GRP["Group Data<br/>(Valkey SET + HASH)"]
+        DFD --- PRS["Presence<br/>(Valkey KEY + TTL)"]
+        DFD --- PS["Typing / Receipts<br/>(Valkey PUB/SUB)"]
     end
 ```
 
 ---
 
-## 4. DragonflyDB Data Model
+## 4. Valkey & Kvrocks Data Model
 
 ### Key Bundles (public keys only)
 
@@ -352,7 +352,7 @@ export class MessagingService {
   ├── messaging/
   │   ├── SignalSessionManager.kt    # Wraps libsignal-client
   │   ├── SenderKeyManager.kt       # Group key distribution
-  │   ├── MessageRepository.kt      # DragonflyDB interaction via REST
+  │   ├── MessageRepository.kt      # Messaging API interaction via REST/WS
   │   └── CryptoKeyStore.kt         # expect/actual for Android Keystore / iOS Keychain
 ```
 
@@ -428,7 +428,7 @@ The server and CDN only ever store **encrypted blobs**. The decryption key trave
 | **Member removed from group** | System message: *"Alice was removed. Encryption keys were updated."* (Sender Key rotation is automatic.) |
 | **Decryption failure** | Banner: *"This message couldn't be decrypted."* + button: *"Reset secure session"* |
 | **Logout** | Decrypted message cache is wiped. Encrypted private keys remain in IndexedDB (re‑unlocked on next login with password/passkey). |
-| **Account deletion** | All key bundles, pre‑keys, and stored ciphertexts are purged from DragonflyDB. |
+| **Account deletion** | All key bundles, pre‑keys, and stored ciphertexts are purged from Valkey and Kvrocks. |
 | **Disappearing messages** | Per‑conversation toggle. Server applies TTL to stream entries; clients delete local copies on timer. |
 
 ---
@@ -467,7 +467,7 @@ The server and CDN only ever store **encrypted blobs**. The decryption key trave
 ## 12. Dependencies & Libraries
 
 | Platform | Library | Purpose |
-|----------|---------|---------|
+|-----------|---------|---------|
 | Android / KMP | `org.signal:libsignal-client` | Signal Protocol (X3DH, Double Ratchet, Sender Keys) |
 | Android | Android Keystore API | Hardware‑backed private key storage |
 | Web (Angular) | `libsignal-client` (WASM build) | Same protocol, browser‑compatible |
@@ -475,4 +475,4 @@ The server and CDN only ever store **encrypted blobs**. The decryption key trave
 | Web | Web Workers API | Off‑main‑thread crypto operations |
 | Server (Java) | None — server is crypto‑unaware | Server only routes opaque ciphertext |
 | Server | Spring WebSocket (`spring-websocket`) | Real‑time message delivery |
-| Server | DragonflyDB (existing cluster) | All persistent and ephemeral data |
+| Server | Valkey & Kvrocks | Key bundles, presence cache, and persistent inbox streams |

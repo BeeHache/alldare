@@ -11,7 +11,7 @@
 
 **Alldare** represents a **technically brilliant, highly disruptive consumer-social and creator-economy platform**. The architecture directly attacks the two greatest vulnerabilities of incumbent platforms (TikTok, Instagram, YouTube): **creator monetization dissatisfaction** and **surveillance advertising fatigue**.
 
-The platform's unit economics (**$0.229 net ARPU**, **315-user break-even**, **<$80/mo launch infrastructure cost**) are outstanding. Most social networking startups burn millions of dollars before generating revenue; Alldare’s C++20 / Java microservices architecture (DragonflyDB + ClickHouse + Kotlin Multiplatform) provides an unbeatable COGS (Cost of Goods Sold) advantage over legacy platforms.
+The platform's unit economics (**$0.229 net ARPU**, **315-user break-even**, **<$80/mo launch infrastructure cost**) are outstanding. Most social networking startups burn millions of dollars before generating revenue; Alldare’s high-performance microservices architecture (Valkey + Apache Kvrocks + ClickHouse + Kotlin Multiplatform) provides an unbeatable COGS (Cost of Goods Sold) advantage over legacy platforms.
 
 To secure institutional venture capital funding (Pre-Seed/Seed round of $500k–$2M), the company must address the **Cold-Start Network Effect Problem** and formally define its **User Acquisition CAC (Customer Acquisition Cost)**.
 
@@ -40,7 +40,7 @@ flowchart TD
 
 ### 2.1 Exceptional Unit Economics & Ultra-Low Infrastructure Overhead
 - **The Analysis:** Operating a 10-microservice architecture + live video streaming + real-time analytics on a **$69–$85/month DigitalOcean footprint** is extraordinary engineering.
-- **VC Perception:** Most social platforms burn $50,000/month on cloud infrastructure before acquiring 10,000 users. Alldare's use of **DragonflyDB (C++20)** and **ClickHouse** delivers 95% TikTok engineering parity at 0.1% of the server cost. Reaching break-even at **315 active users** de-risks the investment.
+- **VC Perception:** Most social platforms burn $50,000/month on cloud infrastructure before acquiring 10,000 users. Alldare's use of **Valkey 8.0**, **Apache Kvrocks**, and **ClickHouse** delivers 95% TikTok engineering parity at 0.1% of the server cost. Reaching break-even at **315 active users** de-risks the investment.
 
 ### 2.2 High-Yield Creator Flywheel (55% Ad Share + 20% Audio Royalties)
 - **The Analysis:** Legacy platforms face creator revolts over opaque "Creator Funds" (TikTok shuttered its fund; YouTube Shorts pays pennies per 1k views). 

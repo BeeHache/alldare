@@ -51,7 +51,7 @@ All phone numbers are stored and compared in **E.164** format — the internatio
 sequenceDiagram
     participant Client as Client (App / Web)
     participant Auth as alldare‑auth
-    participant DFD as DragonflyDB
+    participant DFD as Valkey (cache)
     participant SMS as SMS Gateway
     participant Phone as User's Phone
 
@@ -109,9 +109,9 @@ The same flow handles both registration and login. After OTP verification, the s
 
 ---
 
-## 4. OTP Storage & Rate Limiting (DragonflyDB)
+## 4. OTP Storage & Rate Limiting (Valkey 8.0)
 
-OTPs are ephemeral — DragonflyDB is the natural home. No database table needed.
+OTPs are ephemeral — Valkey 8.0 is the natural home. No database table needed.
 
 ### Key layout
 
@@ -227,7 +227,7 @@ sms:
 | **Enumeration** | Attacker probes `/auth/phone/request` to discover which numbers are registered | Always return the same `200 { verificationId }` response regardless of whether the number is registered. Only reveal account status after successful OTP verification. |
 | **Toll fraud / traffic pumping** | Attacker triggers thousands of OTPs to premium‑rate numbers, earning revenue per SMS | Per‑IP rate limits + per‑phone rate limits + monitor for spikes to high‑cost destinations + country‑level allowlists. |
 | **Number recycling** | Carrier reassigns a deactivated number to a new person | On registration with an already‑linked number, require additional verification (e.g., email or passkey from the original account) before unlinking. Show a warning: "This number is linked to an existing account." |
-| **Replay attack** | Attacker intercepts and replays a valid OTP | OTP is deleted from DragonflyDB immediately after successful verification (`DEL otp:{verificationId}`). One‑time use enforced. |
+| **Replay attack** | Attacker intercepts and replays a valid OTP | OTP is deleted from Valkey immediately after successful verification (`DEL otp:{verificationId}`). One‑time use enforced. |
 
 ---
 
@@ -299,7 +299,7 @@ ALTER TABLE profiles ADD COLUMN phone_discoverable  BOOLEAN DEFAULT TRUE;
 -- If false, this user won't appear in contact discovery results
 ```
 
-### DragonflyDB (ephemeral OTP data)
+### Valkey 8.0 (ephemeral OTP data)
 
 ```
 otp:{verificationId}               → "482901"          TTL 300s
@@ -448,7 +448,7 @@ flowchart TB
 |------|------------------|
 | `PhoneRegistrationIntegrationTest` | Full flow: request OTP → verify → account created. Uses `MockSmsGateway`. |
 | `PhoneLoginIntegrationTest` | Returning user: request OTP → verify → JWT issued, `isNewUser: false`. |
-| `RateLimitIntegrationTest` | DragonflyDB‑backed rate limiting with Testcontainers. |
+| `RateLimitIntegrationTest` | Valkey-backed rate limiting with Testcontainers. |
 | `OtpExpirationTest` | OTP becomes invalid after 5 minutes. |
 | `BruteForceProtectionTest` | 3 wrong attempts → OTP invalidated. |
 | `EnumerationProtectionTest` | Response is identical for registered and unregistered numbers. |

@@ -202,7 +202,8 @@ REQUIRED_CONTAINERS=(
     "alldare-profiles"
     "alldare-publisher"
     "alldare-postgres"
-    "alldare-redis"
+    "alldare-messaging"
+    "alldare-cache"
     "alldare-clickhouse"
     "alldare-minio"
 )
@@ -911,15 +912,15 @@ else
     record_fail "Query Creator Media Library" "Expected HTTP 200, got $MEDIA_LIST_CODE"
 fi
 
-# Test: Redis Stream Event Distribution (stream:posts & stream:likes)
-REDIS_CONTAINER="alldare-redis"
-POSTS_STREAM_LEN=$(docker exec "$REDIS_CONTAINER" redis-cli -a password XLEN "stream:posts" 2>/dev/null | tr -d '\r\n' || echo "0")
-LIKES_STREAM_LEN=$(docker exec "$REDIS_CONTAINER" redis-cli -a password XLEN "stream:likes" 2>/dev/null | tr -d '\r\n' || echo "0")
+# Test: Stream Event Distribution (stream:posts & stream:likes)
+REDIS_CONTAINER="${REDIS_CONTAINER:-alldare-messaging}"
+POSTS_STREAM_LEN=$( (docker exec "$REDIS_CONTAINER" redis-cli -a password XLEN "stream:posts" 2>/dev/null || docker exec "$REDIS_CONTAINER" valkey-cli -a password XLEN "stream:posts" 2>/dev/null) | tr -d '\r\n' || echo "0")
+LIKES_STREAM_LEN=$( (docker exec "$REDIS_CONTAINER" redis-cli -a password XLEN "stream:likes" 2>/dev/null || docker exec "$REDIS_CONTAINER" valkey-cli -a password XLEN "stream:likes" 2>/dev/null) | tr -d '\r\n' || echo "0")
 
 if [ "$POSTS_STREAM_LEN" -gt 0 ] && [ "$LIKES_STREAM_LEN" -gt 0 ]; then
-    record_pass "Redis Stream Event Propagation (stream:posts & stream:likes)" "posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
+    record_pass "Stream Event Propagation (stream:posts & stream:likes)" "posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
 else
-    record_fail "Redis Stream Event Propagation" "Expected >0 stream entries, got posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
+    record_fail "Stream Event Propagation" "Expected >0 stream entries, got posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
 fi
 
 # Test: OpenResty Virtual Host Routing (podcasts.alldare.local)
@@ -932,14 +933,14 @@ else
     record_fail "OpenResty Virtual Host Ingress" "Expected HTTP 200, got $PODCASTS_VHOST_CODE"
 fi
 
-# Test: PostgreSQL Transactional Outbox Worker Claim & Dispatch
-OUTBOX_PENDING=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT count(*) FROM outbox WHERE status = 'PENDING';" 2>/dev/null | tr -d '\r\n' || echo "0")
-OUTBOX_PROCESSED=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT count(*) FROM outbox WHERE status = 'PROCESSED';" 2>/dev/null | tr -d '\r\n' || echo "0")
+# Test: Chronicle Queue L1 WAL Outbox & Legacy DB Outbox Table Retirement
+LEGACY_OUTBOX_EXISTS=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT to_regclass('public.outbox');" 2>/dev/null | tr -d '\r\n' || echo "")
+CHRONICLE_WAL_EXISTS=$(docker exec alldare-auth test -f /var/log/alldare/outbox/alldare-auth/metadata.cq4t && echo "yes" || echo "no")
 
-if [ "$OUTBOX_PROCESSED" -gt 0 ] && [ "$OUTBOX_PENDING" -eq 0 ]; then
-    record_pass "Transactional Outbox Processing (alldare-auth)" "All $OUTBOX_PROCESSED events PROCESSED (0 PENDING)"
+if [ -z "$LEGACY_OUTBOX_EXISTS" ] && [ "$CHRONICLE_WAL_EXISTS" = "yes" ]; then
+    record_pass "Next-Gen Messaging Outbox (Chronicle L1 WAL Active & Legacy DB Table Dropped)" "Chronicle WAL: active, DB outbox: dropped"
 else
-    record_fail "Transactional Outbox Processing" "Expected 0 PENDING, got PENDING: $OUTBOX_PENDING, PROCESSED: $OUTBOX_PROCESSED"
+    record_fail "Next-Gen Messaging Outbox" "Expected legacy DB table dropped and Chronicle WAL active, got DB table: '$LEGACY_OUTBOX_EXISTS', WAL: '$CHRONICLE_WAL_EXISTS'"
 fi
 
 # ==============================================================================

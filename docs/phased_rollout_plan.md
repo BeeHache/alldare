@@ -13,13 +13,13 @@ The **Alldare Platform** is deployed in **5 Strategic Execution Phases** (starti
 flowchart TD
     P0["Phase 0: Alldare Publisher (Pre-Launch / Months -2 to 0)<br/>• Standalone Creator Publishing Studio & RSS Engine<br/>• Automated RSS 2.0 / Atom 1.0 Feed Generation & Directory Syndication<br/>• Zero Internal Social Feed (Pure B2B Creator Publishing Tool)<br/>• Goal: Onboard Audio/Video Creators & Build Catalog Before Feed Launch"] --> P1
 
-    P1["Phase 1: Lean Launch MVP (Months 1–3)<br/>• Option C Droplet Stack ($79.48/mo or $228.48/mo with AdButler)<br/>• Microservices: api, feeds, posts, ads, podcasts (RSS Syndication)<br/>• Open RSS 2.0 / Atom 1.0 Podcast Syndication<br/>• Monetization: Alldare+ ($4.99/mo) & AdButler Initial Partner"] --> P2
+    P1["Phase 1: Lean Launch MVP (Months 1–3)<br/>• Option C Droplet Stack ($79.48/mo or $228.48/mo with AdButler)<br/>• Microservices: api, feeds, posts, ads, podcasts (RSS Syndication)<br/>• Messaging: Chronicle Queue WAL + Apache Kvrocks + Valkey Cache (GLIDE)<br/>• Monetization: Alldare+ ($4.99/mo) & AdButler Initial Partner"] --> P2
 
     P2["Phase 2: Creator Growth & E-Commerce (Months 4–8)<br/>• alldare-financial & alldare-commerce (Shopify/MedusaJS)<br/>• Alldare Creator Pro ($14.99/mo) & ClickHouse Analytics<br/>• 60-Day Retroactive Viral Escrow & Audio Royalties (20%/35%)<br/>• Target: 1,000 to 50,000 Active Users"] --> P3
 
-    P3["Phase 3: Direct Brand Marketplace (Months 9–14)<br/>• alldare-ads Phase 2 (AdButler SaaS @ $149/mo, $10–$30 CPM)<br/>• Self-Serve Advertiser Portal for Direct Brand Campaigns<br/>• Signal Protocol Group Messaging & SMS Verification<br/>• Target: 50,000 to 500,000 Active Users"] --> P4
+    P3["Phase 3: Direct Brand Marketplace (Months 9–14)<br/>• Messaging Evolution: Migrate Kvrocks to Redpanda (Kafka API & Tiered S3 Storage)<br/>• alldare-ads Phase 2 (AdButler SaaS @ $149/mo, $10–$30 CPM)<br/>• Self-Serve Advertiser Portal for Direct Brand Campaigns<br/>• Target: 50,000 to 500,000 Active Users"] --> P4
 
-    P4["Phase 4: Native Engine Hyper-Scale (Months 15–24+)<br/>• alldare-ads Phase 3 (DragonflyDB C++20 Second-Price Auction)<br/>• Multi-Region Kubernetes & Regional S3 Edge CDN<br/>• Margin Optimization: $0 Ad Server SaaS Fees<br/>• Target: 500,000 to 2,000,000+ Active Users"]
+    P4["Phase 4: Native Engine Hyper-Scale (Months 15–24+)<br/>• Distributed Redpanda Event Mesh & Valkey 8.0 Auction Engine<br/>• Multi-Region Kubernetes & Regional S3 Edge CDN<br/>• Margin Optimization: $0 Ad Server SaaS Fees<br/>• Target: 500,000 to 2,000,000+ Active Users"]
 ```
 
 ---
@@ -35,6 +35,11 @@ flowchart TD
 
 ### 🏗️ Infrastructure & Microservices Topology
 * **Services Active:** `alldare-media` (4K/HD video transcoding & S3 media storage), `alldare-podcasts` (RSS/Atom XML generation & Strategy B MP3/MP4 live stream proxy), `alldare-ads` (DAI sponsor ad response), `alldare-profiles` (creator identity, podcast channel metadata, & social graph).
+* **Tiered Messaging & Cache Architecture:**
+  * **Outbox L1 WAL:** In-process off-heap Chronicle Queue (`/var/log/alldare/outbox/{service}`) delivering <1µs durability and eliminating database dead-tuple bloat.
+  * **Persistent Event Streams:** Apache Kvrocks (`messaging:6379` - disk-backed RocksDB engine) via Valkey GLIDE Rust FFI driver.
+  * **In-Memory Cache:** Valkey 8.0 (`cache:6380` - in-memory `allkeys-lru`).
+  * **Database:** PostgreSQL 16 (transactional domain entities only; legacy `outbox` table retired).
 * **Creator Upload Client:** Web UI portal & KMP mobile upload interface for file drag-and-drop, episode artwork upload, show notes / chapter metadata tagging, and one-click RSS directory syndication.
 
 ### 💰 Monetization & Creator Revenue Engine
@@ -52,13 +57,17 @@ flowchart TD
 
 ### 🏗️ Infrastructure & Microservices Topology
 * **Operating Budget:** **~$79.48 / month** (Single 8GB Droplet + DO Managed Postgres 16 + DO Spaces S3 CDN + Chatwoot container; or ~$228.48/mo with AdButler SaaS).
+* **Messaging & Caching Infrastructure:**
+  * **Persistent Streams:** Apache Kvrocks (`messaging:6379`) with ultra-low memory footprint (<250MB RAM baseline), co-located on Droplet without adding infrastructure cost.
+  * **Outbox Engine:** Off-heap Chronicle Queue WAL L1 directly streaming batches to Kvrocks via Valkey GLIDE Rust FFI client.
+  * **Cache:** Valkey 8.0 (`cache:6380`) providing ephemeral caching for feeds and session state.
 * **Deployed Microservice Mesh:**
   * [`alldare-web`](file:///home/ben/Projects/alldare/alldare-web): Angular 19 Web UI & OpenResty edge proxy.
   * [`alldare-mobile`](file:///home/ben/Projects/alldare/alldare-mobile): KMP Android/iOS apps (Jetpack Compose / SwiftUI).
   * [`alldare-api`](file:///home/ben/Projects/alldare/alldare-api): BFF gRPC gateway orchestrator.
   * [`alldare-auth`](file:///home/ben/Projects/alldare/alldare-auth): OAuth2 / OIDC authentication & JWT signing.
   * [`alldare-posts`](file:///home/ben/Projects/alldare/alldare-posts): Post ingestion & content state.
-  * [`alldare-feeds`](file:///home/ben/Projects/alldare/alldare-feeds): Timeline fan-out engine (DragonflyDB streams).
+  * [`alldare-feeds`](file:///home/ben/Projects/alldare/alldare-feeds): Timeline fan-out engine (Apache Kvrocks streams via Valkey GLIDE).
   * [`alldare-comments`](file:///home/ben/Projects/alldare/alldare-comments): Threaded interaction trees.
   * [`alldare-profiles`](file:///home/ben/Projects/alldare/alldare-profiles): User identity & social graph.
   * [`alldare-media`](file:///home/ben/Projects/alldare/alldare-media): 4K GPU video transcoding & S3 storage.
@@ -110,17 +119,25 @@ flowchart TD
 4. **Dedicated Partner Managers:** <1 hour SLA response for `Alldare Creator Pro` subscribers via Chatwoot live chat.
 5. **IAB Tech Lab Membership & Independent Audit:** Formal IAB Tech Lab corporate onboarding and accredited third-party audit (e.g., BPA Worldwide) to attain official IAB-certified podcast measurement for enterprise brand advertisers.
 
+### 🔄 Messaging Infrastructure Evolution: Redpanda Cutover
+* **Migration Trigger:** Active user base crossing 50,000 users and consumer replicas expanding beyond 3–5 instances per microservice.
+* **Architecture Transition (Apache Kvrocks ➔ Redpanda):**
+  * **Deterministic Consumer Partitioning:** Replaces manual Redis stream key sharding with native Kafka topic partitions, automated consumer group heartbeats, and deterministic consumer rebalancing.
+  * **Tiered Cloud Storage:** Enables Redpanda to automatically offload cold event segments directly to cheap DigitalOcean Spaces / S3 object storage while retaining seamless consumer offset seekability, eliminating local NVMe disk capacity ceilings.
+  * **Zero Domain Refactoring:** Because all events are centrally defined in Protobuf (`alldare-common`) and published via `TransactionalOutboxCoordinator`, cutover is isolated to swapping the sequential worker (`ChronicleOutboxFlusher`) from Valkey GLIDE to a Spring `KafkaTemplate` with zero domain business logic changes.
+
 ---
 
 ## Phase 4: Native Engine Hyper-Scale & Global Expansion (Months 15–24+)
 
 ### 🎯 Primary Objectives
-* Transition `alldare-ads` to **Phase 3 Native Engine** (DragonflyDB C++20 second-price auction running in <50ms p99 latency).
+* Transition `alldare-ads` to **Phase 3 Native Engine** (Valkey 8.0 in-memory second-price auction running in <50ms p99 latency).
 * Eliminate all third-party ad server SaaS fees ($0/mo SaaS cost).
 * Scale platform to **500,000 to 2,000,000+ active users**.
 
 ### 🏗️ Architecture & Margin Optimization
 * **Native In-House Ad Auction:** High-throughput second-price clearing auction formula ($P_{\text{clearing}} = \max(P_{\text{runner\_up}} + \$0.01, P_{\text{floor}})$).
+* **Distributed Redpanda Event Backbone:** Multi-region Redpanda cluster managing Kafka-native event distribution with automated S3 tiered storage, paired with in-memory Valkey clusters for sub-millisecond caching.
 * **Multi-Region Deployment:** Kubernetes cluster with multi-region DigitalOcean / AWS nodes and regional S3 edge proxying.
 * **International Creator Payouts:** Global Stripe Connect Express ACH, Wire, and SEPA payouts.
 
@@ -135,7 +152,8 @@ flowchart TD
 | **Recording Studio Suite** | ✅ Podcast Studio | ✅ Podcast Studio | ✅ Advanced Studio | ✅ Advanced Studio | ✅ Enterprise Studio |
 | **Consumer Sub (`Alldare+`)** | ❌ Planned | ✅ $4.99/mo | ✅ $4.99/mo | ✅ $4.99/mo | ✅ $4.99/mo |
 | **Creator Sub (`Creator Pro`)** | ❌ Planned | ❌ Planned | ✅ $14.99/mo | ✅ $14.99/mo | ✅ $14.99/mo |
-| **Ad Engine (`alldare-ads`)** | Audio DAI Proxy | AdButler Proxy | Carbon Ads Proxy | AdButler ($149/mo) | Native DragonflyDB C++20 |
+| **Messaging & Streaming** | Chronicle L1 + Kvrocks + Valkey Cache | Chronicle L1 + Kvrocks + Valkey Cache | Chronicle L1 + Kvrocks + Valkey Cache | 🔄 Migration: Redpanda + Tiered S3 | Redpanda Cluster + Tiered S3 Storage |
+| **Ad Engine (`alldare-ads`)** | Audio DAI Proxy | AdButler Proxy | Carbon Ads Proxy | AdButler ($149/mo) | Native Valkey 8.0 Engine |
 | **Podcast Engine (`alldare-podcasts`)** | ✅ RSS/Atom Studio | ✅ Open RSS/Atom & DAI | ✅ Open RSS/Atom & DAI | ✅ Open RSS/Atom & DAI | ✅ Open RSS/Atom & DAI |
 | **Ad CPM Rates** | $15.00 – $50.00+ Audio CPM | $10.00 – $30.00+ CPM | $10.00 – $30.00+ CPM | $10.00 – $30.00+ CPM | $10.00 – $30.00+ CPM |
 | **Measurement Certification** | In-House Verification | In-House Verification | In-House Verification | ✅ IAB Tech Lab Audit | ✅ Annual IAB Recertification |

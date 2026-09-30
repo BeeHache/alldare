@@ -25,7 +25,7 @@ flowchart TD
 
     PhaseCheck -->|"Phase 1 Launch Gateway"| ZeroFillGateway["alldare-ads Zero-Fill Gateway<br/>(Returns has_winner = false)"]
     PhaseCheck -->|"Phase 2 Growth"| AdButlerProxy["alldare-ads SaaS Proxy<br/>(AdButler + Direct Brands)"]
-    PhaseCheck -->|"Phase 3 Native"| InHouseAuction["alldare-ads Native Engine<br/>(DragonflyDB C++20 Second-Price Auction)"]
+    PhaseCheck -->|"Phase 3 Native"| InHouseAuction["alldare-ads Native Engine<br/>(Valkey 8.0 In-Memory Second-Price Auction)"]
 
     ZeroFillGateway & AdButlerProxy & InHouseAuction --> ServeAd["Return Standard Ad Response over gRPC"]
 ```
@@ -34,7 +34,7 @@ flowchart TD
 - **Privacy-Preserving:** Zero third-party tracking pixels, cookies, or external DSP data sharing.
 - **Unified gRPC Interface:** Internal services issue gRPC requests (`ads.proto`) to `alldare-ads`, decoupling the platform mesh from underlying ad providers.
 - **Phase 1 Zero-Fill Mode:** `alldare-ads` returns `has_winner = false` over gRPC to guarantee an ad-free clean feed at launch.
-- **Ultra-Low Latency:** Target complete auction execution in **<50ms p99 end-to-end** when native Phase 3 DragonflyDB engine is active.
+- **Ultra-Low Latency:** Target complete auction execution in **<50ms p99 end-to-end** when native Phase 3 Valkey 8.0 engine is active.
 - **Second-Price Auction Mechanics:** Fair market clearing price formula: $P_{\text{clearing}} = \max(P_{\text{runner\_up}} + \$0.01, P_{\text{floor}})$.
 - **Event-Driven Telemetry:** Stream logging to `stream:ads:impressions` and `stream:ads:clicks` for `alldare-statistics` reporting and `alldare-financial` accounting.
 
@@ -45,7 +45,7 @@ flowchart TD
 To balance launch speed with long-term margin control, Alldare implements a **3-Phase Advertising Roadmap**:
 - **Phase 1 (Launch - Zero-Fill Gateway):** The `alldare-ads` microservice is deployed from day one as an internal **ad-free gRPC gateway** ($0/month SaaS cost). Internal services issue gRPC requests (`ads.proto`) to `alldare-ads`, which returns `has_winner = false` so zero ads are served.
 - **Phase 2 (Growth):** Extend `alldare-ads` to support commercial REST API ad server SaaS (**AdButler** @ $149/mo) and launch the self-serve **Advertiser Portal** for direct brand campaigns ($10.00–$30.00+ CPM).
-- **Phase 3 (Hyper-Scale):** Transition 100% to **`alldare-ads`** native Spring Boot 4.x / DragonflyDB C++20 second-price auction engine, replacing AdButler and eliminating all third-party ad server SaaS fees.
+- **Phase 3 (Hyper-Scale):** Transition 100% to **`alldare-ads`** native Spring Boot 4.x / Valkey 8.0 in-memory second-price auction engine, replacing AdButler and eliminating all third-party ad server SaaS fees.
 
 ### 2.1 Ad Infrastructure Alternatives Matrix
 
@@ -53,7 +53,7 @@ To balance launch speed with long-term margin control, Alldare implements a **3-
 | :--- | :--- | :--- | :--- |
 | **Zero-Fill Gateway (Phase 1)** ⭐ | Native gRPC Ad Gateway | **$0 / month** | **Recommended Launch Gateway (Phase 1).** `alldare-ads` returns `has_winner = false` over gRPC, serving 0 ads until direct brand sponsorships are active. |
 | **AdButler (Recommended Growth SaaS)** ⭐ | Commercial REST API SaaS | **$149 / month** (Up to 1M impressions) | **Recommended Growth SaaS Provider (Phase 2).** Enables direct brand campaign sales and powers the self-serve advertiser portal prior to native engine rollout. |
-| **Custom In-House Engine (`alldare-ads`)** ⭐ | Native Spring Boot Microservice | **$0 SaaS Fees** | **Recommended Target Engine (Phase 3).** Replaces third-party SaaS fees with a native second-price auction running in DragonflyDB C++20. |
+| **Custom In-House Engine (`alldare-ads`)** ⭐ | Native Spring Boot Microservice | **$0 SaaS Fees** | **Recommended Target Engine (Phase 3).** Replaces third-party SaaS fees with a native second-price auction running in Valkey 8.0. |
 | **Carbon Ads (by BuySellAds)** ⭐ | Privacy Contextual Ad Network | **$0 / month** (Pays Alldare 70% rev-share) | **Recommended Contextual Remnant Partner.** Single unobtrusive card per page; 100% contextual targeting for tech, design, and creator tools ($2.00–$6.00 CPM). |
 | **Playwire** | Gaming & Creator Video Network | Revenue Share | **Recommended Gaming & Video Partner.** Privacy-safe contextual video units and native in-feed card placements for gaming and youth culture ($3.00–$8.00 CPM). |
 | **Ezoic (Contextual Engine)** | AI Contextual Ad Engine | Revenue Share | **Recommended General Media Engine.** Machine-learning contextual ad server operating without third-party tracking cookies ($4.00–$12.00 CPM). |
@@ -107,15 +107,15 @@ At launch, `alldare-ads` operates as an internal **proxy for AdButler**:
 | **Targeting Evaluator** | Match post contextual signals (hashtags, category, country) against active campaign criteria. |
 | **Second-Price Auction Engine** | Score candidate campaigns, select winner, apply second-price clearing price formula in <50ms. |
 | **Real-Time Budget Pacing** | Dynamic token bucket pacing; throttle campaigns approaching daily spend limits. |
-| **DragonflyDB Frequency Capping** | Track per-user, per-campaign impression counts; exclude over-exposed ads. |
-| **Impression & Click Verification** | Log verified 3-second+ ad views and clicks to DragonflyDB event streams. |
+| **Valkey In-Memory Frequency Capping** | Track per-user, per-campaign impression counts; exclude over-exposed ads. |
+| **Impression & Click Verification** | Log verified 3-second+ ad views and clicks to Apache Kvrocks / Redpanda event streams. |
 | **Anti-Fraud Bot Filtering** | Identify bot clicks, click farms, and invalid traffic before billing. |
 
 ---
 
-## 5. DragonflyDB Hot-Path State & Data Schemas
+## 5. Valkey In-Memory Hot-Path State & Data Schemas
 
-For sub-50ms latency, all active campaign criteria, budget states, and frequency caps are cached in **DragonflyDB C++20**:
+For sub-50ms latency, all active campaign criteria, budget states, and frequency caps are cached in **Valkey 8.0**:
 
 ```mermaid
 flowchart LR
@@ -124,10 +124,10 @@ flowchart LR
     AdsService --> BudgetKey["ad:budget:{campaign_uuid}"]
     AdsService --> FreqKey["ad:freq:{user_hash}:{campaign_uuid}"]
 
-    IndexKey & CampaignKey & BudgetKey & FreqKey --> Dragonfly["DragonflyDB In-Memory C++20 Cache"]
+    IndexKey & CampaignKey & BudgetKey & FreqKey --> Valkey["Valkey 8.0 In-Memory Cache"]
 ```
 
-### 5.1 DragonflyDB Key Structures
+### 5.1 Valkey Key Structures
 
 ```redis
 # 1. Category & Hashtag Index (Set of Active Campaign UUIDs)
@@ -184,7 +184,7 @@ $$\text{PacingFactor} = \min\left( 1.0, \frac{\text{Budget}_{\text{remaining}}}{
 If spend velocity exceeds the target rate, candidate campaigns enter a probabilistic lottery (e.g. 40% skip probability) to smooth out impression delivery across 24 hours.
 
 ### 7.2 Frequency Capping
-If a campaign specifies a cap of **3 impressions per user per day**, DragonflyDB evaluates `ad:freq:{date}:{user_hash}:{campaign_id}`. If the value reaches 3, the campaign is excluded from the auction candidate pool for that user.
+If a campaign specifies a cap of **3 impressions per user per day**, Valkey evaluates `ad:freq:{date}:{user_hash}:{campaign_id}`. If the value reaches 3, the campaign is excluded from the auction candidate pool for that user.
 
 ---
 
@@ -203,7 +203,7 @@ To protect advertisers and maintain platform integrity, `alldare-ads` filters in
 
 ## 9. Event Stream Integration & Telemetry Data Flow
 
-`alldare-ads` publishes real-time telemetry events to DragonflyDB streams:
+`alldare-ads` publishes real-time telemetry events to Apache Kvrocks streams (Phases 0–2) / Redpanda (Phases 3–4):
 
 ```
 XADD stream:ads:impressions *

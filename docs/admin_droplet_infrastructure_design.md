@@ -50,7 +50,7 @@ flowchart TB
             API["alldare-api (REST to gRPC BFF Router Port 8080)"]
             CORE["Core Java Services (auth, podcasts, posts, media, profiles)"]
             CH["ClickHouse OLAP (Ports 8123 and 9000)"]
-            DFD["DragonflyDB and Redis (Port 6379)"]
+            MSG_VK["Apache Kvrocks (Port 6379) and Valkey (Port 6380)"]
         end
 
         subgraph Droplet2["Droplet B: Staff Admin and Operations Node (1-2 vCPU / 2-4 GB RAM)"]

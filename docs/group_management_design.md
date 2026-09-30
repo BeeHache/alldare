@@ -33,12 +33,12 @@ flowchart TB
     GW -->|"Group CRUD<br/>Membership"| PROF["alldare-profiles<br/>(group authority)"]
     GW -->|"Media upload URL<br/>Media download URL"| MEDIA["alldare-media<br/>(storage authority)"]
 
-    PROF -->|"stream:groups events"| DFD["DragonflyDB"]
-    MEDIA -->|"Membership check<br/>(SISMEMBER)"| DFD
+    PROF -->|"stream:groups events"| MSG_BROKER["Kvrocks / Redpanda"]
+    MEDIA -->|"Membership check<br/>(SISMEMBER)"| VALKEY["Valkey 8.0"]
 
-    DFD -->|"group events"| FEEDS["alldare-feeds<br/>(fan-out)"]
-    DFD -->|"group events"| MSG["alldare-messaging<br/>(E2EE key rotation)"]
-    DFD -->|"group events"| STATS["alldare-statistics<br/>(metrics)"]
+    MSG_BROKER -->|"group events"| FEEDS["alldare-feeds<br/>(fan-out)"]
+    MSG_BROKER -->|"group events"| MSG["alldare-messaging<br/>(E2EE key rotation)"]
+    MSG_BROKER -->|"group events"| STATS["alldare-statistics<br/>(metrics)"]
 ```
 
 ---
@@ -181,7 +181,7 @@ CREATE INDEX idx_group_audit_log_group ON group_audit_log (group_id, occurred_at
 
 ---
 
-## 6. DragonflyDB — Fast Lookups
+## 6. Valkey 8.0 — Fast Lookups
 
 The hot-path operations (membership checks, role checks, ad-serving slot suppression for group content) must not hit PostgreSQL on every request.
 
@@ -250,7 +250,7 @@ The existing `getDownloadUrl` has a TODO for group checks. The implementation sh
 
 ```
 1. File has groupRead=true and groupId set
-2. Check DragonflyDB: SISMEMBER group_members:{groupId} {requestingUserId}
+2. Check Valkey: SISMEMBER group_members:{groupId} {requestingUserId}
 3. If hit → issue presigned URL (or CDN URL if worldRead=true)
 4. If miss (key not cached) → gRPC call to alldare-profiles to verify membership
 5. If not a member → AccessDeniedException
@@ -383,7 +383,7 @@ GET    /v1/groups/{groupId}/audit-log           Paginated audit history (admin+)
 
 ## 9. Event Stream — `stream:groups`
 
-Published by `alldare-profiles` to DragonflyDB whenever group state changes. Other services subscribe.
+Published by `alldare-profiles` to Apache Kvrocks streams whenever group state changes. Other services subscribe.
 
 ```
 XADD stream:groups * 
@@ -502,7 +502,7 @@ sequenceDiagram
     Client->>Media: PATCH /api/v1/storage/metadata/{id}<br/>{ worldRead: true, groupId: groupId }
     Client->>Profiles: PATCH /v1/groups/{groupId}<br/>{ avatarMediaId: mediaId }
     Profiles->>Profiles: Update group record
-    Profiles->>DragonflyDB: Invalidate group:{groupId} cache
+    Profiles->>Valkey: Invalidate group:{groupId} cache
 ```
 
 ---
@@ -513,7 +513,7 @@ sequenceDiagram
 
 | Change | Priority | Details |
 |--------|----------|---------|
-| Implement group membership check in `getDownloadUrl` | **High** | Replace the TODO with DragonflyDB `SISMEMBER` check + gRPC fallback |
+| Implement group membership check in `getDownloadUrl` | **High** | Replace the TODO with Valkey `SISMEMBER` check + gRPC fallback |
 | Add group-scoped S3 key generation | **High** | `generateGroupFileName(groupId, authorId, extension, isPublic)` |
 | Add `groupId` + `purpose` params to presigned URL endpoint | **High** | Needed for group uploads and avatar/banner |
 | Fix deletion permission for group paths | **High** | Metadata lookup instead of filename prefix check |

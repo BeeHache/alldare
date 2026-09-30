@@ -73,9 +73,10 @@
     - Enforce SSL mode (`?sslmode=require`) on all service JDBC pools.
     - Configure automated daily snapshots with 7-day retention.
     - Restrict database firewall strictly to the Droplet / Kubernetes worker node private IPs.
-- [ ] **DragonflyDB Memory Policies & Redis Stream Retention**
+- [ ] **Valkey & Apache Kvrocks Memory & Retention Policies**
   - **Description:**
-    - Enforce `--maxmemory=2gb` with `noeviction` on stream broker namespaces.
+    - Verify Valkey 8.0 `allkeys-lru` cache eviction policies on `cache:6380`.
+    - Verify Apache Kvrocks disk storage and retention policies on `messaging:6379`.
     - Configure MAXLEN trim policies on active streams (`stream:posts`, `stream:comments`, `stream:notifications`).
 - [ ] **DO Spaces S3 Storage Security**
   - **Description:**

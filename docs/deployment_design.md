@@ -1,7 +1,7 @@
 # Master Deployment & CI/CD Strategy — Design Document
 
 > [!NOTE]
-> This is the **unified master deployment and CI/CD architectural design document** for the Alldare Platform. It captures the backend cloud infrastructure strategy on DigitalOcean, containerized backing stores (PostgreSQL, DragonflyDB, ClickHouse, Spaces CDN), environment security, and the GitHub Actions automated build, signing, and release pipelines for both Android and iOS mobile applications.
+> This is the **unified master deployment and CI/CD architectural design document** for the Alldare Platform. It captures the backend cloud infrastructure strategy on DigitalOcean, containerized backing stores (PostgreSQL, Apache Kvrocks, Valkey 8.0, ClickHouse, Spaces CDN), environment security, and the GitHub Actions automated build, signing, and release pipelines for both Android and iOS mobile applications.
 
 ---
 
@@ -36,7 +36,8 @@ flowchart TB
 
     subgraph "Data & Analytics Backing Stores"
         AUTH & POSTS & PROF & FEEDS & COMM --> DO_PG["DO Managed PostgreSQL 16"]
-        FEEDS & NOTIF & STATS --> DFD["DragonflyDB (v1.17+)<br/>Streams & Cache"]
+        FEEDS & NOTIF & STATS --> MSG["Apache Kvrocks<br/>Persistent Streams"]
+        FEEDS & AUTH & PROF --> VK["Valkey 8.0<br/>In-Memory Cache"]
         STATS --> CH["ClickHouse (v24+)<br/>Columnar Analytics"]
         MEDIA --> DO_SPACES["DigitalOcean Spaces (S3) + CDN"]
     end
@@ -53,9 +54,9 @@ flowchart TB
 
 | Architecture Strategy | System Components | Est. Monthly Cost | Evaluation & Suitability |
 | :--- | :--- | :--- | :--- |
-| **Option C: Docker Compose Droplet (Active Initial Launch)** | **1× High-Perf Droplet (4 vCPU / 8 GB RAM)** running Docker Compose stack (DragonflyDB, ClickHouse, microservices) + **DO Managed Postgres 16** + **DO Spaces S3/CDN**. | **~$68 / month** | **Selected for Initial Launch.** 1:1 parity with local Docker Compose setup. Lowest cost and zero operational friction. |
-| **Option B: DigitalOcean Kubernetes (Target Scale)** | **2–3 Worker Node DOKS Cluster** (`s-2vcpu-4gb`). StatefulSets for DragonflyDB & ClickHouse + Nginx Ingress + DO Managed Postgres. | **~$68 – $92 / month** | **Target for Scale Phase.** Java microservices pool RAM dynamically across cluster nodes. Native gRPC pod-to-pod DNS and auto-scaling. |
-| **Option A: App Platform (PaaS) + Droplet** | 10 App Platform PaaS service containers + separate Droplet for non-HTTP stateful stores (DragonflyDB & ClickHouse). | **~$94 – $164 / month** | Not selected. Higher cost; rigid 512MB per-container limit creates JVM OOM risk. Hybrid management complexity. |
+| **Option C: Docker Compose Droplet (Active Initial Launch)** | **1× High-Perf Droplet (4 vCPU / 8 GB RAM)** running Docker Compose stack (Apache Kvrocks, Valkey 8.0, ClickHouse, microservices) + **DO Managed Postgres 16** + **DO Spaces S3/CDN**. | **~$68 / month** | **Selected for Initial Launch.** 1:1 parity with local Docker Compose setup. Lowest cost and zero operational friction. |
+| **Option B: DigitalOcean Kubernetes (Target Scale)** | **2–3 Worker Node DOKS Cluster** (`s-2vcpu-4gb`). StatefulSets for Apache Kvrocks, Valkey & ClickHouse + Nginx Ingress + DO Managed Postgres. | **~$68 – $92 / month** | **Target for Scale Phase.** Java microservices pool RAM dynamically across cluster nodes. Native gRPC pod-to-pod DNS and auto-scaling. |
+| **Option A: App Platform (PaaS) + Droplet** | 10 App Platform PaaS service containers + separate Droplet for non-HTTP stateful stores (Kvrocks, Valkey & ClickHouse). | **~$94 – $164 / month** | Not selected. Higher cost; rigid 512MB per-container limit creates JVM OOM risk. Hybrid management complexity. |
 
 ---
 
@@ -67,10 +68,10 @@ flowchart TB
 - **Initialization:** Automated schema provisioning script (`docker/configs/postgres-init.sql`) runs at database cluster creation to set up isolated tenant databases (`alldare_auth`, `alldare_posts`, etc.).
 - **Security:** Requires TLS (`?sslmode=require` appended to Java JDBC connection strings).
 
-#### 2. DragonflyDB v1.17+ (Event Stream Broker & Cache)
-- **Target Services:** High-velocity timeline caching, user session lifecycle, and Redis Streams (`stream:posts`, `stream:groups`, `stream:notifications`).
-- **Hosting:** Containerized DragonflyDB (`docker.dragonflydb.io/dragonflydb/dragonfly:v1.17.0`).
-- **Policy:** Memory limit enforced (`--maxmemory=2gb`); `noeviction` rule configured for Redis Streams to prevent event loss.
+#### 2. Apache Kvrocks & Valkey 8.0 (Event Stream Broker & Cache)
+- **Target Services:** High-velocity persistent stream messaging via Apache Kvrocks (`messaging:6379`), and user session/feed caching via Valkey 8.0 (`cache:6380`).
+- **Hosting:** Containerized Apache Kvrocks (`apache/kvrocks:latest`) with RocksDB disk persistence, and containerized Valkey (`valkey/valkey:8.0-alpine`).
+- **Policy:** Memory caching enforced via `allkeys-lru` in Valkey; persistent RocksDB storage in Kvrocks prevents event loss without RAM blowup.
 
 #### 3. ClickHouse v24+ (Analytical Ingestion Engine)
 - **Target Services:** `alldare-statistics`.
@@ -97,10 +98,11 @@ POSTGRES_USER=alldare_admin
 POSTGRES_PASSWORD=SECURE_POSTGRES_PASSWORD
 POSTGRES_SSL_MODE=require
 
-# Redis / DragonflyDB
-REDIS_HOST=alldare-redis
-REDIS_PORT=6379
-REDIS_PASSWORD=SECURE_REDIS_PASSWORD
+# Messaging & Cache (Kvrocks / Valkey)
+VALKEY_MESSAGING_HOST=alldare-messaging
+VALKEY_MESSAGING_PORT=6379
+VALKEY_CACHE_HOST=alldare-cache
+VALKEY_CACHE_PORT=6379
 
 # ClickHouse
 CLICKHOUSE_HOST=alldare-clickhouse
@@ -240,7 +242,7 @@ To ensure continuous security posture and enforce zero-trust network boundaries 
 | Phase | Milestone | Scope & Deliverables | Est. Cost |
 | :--- | :--- | :--- | :--- |
 | **Phase 1** | **Cloud Provisioning** | Create DO Account, provision DO Spaces bucket (`alldare-media`) + CDN, provision DO Managed Postgres 16 cluster. | ~$20 / mo |
-| **Phase 2** | **Backend Staging (Option C)** | Provision initial 8 GB Droplet, deploy Docker Compose stack (DragonflyDB, ClickHouse, microservices, Nginx Ingress). | ~$68 / mo |
+| **Phase 2** | **Backend Staging (Option C)** | Provision initial 8 GB Droplet, deploy Docker Compose stack (Apache Kvrocks, Valkey 8.0, ClickHouse, microservices, Nginx Ingress). | ~$68 / mo |
 | **Phase 3** | **Mobile Signing Setup** | Register Apple Developer ($99/yr) & Google Play ($25 one-time) accounts; generate keystores, `.p12` certs, and populate GitHub Secrets. | — |
 | **Phase 4** | **CI/CD & Security Automation** | Commit `.github/workflows/backend-deploy.yml`, `android-build.yml`, `ios-build.yml`, and `security-scan.yml` (OWASP ZAP DAST scan). Verify automated TestFlight, Play Store, Droplet deploys, and security gating. | — |
 | **Phase 5** | **Production Migration (Option B)** | Migrate backend mesh to DigitalOcean Kubernetes (DOKS) when platform traffic requires horizontal scaling. | ~$120+ / mo |
@@ -276,7 +278,7 @@ These are required administrative and developer program fees paid once per year:
 ### 6.3 Monthly Infrastructure Operating Costs
 
 #### Phase 1: Initial Launch (Option C Droplet Stack)
-Optimized for ultra-lean bootstrap operations running 10 microservices, DragonflyDB, ClickHouse, and OpenResty Ingress on a single high-performance DigitalOcean Droplet:
+Optimized for ultra-lean bootstrap operations running 10 microservices, Apache Kvrocks, Valkey 8.0, ClickHouse, and OpenResty Ingress on a single high-performance DigitalOcean Droplet:
 
 | Infrastructure Component | Specs & Provider | Monthly Cost |
 | :--- | :--- | :--- |
@@ -293,7 +295,7 @@ Target architecture when user traffic requires horizontal pod auto-scaling, dyna
 | :--- | :--- | :--- |
 | **DOKS Kubernetes Cluster** | 2× Worker Nodes (`s-2vcpu-4gb` @ $24/node — Control Plane is Free) | **$48.00** |
 | **DO Managed PostgreSQL 16** | Primary Managed Database (or $30/mo for High-Availability Standby Node) | **$15.00 – $30.00** |
-| **DO Block Storage Volumes** | 50 GB Persistent Volumes for ClickHouse & DragonflyDB PVCs | **$5.00** |
+| **DO Block Storage Volumes** | 50 GB Persistent Volumes for ClickHouse & Apache Kvrocks PVCs | **$5.00** |
 | **DO Managed Load Balancer** | Dedicated HTTPS / TLS Load Balancer for Kubernetes Ingress | **$12.00** |
 | **DO Spaces S3 + CDN (Scaled)** | Scaled storage & media CDN bandwidth | **$10.00** |
 | **DO Container Registry (DOCR)** | Basic Tier container storage | **$5.00** |

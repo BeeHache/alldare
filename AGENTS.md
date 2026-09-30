@@ -30,7 +30,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 #### Core Java Microservices (Spring Boot 4.x / JDK 25)
 - **`./alldare-auth`**: Authentication, token signing, session lifecycle, and security validation.
 - **`./alldare-posts`**: Core ingestion and storage engine for user updates. Always use the domain term `posts` (never refer to updates as "Dares").
-- **`./alldare-feeds`**: High-performance fan-out engine handling timeline generation. Uses DragonflyDB / Redis Streams for fast event distribution.
+- **`./alldare-feeds`**: High-performance fan-out engine handling timeline generation. Uses Apache Kvrocks (RocksDB Streams via Valkey GLIDE) and Valkey 8.0 in-memory timeline caches.
 - **`./alldare-comments`**: Dedicated service managing contextual interaction threads on posts.
 - **`./alldare-profiles`**: User identity accounts, metadata, custom shop tabs, and social graphs.
 - **`./alldare-media`**: Asset upload processing, GPU 4K video transcoding queues, storage provisioning, and CDN delivery orchestration.
@@ -41,7 +41,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 
 #### Future Development Microservices (Planned)
 - **`./alldare-commerce`**: *(Future Development)* Dedicated e-commerce microservice executing Dual Operating Model: Model A (Shopify/WooCommerce API sync & order routing) and Model B (Headless MedusaJS / Shopizer storefronts for digital downloads & print-on-demand merch).
-- **`./alldare-ads`**: *(Future Development)* Privacy-preserving contextual ad network and native DragonflyDB C++20 second-price auction engine ($10–$30+ CPM direct brand campaigns).
+- **`./alldare-ads`**: *(Future Development)* Privacy-preserving contextual ad network and native Valkey 8.0 in-memory second-price auction engine ($10–$30+ CPM direct brand campaigns).
 - **`./alldare-support`**: *(Future Development)* Customer support operations, ticket triage, and self-hosted Chatwoot FLOSS priority SLA queue management (<24h Free, <4h `Alldare+`, <1h `Creator Pro`).
 
 #### Documentation & Strategy Manifests
@@ -53,7 +53,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./docs/investor_pitch_evaluation.md`**: Investor Pitch Evaluation & Pitch Readiness Checklist.
 - **`./docs/monetization_design.md`**: Master Creator Revenue Sharing Framework, `Alldare+` ($4.99/mo) and `Creator Pro` ($14.99/mo) SaaS tiers, E2EE vault boundaries, and Stripe Connect payout schedules.
 - **`./docs/commerce_design.md`**: Dedicated E-Commerce Architecture (`alldare-commerce`), MedusaJS vs Shopizer headless engines, and `stream:commerce:orders` Redis Stream integration.
-- **`./docs/ads_design.md`**: Privacy-Aligned Ad Network Architecture (`alldare-ads`), AdButler / EthicalAds SaaS strategy, and DragonflyDB auction engine mechanics.
+- **`./docs/ads_design.md`**: Privacy-Aligned Ad Network Architecture (`alldare-ads`), AdButler / EthicalAds SaaS strategy, and Valkey in-memory auction engine mechanics.
 - **`./docs/deployment_design.md`**: Production deployment strategy (Option C: DigitalOcean Droplet + Docker Compose + Managed Postgres 16 + DO Spaces CDN).
 - **`./docs/phase0_competitor_landscape.md`**: Phase 0 Competitor Landscape & Strategy (Alldare Publisher vs. Spotify for Podcasters, Buzzsprout, Transistor, Repurpose.io; toolchain convergence; defensible moats).
 - **`./docs/phase0_design_document.md`**: Phase 0 Alldare Publisher Technical Design Document (local domains, Docker Compose stack, component specs).

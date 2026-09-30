@@ -44,7 +44,7 @@ flowchart TB
             WEB_UI["alldare-web (Angular Social SPA)"]
             API_BFF["alldare-api (REST to gRPC BFF Router)"]
             CORE_SVC["Core Java Microservices (auth, podcasts, posts, media, profiles, stats)"]
-            DFD["DragonflyDB and Redis (In-Memory Cache and Streams)"]
+            MSG_KV["Apache Kvrocks (RocksDB Streams) & Valkey 8.0 (Cache)"]
             CH["ClickHouse OLAP (Columnar Analytics Telemetry)"]
             WORKER["alldare-media-worker (FFmpeg Transcoder)"]
             VECTOR["alldare-vector (Host and Container Log Shipper)"]
@@ -113,7 +113,7 @@ flowchart TB
      * [`alldare-media`](file:///home/ben/Projects/alldare/alldare-media) & [`alldare-media-worker`](file:///home/ben/Projects/alldare/alldare-media): S3 upload URL issuance and background FFmpeg transcoding.
      * [`alldare-ads`](file:///home/ben/Projects/alldare/alldare-ads): Contextual ad matching and second-price auction engine.
   4. **Stateful In-Memory & Analytical Stores:**
-     * **DragonflyDB / Redis 7:** In-memory caching, timeline fan-out, and Redis Streams (`stream:posts`, `stream:media`, `stream:notifications`).
+     * **Apache Kvrocks & Valkey 8.0:** Apache Kvrocks (`messaging:6379`) for persistent RocksDB streams (`stream:posts`, `stream:media`, `stream:notifications`), and Valkey 8.0 (`cache:6380`) for in-memory timeline caches and session state.
      * **ClickHouse v24:** Columnar analytical database for high-throughput view counts, listen telemetry, and analytics queries.
   5. **Observability Stack:**
      * **Vector:** Lightweight container log and host metrics collector.
