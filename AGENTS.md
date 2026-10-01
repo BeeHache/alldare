@@ -35,7 +35,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-profiles`**: User identity accounts, metadata, custom shop tabs, and social graphs.
 - **`./alldare-media`**: Asset upload processing, GPU 4K video transcoding queues, storage provisioning, and CDN delivery orchestration.
 - **`./alldare-podcasts`**: Open RSS 2.0 / Atom 1.0 podcast & vodcast syndication, Apple Podcasts iTunes XML extensions, and Strategy B live chunked MP3 streaming proxy.
-- **`./alldare-notifications`**: Stateless event-routing engine dispatching live SSE streams and push alerts.
+- **`./alldare-notifications`**: Stateless event-routing engine dispatching live SSE streams and push alerts, running on HTTP port 8088.
 - **`./alldare-statistics`**: Async analytics processing, ClickHouse watch-time telemetry, 3-second view verification, and anti-fraud bot detection.
 - **`./alldare-financial`**: User subscription billing engine (Stripe Checkout sessions, Stripe Customer Portal, webhook ingestion, tier synchronization) running on HTTP port 8087 / gRPC port 9087 in sandbox/test mode. *(Future Phase 2: Stripe Connect Express creator payouts & ledger accounting).*
 
