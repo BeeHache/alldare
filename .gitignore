@@ -1,5 +1,6 @@
 # IDE configurations
 .idea/
+node_modules/
 
 # Microservices (nested git repositories)
 alldare-ads/
