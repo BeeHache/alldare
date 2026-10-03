@@ -79,7 +79,7 @@ flowchart TB
     API_BFF --> CORE_SVC
 
     CORE_SVC --> DO_PG
-    CORE_SVC --> DFD
+    CORE_SVC --> MSG_KV
     CORE_SVC --> CH
     CORE_SVC --> DO_SPACES
     WORKER --> DO_SPACES

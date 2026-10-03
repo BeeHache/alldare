@@ -75,7 +75,7 @@ flowchart TB
     GW --> API
     API --> CORE
     CORE --> DO_PG
-    CORE --> DFD
+    CORE --> MSG_VK
     CORE --> CH
     CORE --> DO_SPACES
 

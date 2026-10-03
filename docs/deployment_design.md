@@ -30,7 +30,7 @@ flowchart TB
         ING --> PROF["alldare-profiles (8083)"]
         ING --> COMM["alldare-comments (8086)"]
         ING --> MEDIA["alldare-media (8081)"]
-        ING --> NOTIF["alldare-notifications (8087)"]
+        ING --> NOTIF["alldare-notifications (8088)"]
         ING --> STATS["alldare-statistics (8084)"]
     end
 
