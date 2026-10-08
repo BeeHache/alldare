@@ -37,8 +37,7 @@ The Alldare documentation suite is organized into five specialized domain folder
 
 ### Core Architecture & Performance (`docs/architecture/`)
 | Document File | Purpose & Domain Scope |
-| :--- | :--- |
-| **`[feature_flag_experimentation_design.md](file:///home/ben/Projects/alldare/docs/architecture/feature_flag_experimentation_design.md)`** | **Native Feature Flag & Experimentation Engine.** Droplet B control plane (`alldare-admin`), sticky Murmur3 evaluation in `alldare-common`, Valkey cache invalidation, BFF pre-evaluation, Angular route guards/templates, SSE kill switches, and ClickHouse A/B funnel analytics. |
+| **`[feature_flag_experimentation_design.md](file:///home/ben/Projects/alldare/docs/architecture/feature_flag_experimentation_design.md)`** | **Unleash Feature Flag & Experimentation Engine.** Droplet B control plane (`unleash-server`), Unleash Java SDK in `alldare-common`, SubscriptionTierStrategy, BFF pre-evaluation (`GET /api/v1/flags`), Angular route guards/templates, SSE kill switches, and ClickHouse A/B funnel analytics. |
 | **`[valkey_chronicle_glide_messaging_architecture.md](file:///home/ben/Projects/alldare/docs/architecture/valkey_chronicle_glide_messaging_architecture.md)`** | **Tiered Hybrid Messaging Architecture.** Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver for ultra-low latency event streaming. |
 | **`[request_id_distributed_tracing_plan.md](file:///home/ben/Projects/alldare/docs/architecture/request_id_distributed_tracing_plan.md)`** | **End-to-End Distributed Tracing Plan.** Request ID lifecycle across OpenResty, BFF, gRPC metadata interceptors, Outbox worker, and Grafana Loki. |
 

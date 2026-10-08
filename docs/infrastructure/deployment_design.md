@@ -242,8 +242,8 @@ All Alldare repositories (backend microservices, frontend SPAs, mobile applicati
 Under Trunk-Based Development, code is deployed continuously to staging and production environments, but functionality is released to users on demand:
 
 * **Dark Merges:** Incomplete, canary, or experimental features are merged into `master` and deployed to Droplets behind feature flags.
-* **Control Plane Integration:** Using the [Native Feature Flag & Experimentation Engine](file:///home/ben/Projects/alldare/docs/architecture/feature_flag_experimentation_design.md), platform engineers toggle features, adjust percentage rollout sliders (0–100%), and restrict subscription tiers without cutting release branches or executing emergency redeployments.
-* **Emergency Kill Switches:** Any regression or incident can be neutralized within milliseconds by flipping the flag in `alldare-admin-ui`, propagating via Valkey cache eviction and SSE events from `alldare-notifications`.
+* **Control Plane Integration:** Using the [Unleash Feature Flag & Experimentation Engine](file:///home/ben/Projects/alldare/docs/architecture/feature_flag_experimentation_design.md), platform engineers toggle features, adjust percentage rollout sliders (0–100%), and restrict subscription tiers without cutting release branches or executing emergency redeployments.
+* **Emergency Kill Switches:** Any regression or incident can be neutralized immediately by flipping the toggle in Unleash, propagating to microservices via in-memory polling and SSE events from `alldare-notifications`.
 
 ### 4.3 Automated Quality & Verification Gates
 

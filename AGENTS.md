@@ -64,7 +64,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
   - **`./docs/infrastructure/admin_droplet_infrastructure_design.md`**: Dedicated Isolated Admin Droplet Architecture (air-gapped back-office node, Tailscale WireGuard mesh, zero open public ports, and VPC back-office orchestration).
   - **`./docs/infrastructure/deployment_design.md`**: Production deployment strategy (Option C: DigitalOcean Droplet + Docker Compose + Managed Postgres 16 + DO Spaces CDN).
 - **Core Architecture & Performance (`./docs/architecture/`)**:
-  - **`./docs/architecture/feature_flag_experimentation_design.md`**: Native Feature Flag & Experimentation Engine Architecture (`alldare-admin` control plane, Valkey caching, BFF evaluation, SSE kill switches, and ClickHouse A/B funnel tracking).
+  - **`./docs/architecture/feature_flag_experimentation_design.md`**: Unleash Feature Flag & Experimentation Engine Architecture (Unleash control plane on Droplet B, client evaluation via `alldare-api` BFF, SubscriptionTierStrategy, and ClickHouse telemetry).
   - **`./docs/architecture/valkey_chronicle_glide_messaging_architecture.md`**: Next-Generation Messaging System Architecture & Migration Plan (Tiered Hybrid Messaging: Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver).
   - **`./docs/architecture/request_id_distributed_tracing_plan.md`**: End-to-End Request IDs (`X-Request-ID`) & Distributed Tracing Implementation Plan.
 - **Operations, Security & Audits (`./docs/operations/`)**:
