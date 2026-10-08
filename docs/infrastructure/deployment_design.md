@@ -210,6 +210,50 @@ flowchart TD
     end
 ```
 
+### 4.1 Branching Strategy: Trunk-Based Development (TBD)
+
+All Alldare repositories (backend microservices, frontend SPAs, mobile applications, and infrastructure configurations) are developed strictly under **Trunk-Based Development (TBD)**:
+
+1. **Single Authoritative Trunk (`master`):**
+   * The `master` branch is the continuous source of truth and is maintained in an always-releasable state.
+   * Long-lived branching models (such as GitFlow with long-standing `develop`, `release/*`, or `staging` branches) are prohibited.
+2. **No Direct Commits to `master` (Protected Trunk):**
+   * **Direct commits and direct pushes to `master` are strictly disallowed.**
+   * All modifications must enter `master` through **Pull Requests (PRs)** using either **Rebase Merging** (for a clean linear git history) or **Merge Commits**.
+   * Fast-forward rebasing ensures every commit on `master` represents a validated, passing build.
+3. **Short-Lived Branches & Fast Integration:**
+   * Developers create short-lived feature or fix branches (< 24–48 hours maximum lifetime) from `master`.
+   * Branches are merged or rebased back into `master` promptly once automated CI checks pass. Large, sprawling branches that drift over weeks are strictly prohibited to prevent cross-service merge conflicts.
+4. **GitHub-Enforced Branch Protection / Rulesets:**
+   * Branch protection must be configured on `master` across all repositories with the following baseline:
+     * **Require a pull request before merging:** Enabled (`required_approving_review_count: 0` for solo developer, $>0$ for team).
+     * **Dismiss stale pull request approvals when new commits are pushed:** Enabled.
+     * **Require status checks to pass before merging:** Enabled (must clear Maven verify, JaCoCo $\ge 80\%$, Testcontainers, and linter).
+     * **Require linear history:** Enabled (enforces rebase or squash-merge semantics).
+     * **Do not allow bypassing the above settings:** Enabled.
+     * **Block force pushes (`Allow force pushes: false`):** Enabled.
+     * **Block branch deletions (`Allow deletions: false`):** Enabled.
+   * *Note on GitHub Repository Plans:* For private repositories, native GitHub Branch Protection and Repository Rulesets require **GitHub Pro** ($4/mo) or a **GitHub Team** organization plan (on GitHub Free personal accounts, branch protection is permitted exclusively on public repositories or enforced via `.github/workflows` validation gates).
+5. **Broken Trunk Rule ("Stop the Line"):**
+   * If automated tests or linting checks fail on `master`, resolving the broken trunk takes absolute priority over any new feature development.
+
+### 4.2 Decoupling Deployment from Release via Feature Flags
+
+Under Trunk-Based Development, code is deployed continuously to staging and production environments, but functionality is released to users on demand:
+
+* **Dark Merges:** Incomplete, canary, or experimental features are merged into `master` and deployed to Droplets behind feature flags.
+* **Control Plane Integration:** Using the [Native Feature Flag & Experimentation Engine](file:///home/ben/Projects/alldare/docs/architecture/feature_flag_experimentation_design.md), platform engineers toggle features, adjust percentage rollout sliders (0–100%), and restrict subscription tiers without cutting release branches or executing emergency redeployments.
+* **Emergency Kill Switches:** Any regression or incident can be neutralized within milliseconds by flipping the flag in `alldare-admin-ui`, propagating via Valkey cache eviction and SSE events from `alldare-notifications`.
+
+### 4.3 Automated Quality & Verification Gates
+
+To ensure `master` remains stable and releasable at all times, every commit and pull request must clear automated quality gates prior to merge or deployment:
+
+1. **Coverage Threshold ($\ge 80\%$ JaCoCo):** `mvn verify` in `alldare-parent-stateless` verifies code coverage across all active backend services (e.g. `alldare-podcasts` at 87%, `alldare-statistics` at 95%).
+2. **Datastore Integration Testing:** Testcontainers spinning up real PostgreSQL and Valkey instances validate transactional flows and transactional outbox claims (`SELECT FOR UPDATE SKIP LOCKED`).
+3. **Contract Verification:** OpenAPI specifications ([`alldare-mobile/api-contract.yaml`](file:///home/ben/Projects/alldare/alldare-mobile/api-contract.yaml)) validate API backward compatibility.
+4. **Environment Manifest Validation:** Docker Compose profiles (`local`, `staging`, `prod`) are verified via `docker compose config` across `droplet-a-core` and `droplet-b-admin`.
+
 ### 4.4 Automated DAST Security Gate with OWASP ZAP (Active CI/CD Gate)
 
 To ensure continuous security posture and enforce zero-trust network boundaries across the OpenResty edge proxy, Spring Boot microservices, and ClickHouse telemetry, automated **Dynamic Application Security Testing (DAST)** via **OWASP ZAP** is integrated into the verification and CI/CD pipelines.

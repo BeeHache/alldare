@@ -39,6 +39,12 @@ if [ -f "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-certs.sh" ]; 
     "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-certs.sh"
 fi
 
+# Install Git pre-push hooks to enforce Trunk-Based Development
+if [ -f "${SCRIPT_DIR}/scripts/install-git-hooks.sh" ]; then
+    echo "-----------------------------------------"
+    "${SCRIPT_DIR}/scripts/install-git-hooks.sh"
+fi
+
 echo "========================================="
 echo "      Workspace Setup Complete!"
 echo "========================================="
