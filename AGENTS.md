@@ -45,20 +45,31 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-support`**: *(Future Development)* Customer support operations, ticket triage, and self-hosted Chatwoot FLOSS priority SLA queue management (<24h Free, <4h `Alldare+`, <1h `Creator Pro`).
 
 #### Documentation & Strategy Manifests
-- **`./docs/master_infrastructure_plan.md`**: Master Infrastructure Plan (Dual-Droplet Private VPC topology, Zero-Trust ingress, Cloud Firewall matrix, Managed Postgres/Spaces, $80/mo break-even budget, and phased scaling roadmap).
-- **`./docs/admin_droplet_infrastructure_design.md`**: Dedicated Isolated Admin Droplet Architecture (air-gapped back-office node, Tailscale WireGuard mesh, zero open public ports, and VPC back-office orchestration).
-- **`./docs/phased_rollout_plan.md`**: Master Operational Phased Rollout Plan (4-phase roadmap across microservices, infrastructure costs, monetization milestones, and hyper-scale native ad engine).
-- **`./docs/podcast_design.md`**: Dedicated Podcast & Vodcast Syndication Architecture (`alldare-podcasts`), open RSS 2.0 / Atom 1.0 feed generation, and Strategy B live chunked MP3 streaming proxy.
-- **`./docs/business_plan.md`**: Master Strategic Executive Business Plan (financial projections, unit economics, 315-user break-even, citations, 18-month use of funds).
-- **`./docs/investor_pitch_evaluation.md`**: Investor Pitch Evaluation & Pitch Readiness Checklist.
-- **`./docs/monetization_design.md`**: Master Creator Revenue Sharing Framework, `Alldare+` ($4.99/mo) and `Creator Pro` ($14.99/mo) SaaS tiers, E2EE vault boundaries, and Stripe Connect payout schedules.
-- **`./docs/commerce_design.md`**: Dedicated E-Commerce Architecture (`alldare-commerce`), MedusaJS vs Shopizer headless engines, and `stream:commerce:orders` Redis Stream integration.
-- **`./docs/ads_design.md`**: Privacy-Aligned Ad Network Architecture (`alldare-ads`), AdButler / EthicalAds SaaS strategy, and Valkey in-memory auction engine mechanics.
-- **`./docs/deployment_design.md`**: Production deployment strategy (Option C: DigitalOcean Droplet + Docker Compose + Managed Postgres 16 + DO Spaces CDN).
-- **`./docs/phase0_competitor_landscape.md`**: Phase 0 Competitor Landscape & Strategy (Alldare Publisher vs. Spotify for Podcasters, Buzzsprout, Transistor, Repurpose.io; toolchain convergence; defensible moats).
-- **`./docs/phase0_design_document.md`**: Phase 0 Alldare Publisher Technical Design Document (local domains, Docker Compose stack, component specs).
-- **`./docs/e2ee_messaging_design.md`**: Signal Protocol End-to-End Encryption zero-knowledge relay architecture.
-- **`./docs/valkey_chronicle_glide_messaging_architecture.md`**: Next-Generation Messaging System Architecture & Migration Plan (Tiered Hybrid Messaging: Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver).
+- **Business & Strategy (`./docs/business/`)**:
+  - **`./docs/business/business_plan.md`**: Master Strategic Executive Business Plan (financial projections, unit economics, 315-user break-even, citations, 18-month use of funds).
+  - **`./docs/business/monetization_design.md`**: Master Creator Revenue Sharing Framework, `Alldare+` ($4.99/mo) and `Creator Pro` ($14.99/mo) SaaS tiers, E2EE vault boundaries, and Stripe Connect payout schedules.
+  - **`./docs/business/investor_pitch_evaluation.md`**: Investor Pitch Evaluation & Pitch Readiness Checklist.
+  - **`./docs/business/phased_rollout_plan.md`**: Master Operational Phased Rollout Plan (4-phase roadmap across microservices, infrastructure costs, monetization milestones, and hyper-scale native ad engine).
+  - **`./docs/business/phase0_competitor_landscape.md`**: Phase 0 Competitor Landscape & Strategy (Alldare Publisher vs. Spotify for Podcasters, Buzzsprout, Transistor, Repurpose.io; toolchain convergence; defensible moats).
+- **Domain Feature Architectures (`./docs/features/`)**:
+  - **`./docs/features/podcast_design.md`**: Dedicated Podcast & Vodcast Syndication Architecture (`alldare-podcasts`), open RSS 2.0 / Atom 1.0 feed generation, and Strategy B live chunked MP3 streaming proxy.
+  - **`./docs/features/phase0_design_document.md`**: Phase 0 Alldare Publisher Technical Design Document (local domains, Docker Compose stack, component specs).
+  - **`./docs/features/commerce_design.md`**: Dedicated E-Commerce Architecture (`alldare-commerce`), MedusaJS vs Shopizer headless engines, and `stream:commerce:orders` Redis Stream integration.
+  - **`./docs/features/ads_design.md`**: Privacy-Aligned Ad Network Architecture (`alldare-ads`), AdButler / EthicalAds SaaS strategy, and Valkey in-memory auction engine mechanics.
+  - **`./docs/features/e2ee_messaging_design.md`**: Signal Protocol End-to-End Encryption zero-knowledge relay architecture.
+  - **`./docs/features/group_management_design.md`**: Group identity, role hierarchy, and media permission architecture.
+  - **`./docs/features/mobile_number_registration_design.md`**: SMS OTP registration, phone verification, and toll-fraud defense.
+- **Infrastructure & Topology (`./docs/infrastructure/`)**:
+  - **`./docs/infrastructure/master_infrastructure_plan.md`**: Master Infrastructure Plan (Dual-Droplet Private VPC topology, Zero-Trust ingress, Cloud Firewall matrix, Managed Postgres/Spaces, $80/mo break-even budget, and phased scaling roadmap).
+  - **`./docs/infrastructure/admin_droplet_infrastructure_design.md`**: Dedicated Isolated Admin Droplet Architecture (air-gapped back-office node, Tailscale WireGuard mesh, zero open public ports, and VPC back-office orchestration).
+  - **`./docs/infrastructure/deployment_design.md`**: Production deployment strategy (Option C: DigitalOcean Droplet + Docker Compose + Managed Postgres 16 + DO Spaces CDN).
+- **Core Architecture & Performance (`./docs/architecture/`)**:
+  - **`./docs/architecture/feature_flag_experimentation_design.md`**: Native Feature Flag & Experimentation Engine Architecture (`alldare-admin` control plane, Valkey caching, BFF evaluation, SSE kill switches, and ClickHouse A/B funnel tracking).
+  - **`./docs/architecture/valkey_chronicle_glide_messaging_architecture.md`**: Next-Generation Messaging System Architecture & Migration Plan (Tiered Hybrid Messaging: Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver).
+  - **`./docs/architecture/request_id_distributed_tracing_plan.md`**: End-to-End Request IDs (`X-Request-ID`) & Distributed Tracing Implementation Plan.
+- **Operations, Security & Audits (`./docs/operations/`)**:
+  - **`./docs/operations/pre_launch_checklist.md`**: Master Pre-Public Launch Security & Operational Checklist.
+  - **`./docs/operations/platform_review_2026_10_01.md`**: Comprehensive Security & Architecture Audit Report.
 
 #### Shared Foundations & Infrastructure
 - **`./alldare-parent-stateless`**: Base parent POM containing shared Java 25 / Spring Boot 4.x configurations, build plugins, linting standards, and non-DB dependency management. Enforces the platform $\ge 80\%$ JaCoCo test coverage verification check.

@@ -1,7 +1,7 @@
 # Alldare Platform — Master Phased Rollout Plan
 
 > **Document Status:** Master Operational Execution Roadmap  
-> **Master References:** [`docs/business_plan.md`](file:///home/ben/Projects/alldare/docs/business_plan.md), [`docs/ads_design.md`](file:///home/ben/Projects/alldare/docs/ads_design.md), [`docs/monetization_design.md`](file:///home/ben/Projects/alldare/docs/monetization_design.md), [`docs/commerce_design.md`](file:///home/ben/Projects/alldare/docs/commerce_design.md), [`docs/deployment_design.md`](file:///home/ben/Projects/alldare/docs/deployment_design.md)  
+> **Master References:** [`docs/business/business_plan.md`](file:///home/ben/Projects/alldare/docs/business/business_plan.md), [`docs/features/ads_design.md`](file:///home/ben/Projects/alldare/docs/features/ads_design.md), [`docs/business/monetization_design.md`](file:///home/ben/Projects/alldare/docs/business/monetization_design.md), [`docs/features/commerce_design.md`](file:///home/ben/Projects/alldare/docs/features/commerce_design.md), [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)  
 
 ---
 

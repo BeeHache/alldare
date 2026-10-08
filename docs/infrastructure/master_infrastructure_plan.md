@@ -3,7 +3,7 @@
 > **Document Status:** Master Architecture & Infrastructure Blueprint  
 > **Target Cloud Environment:** DigitalOcean (VPC Network + Managed PostgreSQL + Spaces CDN) & Cloudflare Edge  
 > **Security Baseline:** Zero-Trust Ingress (Cloudflare Access / Tailscale WireGuard) & Air-Gapped Admin Plane  
-> **Master References:** [`docs/deployment_design.md`](file:///home/ben/Projects/alldare/docs/deployment_design.md), [`docs/admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/admin_droplet_infrastructure_design.md), [`docs/request_id_distributed_tracing_plan.md`](file:///home/ben/Projects/alldare/docs/request_id_distributed_tracing_plan.md), [`docs/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/phased_rollout_plan.md), [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)
+> **Master References:** [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md), [`docs/infrastructure/admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md), [`docs/architecture/request_id_distributed_tracing_plan.md`](file:///home/ben/Projects/alldare/docs/architecture/request_id_distributed_tracing_plan.md), [`docs/business/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/business/phased_rollout_plan.md), [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)
 
 ---
 
@@ -214,7 +214,7 @@ Administrative workflows, financial operations, and content moderation are compl
 | **DO Spaces S3 Object Storage**| Inbound | HTTPS 443 | Cloudflare CDN & Pre-signed URLs | Media delivery CDN and creator audio/video uploads |
 
 > [!NOTE]
-> For application-level distributed tracing, request correlation, and MDC header propagation rules across microservices, refer to the dedicated specification in [`docs/request_id_distributed_tracing_plan.md`](file:///home/ben/Projects/alldare/docs/request_id_distributed_tracing_plan.md).
+> For application-level distributed tracing, request correlation, and MDC header propagation rules across microservices, refer to the dedicated specification in [`docs/architecture/request_id_distributed_tracing_plan.md`](file:///home/ben/Projects/alldare/docs/architecture/request_id_distributed_tracing_plan.md).
 
 ---
 

@@ -6,19 +6,47 @@ This directory contains the master strategic, architectural, business, and finan
 
 ## 1. Documentation Index & Core Manifests
 
+The Alldare documentation suite is organized into five specialized domain folders:
+
+### Business & Strategy (`docs/business/`)
 | Document File | Purpose & Domain Scope |
 | :--- | :--- |
-| **`[phased_rollout_plan.md](file:///home/ben/Projects/alldare/docs/phased_rollout_plan.md)`** | **Master Operational Phased Rollout Plan.** 4-Phase platform execution roadmap across microservices, infrastructure costs ($79.48/mo launch), monetization milestones, creator tools, and hyper-scale native ad engine. |
-| **`[business_plan.md](file:///home/ben/Projects/alldare/docs/business_plan.md)`** | **Master Strategic Business Plan.** Contains executive summary, 2B MAU hyper-scale model, 315-user break-even, Benjamin King founder profile, 18-month use of funds, alternative non-VC funding models, and formal Section 17 citations. |
-| **`[investor_pitch_evaluation.md](file:///home/ben/Projects/alldare/docs/investor_pitch_evaluation.md)`** | **Investor Pitch Evaluation & Checklist.** Grade A- VC pitch evaluation memo, pushback countermeasures, CAC/LTV ratios, and pitch deck readiness checklist. |
-| **`[monetization_design.md](file:///home/ben/Projects/alldare/docs/monetization_design.md)`** | **Master Creator Revenue Framework.** Defines `Alldare+` ($4.99/mo) and `Creator Pro` ($14.99/mo) SaaS tiers, 55%/20%/95% revenue splits, post earnings formulas, creator pool size equations, `alldare-statistics` view rules, Stripe Connect cadences, 18-day cash float, and automated ACH reconciliation. |
-| **`[commerce_design.md](file:///home/ben/Projects/alldare/docs/commerce_design.md)`** | **Dedicated E-Commerce Architecture (`alldare-commerce`).** Dual model (Model A Shopify/WooCommerce sync + Model B MedusaJS / Shopizer headless storefronts), `stream:commerce:orders` Redis Stream payload, in-content product tags, and datastore schemas. |
-| **`[ads_design.md](file:///home/ben/Projects/alldare/docs/ads_design.md)`** | **Privacy Ad Network & Auction Architecture (`alldare-ads`).** 3-Phase Roadmap (Phase 1 zero-fill ad-free gateway, Phase 2 AdButler growth SaaS + advertiser portal, Phase 3 native Valkey 8.0 in-memory second-price auction), contextual signals, and ad filter policy rules. |
-| **`[deployment_design.md](file:///home/ben/Projects/alldare/docs/deployment_design.md)`** | **Production Cloud & CI/CD Strategy.** Option C DigitalOcean single 8GB Droplet + DO Managed Postgres 16 + DO Spaces CDN, migrating to Option B DOKS Kubernetes. |
-| **`[podcast_design.md](file:///home/ben/Projects/alldare/docs/podcast_design.md)`** | **Podcast & Vodcast Syndication Architecture (`alldare-podcasts`).** Phase 1 open RSS 2.0 / Atom 1.0 feed generation, iTunes/Apple XML extensions, Strategy B live chunked MP3 streaming proxy, and DAI audio monetization. |
-| **`[phase0_competitor_landscape.md](file:///home/ben/Projects/alldare/docs/phase0_competitor_landscape.md)`** | **Phase 0 Competitor Landscape & Strategy.** In-depth competitive analysis of Alldare Publisher vs. Spotify for Podcasters, Buzzsprout, Transistor, and Repurpose.io; toolchain convergence; defensible moats. |
-| **`[phase0_design_document.md](file:///home/ben/Projects/alldare/docs/phase0_design_document.md)`** | **Alldare Publisher Architecture Spec.** Phase 0 technical design document, local domains, Docker Compose topology, and component specs. |
-| **`[e2ee_messaging_design.md](file:///home/ben/Projects/alldare/docs/e2ee_messaging_design.md)`** | **Signal Protocol E2EE Architecture.** Zero-knowledge encrypted relay model, X3DH key exchange, Double Ratchet algorithm, and client-side encrypted vault backups. |
+| **`[business_plan.md](file:///home/ben/Projects/alldare/docs/business/business_plan.md)`** | **Master Strategic Business Plan.** Contains executive summary, 2B MAU hyper-scale model, 315-user break-even, Benjamin King founder profile, 18-month use of funds, alternative non-VC funding models, and formal Section 17 citations. |
+| **`[monetization_design.md](file:///home/ben/Projects/alldare/docs/business/monetization_design.md)`** | **Master Creator Revenue Framework.** Defines `Alldare+` ($4.99/mo) and `Creator Pro` ($14.99/mo) SaaS tiers, 55%/20%/95% revenue splits, post earnings formulas, creator pool size equations, `alldare-statistics` view rules, Stripe Connect cadences, 18-day cash float, and automated ACH reconciliation. |
+| **`[investor_pitch_evaluation.md](file:///home/ben/Projects/alldare/docs/business/investor_pitch_evaluation.md)`** | **Investor Pitch Evaluation & Checklist.** Grade A- VC pitch evaluation memo, pushback countermeasures, CAC/LTV ratios, and pitch deck readiness checklist. |
+| **`[phased_rollout_plan.md](file:///home/ben/Projects/alldare/docs/business/phased_rollout_plan.md)`** | **Master Operational Phased Rollout Plan.** 4-Phase platform execution roadmap across microservices, infrastructure costs ($79.48/mo launch), monetization milestones, creator tools, and hyper-scale native ad engine. |
+| **`[phase0_competitor_landscape.md](file:///home/ben/Projects/alldare/docs/business/phase0_competitor_landscape.md)`** | **Phase 0 Competitor Landscape & Strategy.** In-depth competitive analysis of Alldare Publisher vs. Spotify for Podcasters, Buzzsprout, Transistor, and Repurpose.io; toolchain convergence; defensible moats. |
+
+### Domain Feature Architectures (`docs/features/`)
+| Document File | Purpose & Domain Scope |
+| :--- | :--- |
+| **`[podcast_design.md](file:///home/ben/Projects/alldare/docs/features/podcast_design.md)`** | **Podcast & Vodcast Syndication Architecture (`alldare-podcasts`).** Phase 1 open RSS 2.0 / Atom 1.0 feed generation, iTunes/Apple XML extensions, Strategy B live chunked MP3 streaming proxy, and DAI audio monetization. |
+| **`[phase0_design_document.md](file:///home/ben/Projects/alldare/docs/features/phase0_design_document.md)`** | **Alldare Publisher Architecture Spec.** Phase 0 technical design document, local domains, Docker Compose topology, and component specs. |
+| **`[commerce_design.md](file:///home/ben/Projects/alldare/docs/features/commerce_design.md)`** | **Dedicated E-Commerce Architecture (`alldare-commerce`).** Dual model (Model A Shopify/WooCommerce sync + Model B MedusaJS / Shopizer headless storefronts), `stream:commerce:orders` Redis Stream payload, in-content product tags, and datastore schemas. |
+| **`[ads_design.md](file:///home/ben/Projects/alldare/docs/features/ads_design.md)`** | **Privacy Ad Network & Auction Architecture (`alldare-ads`).** 3-Phase Roadmap (Phase 1 zero-fill ad-free gateway, Phase 2 AdButler growth SaaS + advertiser portal, Phase 3 native Valkey 8.0 in-memory second-price auction), contextual signals, and ad filter policy rules. |
+| **`[e2ee_messaging_design.md](file:///home/ben/Projects/alldare/docs/features/e2ee_messaging_design.md)`** | **Signal Protocol E2EE Architecture.** Zero-knowledge encrypted relay model, X3DH key exchange, Double Ratchet algorithm, and client-side encrypted vault backups. |
+| **`[group_management_design.md](file:///home/ben/Projects/alldare/docs/features/group_management_design.md)`** | **Group Management Design.** Group identity ownership in `alldare-profiles`, role hierarchy, visibility controls, and Unix-style media permission integration. |
+| **`[mobile_number_registration_design.md](file:///home/ben/Projects/alldare/docs/features/mobile_number_registration_design.md)`** | **Mobile Phone Registration Architecture.** SMS OTP verification, anti-fraud rate limits, and secure account binding. |
+
+### Infrastructure & Platform Topology (`docs/infrastructure/`)
+| Document File | Purpose & Domain Scope |
+| :--- | :--- |
+| **`[master_infrastructure_plan.md](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md)`** | **Master Infrastructure Plan.** Dual-Droplet Private VPC topology, Zero-Trust ingress, Cloud Firewall matrix, Managed Postgres/Spaces, $80/mo break-even budget, and phased scaling roadmap. |
+| **`[admin_droplet_infrastructure_design.md](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md)`** | **Dedicated Isolated Admin Droplet Architecture.** Air-gapped back-office node, Tailscale WireGuard mesh (`tailscale0`), zero open public ports, and VPC back-office orchestration. |
+| **`[deployment_design.md](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)`** | **Production Cloud & CI/CD Strategy.** Option C DigitalOcean single 8GB Droplet + DO Managed Postgres 16 + DO Spaces CDN, migrating to Option B DOKS Kubernetes. |
+
+### Core Architecture & Performance (`docs/architecture/`)
+| Document File | Purpose & Domain Scope |
+| :--- | :--- |
+| **`[feature_flag_experimentation_design.md](file:///home/ben/Projects/alldare/docs/architecture/feature_flag_experimentation_design.md)`** | **Native Feature Flag & Experimentation Engine.** Droplet B control plane (`alldare-admin`), sticky Murmur3 evaluation in `alldare-common`, Valkey cache invalidation, BFF pre-evaluation, Angular route guards/templates, SSE kill switches, and ClickHouse A/B funnel analytics. |
+| **`[valkey_chronicle_glide_messaging_architecture.md](file:///home/ben/Projects/alldare/docs/architecture/valkey_chronicle_glide_messaging_architecture.md)`** | **Tiered Hybrid Messaging Architecture.** Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver for ultra-low latency event streaming. |
+| **`[request_id_distributed_tracing_plan.md](file:///home/ben/Projects/alldare/docs/architecture/request_id_distributed_tracing_plan.md)`** | **End-to-End Distributed Tracing Plan.** Request ID lifecycle across OpenResty, BFF, gRPC metadata interceptors, Outbox worker, and Grafana Loki. |
+
+### Operations, Security & Audits (`docs/operations/`)
+| Document File | Purpose & Domain Scope |
+| :--- | :--- |
+| **`[pre_launch_checklist.md](file:///home/ben/Projects/alldare/docs/operations/pre_launch_checklist.md)`** | **Master Pre-Launch Security & Operational Checklist.** Edge spoof detection, JWT 4096-bit key rotation, CORS/CSP enforcement, rate limiting, and DAST scans. |
+| **`[platform_review_2026_10_01.md](file:///home/ben/Projects/alldare/docs/operations/platform_review_2026_10_01.md)`** | **Comprehensive Platform Audit Report (Oct 2026).** Detailed catalog of 61 security, architectural, and configuration findings across all repositories. |
 
 ---
 
@@ -39,14 +67,14 @@ This directory contains the master strategic, architectural, business, and finan
 - Ensure all financial, unit economic, and revenue allocation formulas match across `business_plan.md` and `monetization_design.md`.
 
 ### 3. File Links & Absolute References
-- Create clickable file links using GitHub-style Markdown syntax with the `file://` scheme (e.g., `[monetization_design.md](file:///home/ben/Projects/alldare/docs/monetization_design.md)`).
+- Create clickable file links using GitHub-style Markdown syntax with the `file://` scheme (e.g., `[monetization_design.md](file:///home/ben/Projects/alldare/docs/business/monetization_design.md)`).
 - Do not surround file link text with backticks (which breaks Markdown link rendering).
 
 ### 4. Citation & Empirical Grounding Rule (Mandatory)
 
 > [!IMPORTANT]
 > **ALL STATEMENTS OF FACT MUST BE CITED.**  
-> Any statement of fact, market data projection, competitor financial statistic, regulatory claim, infrastructure benchmark (e.g. QPS throughput), support ticket rate, or user acquisition metric **MUST** be explicitly supported by a formal inline citation tag (`[1]`, `[2]`, etc.) referencing the formal sources compiled in **Section 17 of [`business_plan.md`](file:///home/ben/Projects/alldare/docs/business_plan.md)**. Unsubstantiated claims of fact are strictly prohibited.
+> Any statement of fact, market data projection, competitor financial statistic, regulatory claim, infrastructure benchmark (e.g. QPS throughput), support ticket rate, or user acquisition metric **MUST** be explicitly supported by a formal inline citation tag (`[1]`, `[2]`, etc.) referencing the formal sources compiled in **Section 17 of [`business_plan.md`](file:///home/ben/Projects/alldare/docs/business/business_plan.md)**. Unsubstantiated claims of fact are strictly prohibited.
 
 ---
 

@@ -3,7 +3,7 @@
 > **Target Architecture:** Dual-Droplet Private Network Segmentation (DigitalOcean VPC)  
 > **Classification:** Trust & Safety, Operations, and Infrastructure Security  
 > **Security Baseline:** Zero-Trust Access via Tailscale WireGuard Mesh (`tailscale0`)  
-> **Master Reference:** [`docs/deployment_design.md`](file:///home/ben/Projects/alldare/docs/deployment_design.md), [`docs/master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/master_infrastructure_plan.md), & [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)
+> **Master Reference:** [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md), [`docs/infrastructure/master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md), & [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)
 
 ---
 

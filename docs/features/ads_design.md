@@ -2,7 +2,7 @@
 
 > **Document Status:** Master Architecture & Technical Design Document  
 > **Target Service:** `alldare-ads`  
-> **Cross-References:** `[monetization_design.md](file:///home/ben/Projects/alldare/docs/monetization_design.md)` (Creator Splits & Payouts), `[deployment_design.md](file:///home/ben/Projects/alldare/docs/deployment_design.md)` (Container Mesh)  
+> **Cross-References:** `[monetization_design.md](file:///home/ben/Projects/alldare/docs/business/monetization_design.md)` (Creator Splits & Payouts), `[deployment_design.md](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)` (Container Mesh)  
 
 ---
 

@@ -57,7 +57,7 @@ flowchart LR
 > **Monetization Rationale & Policy Alignment:**  
 > This section is included in the Monetization Design Document to establish the precise boundary between **free messaging capabilities** and **monetized subscriber perks** for `Alldare+` ($4.99/mo). Specifically, it enforces that subscribers are paying for **cloud vault storage and 10 GB media quotas**, while preserving strict **equal network relay priority** across all users.
 
-In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture (`docs/e2ee_messaging_design.md`), the server acts as a **zero-knowledge encrypted relay**:
+In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture (`docs/features/e2ee_messaging_design.md`), the server acts as a **zero-knowledge encrypted relay**:
 
 - **No Plaintext on Server:** The server stores **0 bytes of plain-text message history**. Messages are encrypted locally on the sender's device and can only be decrypted by the recipient's private key.
 - **Immediate Relay Deletion:** As soon as an encrypted message ciphertext is delivered to the recipient device, it is **deleted permanently** from server memory and Redis queues.
@@ -103,7 +103,7 @@ In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture 
 Alldare rejects third-party behavioral tracking pixels, cross-site cookies, and data brokers. Advertising is executed strictly using **Contextual Signals** (hashtags, content categories, coarse location) `[1]`.
 
 > [!NOTE]
-> Detailed ad architecture, auction mechanics, AdButler SaaS integrations, and the native `alldare-ads` microservice specification are documented in **[`docs/ads_design.md`](file:///home/ben/Projects/alldare/docs/ads_design.md)**.
+> Detailed ad architecture, auction mechanics, AdButler SaaS integrations, and the native `alldare-ads` microservice specification are documented in **[`docs/features/ads_design.md`](file:///home/ben/Projects/alldare/docs/features/ads_design.md)**.
 
 ### 3.1 Macro Ad Architecture Summary
 
@@ -505,7 +505,7 @@ CREATE INDEX idx_escrow_profile ON viral_escrow_balances(profile_id, status);
 E-Commerce functionality is decoupled into a dedicated microservice: **`alldare-commerce`**. It supports a **Dual E-Commerce Operating Model**: syncing with creators' external stores (Shopify, WooCommerce, Gumroad) OR providing a native out-of-the-box storefront powered by an off-the-shelf headless engine (**MedusaJS** or **Shopizer Java Spring Boot**).
 
 > [!NOTE]
-> Detailed e-commerce architecture, headless engine evaluations (MedusaJS vs Shopizer), event-driven order routing, database schemas, and PCI security specifications are fully documented in **[`docs/commerce_design.md`](file:///home/ben/Projects/alldare/docs/commerce_design.md)**.
+> Detailed e-commerce architecture, headless engine evaluations (MedusaJS vs Shopizer), event-driven order routing, database schemas, and PCI security specifications are fully documented in **[`docs/features/commerce_design.md`](file:///home/ben/Projects/alldare/docs/features/commerce_design.md)**.
 
 ```mermaid
 flowchart TD

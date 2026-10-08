@@ -2,7 +2,7 @@
 
 > **Document Status:** Master Architecture & Technical Design Document  
 > **Target Service:** `alldare-podcasts`  
-> **Master References:** [`docs/ads_design.md`](file:///home/ben/Projects/alldare/docs/ads_design.md) (Audio Ads), [`docs/monetization_design.md`](file:///home/ben/Projects/alldare/docs/monetization_design.md) (Creator Payouts), [`docs/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/phased_rollout_plan.md) (Phase 1 Deployment)  
+> **Master References:** [`docs/features/ads_design.md`](file:///home/ben/Projects/alldare/docs/features/ads_design.md) (Audio Ads), [`docs/business/monetization_design.md`](file:///home/ben/Projects/alldare/docs/business/monetization_design.md) (Creator Payouts), [`docs/business/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/business/phased_rollout_plan.md) (Phase 1 Deployment)  
 
 ---
 

@@ -3,7 +3,7 @@
 > **Target Platform:** Alldare Microservices Ecosystem  
 > **Scope:** OpenResty Edge Gateway, REST BFF (`alldare-api`), gRPC Microservices, Transactional Outbox, Redis Streams, and Grafana Loki  
 > **Key Standard:** `X-Request-ID` / W3C Trace Context / SLF4J MDC Logging  
-> **Master Reference:** [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md) & [`docs/deployment_design.md`](file:///home/ben/Projects/alldare/docs/deployment_design.md)
+> **Master Reference:** [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md) & [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)
 
 ---
 

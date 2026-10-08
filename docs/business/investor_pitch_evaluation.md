@@ -1,7 +1,7 @@
 # Venture Capital Investment Memo & Pitch Evaluation — Alldare Platform
 
 > **Document Status:** Master Investor Pitch Evaluation & Strategic Critique  
-> **Target File:** `docs/investor_pitch_evaluation.md`  
+> **Target File:** `docs/business/investor_pitch_evaluation.md`  
 > **Prepared For:** Founders, Executive Committee, Angel/VC Investors  
 > **Overall Evaluation Grade:** **A- (Strong Pre-Seed/Seed Candidate)**  
 
@@ -77,14 +77,14 @@ flowchart TD
 To present to angel investors or VC funds, the business plan needs these **4 missing sections**:
 
 ### 4.1 Customer Acquisition Cost (CAC) vs. Lifetime Value (LTV) Projections
-- **Status:** ✅ **Documented in Section 7.3 of `docs/business_plan.md`**.
+- **Status:** ✅ **Documented in Section 7.3 of `docs/business/business_plan.md`**.
 - **Pre-Launch Waitlist Smoke Test CAC:** **$2.00 per waitlist lead** ($100 ad test on Meta/TikTok $\rightarrow$ 50 signups).
 - **Blended Pre-Launch Consumer CAC:** **$1.34 per user** (60% organic viral escrow/sound loops @ $0 + 40% paid ads @ $3.35).
 - **12-Month Consumer LTV:** **$2.75** (12 mo × $0.229 net ARPU) $\rightarrow$ **2.05× LTV/CAC ratio**.
 - **Creator LTV / CAC:** **9.00× ratio** ($450 LTV vs $50 direct acquisition grant CAC).
 
 ### 4.3 Founding Team Profile & Technical Leadership
-- **Status:** ✅ **Documented in Section 16 of `docs/business_plan.md`**.
+- **Status:** ✅ **Documented in Section 16 of `docs/business/business_plan.md`**.
 - **Founder Profile:** **Benjamin King | Founder & Lead Architect** (20+ years of software engineering expertise specializing in enterprise backend architecture, distributed systems, and modern microservices frameworks).
 - **Core Unfair Advantage:** Technical sole founder building core IP in-house with zero third-party development costs, operating a 95% TikTok-equivalent microservice topology on an ultra-lean $69–$85/month cloud footprint (315-user break-even).
 

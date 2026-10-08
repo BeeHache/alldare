@@ -2,7 +2,7 @@
 
 > **Document Status:** Authoritative Engineering Design & Implementation Specification  
 > **Product Identity:** Alldare Publisher (Standalone Creator Publishing & Open RSS Syndication Engine)  
-> **Master References:** [`docs/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/phased_rollout_plan.md), [`docs/podcast_design.md`](file:///home/ben/Projects/alldare/docs/podcast_design.md), [`docs/monetization_design.md`](file:///home/ben/Projects/alldare/docs/monetization_design.md), [`docs/ads_design.md`](file:///home/ben/Projects/alldare/docs/ads_design.md), [`docs/deployment_design.md`](file:///home/ben/Projects/alldare/docs/deployment_design.md)
+> **Master References:** [`docs/business/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/business/phased_rollout_plan.md), [`docs/features/podcast_design.md`](file:///home/ben/Projects/alldare/docs/features/podcast_design.md), [`docs/business/monetization_design.md`](file:///home/ben/Projects/alldare/docs/business/monetization_design.md), [`docs/features/ads_design.md`](file:///home/ben/Projects/alldare/docs/features/ads_design.md), [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **Document Status:** Master Architecture & Technical Design Document  
 > **Target Service:** `alldare-commerce`  
-> **Cross-References:** `docs/monetization_design.md` (Revenue Splits), `docs/deployment_design.md` (Container Mesh)  
+> **Cross-References:** `docs/business/monetization_design.md` (Revenue Splits), `docs/infrastructure/deployment_design.md` (Container Mesh)  
 
 ---
 
