@@ -32,6 +32,8 @@ GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-alldare-gateway}"
 API_SERVICE_URL="http://api:8080"
 ADMIN_UUID="00000000-0000-0000-0000-000000000001"
 GATEWAY_SECRET="${GATEWAY_INTERNAL_SECRET:-local-phase0-gateway-secret}"
+STREAM_POSTS="stream:posts"
+STREAM_LIKES="stream:likes"
 
 # Test Tracking & Teardown Artifacts
 RANDOM_ID="$(date +%s)_$RANDOM"
@@ -914,11 +916,11 @@ fi
 
 # Test: Stream Event Distribution (stream:posts & stream:likes)
 VALKEY_CONTAINER="${VALKEY_CONTAINER:-${REDIS_CONTAINER:-alldare-valkey-local}}"
-POSTS_STREAM_LEN=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password XLEN "stream:posts" 2>/dev/null | tr -d '\r\n' || echo "0")
-LIKES_STREAM_LEN=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password XLEN "stream:likes" 2>/dev/null | tr -d '\r\n' || echo "0")
+POSTS_STREAM_LEN=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password XLEN "$STREAM_POSTS" 2>/dev/null | tr -d '\r\n' || echo "0")
+LIKES_STREAM_LEN=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password XLEN "$STREAM_LIKES" 2>/dev/null | tr -d '\r\n' || echo "0")
 
 if [ "$POSTS_STREAM_LEN" -gt 0 ] && [ "$LIKES_STREAM_LEN" -gt 0 ]; then
-    record_pass "Stream Event Propagation (stream:posts & stream:likes)" "posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
+    record_pass "Stream Event Propagation ($STREAM_POSTS & $STREAM_LIKES)" "posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
 else
     record_fail "Stream Event Propagation" "Expected >0 stream entries, got posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
 fi
