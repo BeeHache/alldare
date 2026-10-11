@@ -913,9 +913,9 @@ else
 fi
 
 # Test: Stream Event Distribution (stream:posts & stream:likes)
-REDIS_CONTAINER="${REDIS_CONTAINER:-alldare-messaging}"
-POSTS_STREAM_LEN=$( (docker exec "$REDIS_CONTAINER" redis-cli -a password XLEN "stream:posts" 2>/dev/null || docker exec "$REDIS_CONTAINER" valkey-cli -a password XLEN "stream:posts" 2>/dev/null) | tr -d '\r\n' || echo "0")
-LIKES_STREAM_LEN=$( (docker exec "$REDIS_CONTAINER" redis-cli -a password XLEN "stream:likes" 2>/dev/null || docker exec "$REDIS_CONTAINER" valkey-cli -a password XLEN "stream:likes" 2>/dev/null) | tr -d '\r\n' || echo "0")
+VALKEY_CONTAINER="${VALKEY_CONTAINER:-${REDIS_CONTAINER:-alldare-valkey-local}}"
+POSTS_STREAM_LEN=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password XLEN "stream:posts" 2>/dev/null | tr -d '\r\n' || echo "0")
+LIKES_STREAM_LEN=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password XLEN "stream:likes" 2>/dev/null | tr -d '\r\n' || echo "0")
 
 if [ "$POSTS_STREAM_LEN" -gt 0 ] && [ "$LIKES_STREAM_LEN" -gt 0 ]; then
     record_pass "Stream Event Propagation (stream:posts & stream:likes)" "posts: $POSTS_STREAM_LEN, likes: $LIKES_STREAM_LEN"
