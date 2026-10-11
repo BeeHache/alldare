@@ -26,8 +26,8 @@ CLR_BOLD="\033[1m"
 # Configuration
 BASE_URL="${BASE_URL:-https://localhost}"
 HTTP_URL="${HTTP_URL:-http://localhost}"
-ADMIN_USER="${ADMIN_USER:-admin}"
-ADMIN_PASS="${ADMIN_PASS:-admin}"
+ADMIN_USER="${ADMIN_USER:-${DEFAULT_ADMIN_LOGIN:-admin}}"
+ADMIN_PASS="${ADMIN_PASS:-${DEFAULT_ADMIN_PASSWORD:-secret123}}"
 GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-alldare-gateway-local}"
 if ! docker ps --format '{{.Names}}' | grep -qw "$GATEWAY_CONTAINER" && docker ps --format '{{.Names}}' | grep -qw "alldare-gateway"; then
     GATEWAY_CONTAINER="alldare-gateway"
