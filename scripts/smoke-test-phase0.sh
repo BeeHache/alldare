@@ -28,7 +28,18 @@ BASE_URL="${BASE_URL:-https://localhost}"
 HTTP_URL="${HTTP_URL:-http://localhost}"
 ADMIN_USER="${ADMIN_USER:-admin}"
 ADMIN_PASS="${ADMIN_PASS:-admin}"
-GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-alldare-gateway}"
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-alldare-gateway-local}"
+if ! docker ps --format '{{.Names}}' | grep -qw "$GATEWAY_CONTAINER" && docker ps --format '{{.Names}}' | grep -qw "alldare-gateway"; then
+    GATEWAY_CONTAINER="alldare-gateway"
+fi
+POSTGRES_CONTAINER="${POSTGRES_CONTAINER:-alldare-postgres-local}"
+if ! docker ps --format '{{.Names}}' | grep -qw "$POSTGRES_CONTAINER" && docker ps --format '{{.Names}}' | grep -qw "alldare-postgres"; then
+    POSTGRES_CONTAINER="alldare-postgres"
+fi
+AUTH_CONTAINER="${AUTH_CONTAINER:-alldare-auth-local}"
+if ! docker ps --format '{{.Names}}' | grep -qw "$AUTH_CONTAINER" && docker ps --format '{{.Names}}' | grep -qw "alldare-auth"; then
+    AUTH_CONTAINER="alldare-auth"
+fi
 API_SERVICE_URL="http://api:8080"
 ADMIN_UUID="00000000-0000-0000-0000-000000000001"
 GATEWAY_SECRET="${GATEWAY_INTERNAL_SECRET:-local-phase0-gateway-secret}"
@@ -118,59 +129,59 @@ cleanup() {
 
     # 1. Clean up Created Post and Likes from alldare_posts
     if [ -n "$CREATED_POST_ID" ]; then
-        docker exec alldare-postgres psql -U alldare_admin -d alldare_posts -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_posts -c \
             "DELETE FROM posts WHERE id = '${CREATED_POST_ID}';" >/dev/null 2>&1 || true
     fi
     # Also clean up any syndicated posts created for this smoke show/slug
     if [ -n "$CREATED_SHOW_ID" ] || [ -n "$CREATED_SHOW_SLUG" ] || [ -n "$SMOKE_SLUG" ]; then
-        docker exec alldare-postgres psql -U alldare_admin -d alldare_posts -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_posts -c \
             "DELETE FROM posts WHERE content::text LIKE '%${CREATED_SHOW_ID}%' OR content::text LIKE '%${CREATED_SHOW_SLUG}%' OR content::text LIKE '%${SMOKE_SLUG}%';" >/dev/null 2>&1 || true
     fi
     # Clean any posts matching this smoke run's ID
-    docker exec alldare-postgres psql -U alldare_admin -d alldare_posts -c \
+    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_posts -c \
         "DELETE FROM posts WHERE content::text LIKE '%${RANDOM_ID}%';" >/dev/null 2>&1 || true
 
     # 2. Clean up Created Podcast Show, Episodes, and Syndications from alldare_podcasts
     if [ -n "$CREATED_SHOW_ID" ] || [ -n "$CREATED_SHOW_SLUG" ] || [ -n "$SMOKE_SLUG" ]; then
-        docker exec alldare-postgres psql -U alldare_admin -d alldare_podcasts -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_podcasts -c \
             "DELETE FROM podcast_shows WHERE id = '${CREATED_SHOW_ID}' OR slug = '${CREATED_SHOW_SLUG}' OR slug = '${SMOKE_SLUG}';" >/dev/null 2>&1 || true
     fi
 
     # 3. Clean up Created Financial Subscriptions and Customers from alldare_financial
     if [ -n "$SMOKE_SUB_ID" ]; then
-        docker exec alldare-postgres psql -U alldare_admin -d alldare_financial -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_financial -c \
             "DELETE FROM financial_subscriptions WHERE stripe_subscription_id = '${SMOKE_SUB_ID}';" >/dev/null 2>&1 || true
     fi
     if [ -n "$SMOKE_CUS_ID" ]; then
-        docker exec alldare-postgres psql -U alldare_admin -d alldare_financial -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_financial -c \
             "DELETE FROM financial_customers WHERE stripe_customer_id = '${SMOKE_CUS_ID}';" >/dev/null 2>&1 || true
     fi
 
     # Firmly ensure Admin subscription and tiers are restored to CREATOR_PRO
-    docker exec alldare-postgres psql -U alldare_admin -d alldare_financial -c \
+    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_financial -c \
         "UPDATE financial_subscriptions SET tier = 'CREATOR_PRO', status = 'ACTIVE', cancel_at_period_end = false WHERE user_id = '${ADMIN_UUID}';" >/dev/null 2>&1 || true
-    docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -c \
+    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -c \
         "UPDATE accounts SET subscription_tier = 'CREATOR_PRO' WHERE id = '${ADMIN_UUID}';" >/dev/null 2>&1 || true
-    docker exec alldare-postgres psql -U alldare_admin -d alldare_profiles -c \
+    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_profiles -c \
         "UPDATE profiles SET subscription_tier = 'CREATOR_PRO' WHERE id = '${ADMIN_UUID}';" >/dev/null 2>&1 || true
 
     # 4. Clean up Registered Test User from alldare_profiles and alldare_auth
     if [ -n "$REG_USER_ID" ] || [ -n "$TEST_LOGIN" ]; then
-        docker exec alldare-postgres psql -U alldare_admin -d alldare_profiles -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_profiles -c \
             "DELETE FROM profiles WHERE id = '${REG_USER_ID}' OR username = '${TEST_LOGIN}';" >/dev/null 2>&1 || true
-        docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -c \
             "DELETE FROM accounts WHERE id = '${REG_USER_ID}' OR login = '${TEST_LOGIN}';" >/dev/null 2>&1 || true
     fi
 
     # Verify cleanup completeness
     local remaining_smoke_users
-    remaining_smoke_users=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c \
+    remaining_smoke_users=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -t -A -c \
         "SELECT count(*) FROM accounts WHERE login = '${TEST_LOGIN}' OR login LIKE 'smoke_user_%';" 2>/dev/null | tr -d '\r\n' || echo "0")
     local remaining_smoke_shows
-    remaining_smoke_shows=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_podcasts -t -A -c \
+    remaining_smoke_shows=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_podcasts -t -A -c \
         "SELECT count(*) FROM podcast_shows WHERE slug = '${SMOKE_SLUG}' OR slug LIKE 'e2e-show-%';" 2>/dev/null | tr -d '\r\n' || echo "0")
     local remaining_smoke_posts
-    remaining_smoke_posts=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_posts -t -A -c \
+    remaining_smoke_posts=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_posts -t -A -c \
         "SELECT count(*) FROM posts WHERE content::text LIKE '%${RANDOM_ID}%';" 2>/dev/null | tr -d '\r\n' || echo "0")
 
     if [ "$remaining_smoke_users" -eq 0 ] && [ "$remaining_smoke_shows" -eq 0 ] && [ "$remaining_smoke_posts" -eq 0 ]; then
@@ -204,8 +215,6 @@ REQUIRED_CONTAINERS=(
     "alldare-profiles"
     "alldare-publisher"
     "alldare-postgres"
-    "alldare-messaging"
-    "alldare-cache"
     "alldare-clickhouse"
     "alldare-minio"
 )
@@ -214,7 +223,7 @@ ALL_CONTAINERS_RUNNING=true
 RUNNING_CONTAINERS=$(docker ps --format '{{.Names}}' 2>/dev/null || echo "")
 
 for container in "${REQUIRED_CONTAINERS[@]}"; do
-    if echo "$RUNNING_CONTAINERS" | grep -qw "$container"; then
+    if echo "$RUNNING_CONTAINERS" | grep -E -qw "${container}|${container}-local"; then
         record_pass "Container Running: $container"
     else
         record_fail "Container Running: $container" "Container is not running"
@@ -222,9 +231,17 @@ for container in "${REQUIRED_CONTAINERS[@]}"; do
     fi
 done
 
+# Check Valkey container (supports alldare-valkey-local, alldare-messaging, valkey)
+if echo "$RUNNING_CONTAINERS" | grep -E -qw "alldare-valkey-local|alldare-valkey|alldare-messaging|valkey"; then
+    record_pass "Container Running: valkey (message bus & cache)"
+else
+    record_fail "Container Running: valkey (message bus & cache)" "Container is not running"
+    ALL_CONTAINERS_RUNNING=false
+fi
+
 if [ "$ALL_CONTAINERS_RUNNING" = false ]; then
     echo -e "\n${CLR_RED}⚠️  Warning: One or more containers are missing. Start them with:${CLR_RESET}"
-    echo -e "  docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml up -d\n"
+    echo -e "  ./start-phase0-local.sh\n"
 fi
 
 # ==============================================================================
@@ -775,7 +792,7 @@ fi
 # Allow OutboxWorker (1s tick) and SubscriptionTierSyncEventListener to process stream:financial
 AUTH_SYNC_TIER=""
 for _ in $(seq 1 16); do
-    AUTH_SYNC_TIER=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT subscription_tier FROM accounts WHERE id = '${ADMIN_UUID}';" 2>/dev/null || echo "")
+    AUTH_SYNC_TIER=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -t -A -c "SELECT subscription_tier FROM accounts WHERE id = '${ADMIN_UUID}';" 2>/dev/null || echo "")
     if [ "$AUTH_SYNC_TIER" = "FREE" ]; then
         break
     fi
@@ -936,8 +953,8 @@ else
 fi
 
 # Test: Chronicle Queue L1 WAL Outbox & Legacy DB Outbox Table Retirement
-LEGACY_OUTBOX_EXISTS=$(docker exec alldare-postgres psql -U alldare_admin -d alldare_auth -t -A -c "SELECT to_regclass('public.outbox');" 2>/dev/null | tr -d '\r\n' || echo "")
-CHRONICLE_WAL_EXISTS=$(docker exec alldare-auth test -f /var/log/alldare/outbox/alldare-auth/metadata.cq4t && echo "yes" || echo "no")
+LEGACY_OUTBOX_EXISTS=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -t -A -c "SELECT to_regclass('public.outbox');" 2>/dev/null | tr -d '\r\n' || echo "")
+CHRONICLE_WAL_EXISTS=$(docker exec "$AUTH_CONTAINER" test -f /var/log/alldare/outbox/alldare-auth/metadata.cq4t && echo "yes" || echo "no")
 
 if [ -z "$LEGACY_OUTBOX_EXISTS" ] && [ "$CHRONICLE_WAL_EXISTS" = "yes" ]; then
     record_pass "Next-Gen Messaging Outbox (Chronicle L1 WAL Active & Legacy DB Table Dropped)" "Chronicle WAL: active, DB outbox: dropped"

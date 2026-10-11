@@ -6,26 +6,31 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INFRA_DIR="$SCRIPT_DIR/alldare-infrastructure/docker"
+INFRA_DIR="$SCRIPT_DIR/alldare-infrastructure"
 
-echo "🛠️  Launching Local Development Phase 0 Stack..."
-echo "📂 Working Directory: $INFRA_DIR"
+echo "🛠️  Launching Local Development Platform Stack..."
 
-cd "$INFRA_DIR"
+# 1. Start simulated cloud services (PostgreSQL 16, MinIO S3, CDN simulator, DNS)
+echo "📂 Starting Simulated Cloud Layer: $INFRA_DIR/local-infrastructure"
+cd "$INFRA_DIR/local-infrastructure"
+docker compose up -d
 
-# Launch Phase 0 Local Development Stack
-docker compose -f docker-compose.phase0.local.yml up -d --build
+# 2. Start Droplet A Core Platform Node (Valkey, ClickHouse, Publisher, Gateway, API, Microservices)
+echo "📂 Starting Core Platform Layer: $INFRA_DIR/droplet-a-core"
+cd "$INFRA_DIR/droplet-a-core"
+if [ ! -f ".env" ] && [ -f ".env.local.template" ]; then
+    cp .env.local.template .env
+fi
+docker compose -f docker-compose.local.yml up -d --build
 
 echo ""
-echo "✅ Phase 0 Local Environment Up & Running!"
+echo "✅ Local Environment Up & Running!"
 echo "------------------------------------------------"
-echo "🌐 Angular Creator Studio Web UI:  http://localhost"
-echo "🎙️  Podcast RSS & DAI Backend API: http://localhost:8089 (gRPC: 9089)"
-echo "🗄️  PostgreSQL 16 Database:        localhost:5432 (DB: alldare_podcasts)"
-echo "⚡ Valkey 8.0 (In-Memory Cache):     localhost:6380"
-echo "⚡ Apache Kvrocks (Event Streams):   localhost:6379"
+echo "🌐 OpenResty Gateway / Web UI:     http://localhost (HTTPS: https://localhost)"
+echo "🎙️  Podcast RSS & DAI Microservice: http://localhost:8089 (gRPC: 9089)"
+echo "🗄️  PostgreSQL 16 Database:        localhost:5432 (alldare_admin/password)"
+echo "⚡ Valkey 8.0:                      localhost:6379"
 echo "🪣  MinIO Local S3 Storage:         http://localhost:9000 (Console: http://localhost:9001)"
 echo "------------------------------------------------"
 
-echo "You can now run Angular locally (npm start in alldare-web) or Spring Boot locally!"
-echo "To view logs: docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml logs -f"
+echo "To view logs: docker compose -f $INFRA_DIR/droplet-a-core/docker-compose.local.yml logs -f"
