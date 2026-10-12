@@ -7,7 +7,7 @@
 
 ## 1. Edge Security & Ingress Threat Detection
 
-- [ ] **Inbound Identity Header Sanitization & Spoof Detection** *(High Priority)*
+- [x] **Inbound Identity Header Sanitization & Spoof Detection** *(Completed)*
   - **Description:** Detect when external untrusted clients send internal forwarding headers (`X-User-Id`, `X-User-Roles`, `X-Is-Subscriber`).
   - **Action:**
     1. OpenResty edge proxy immediately clears/sanitizes inbound `X-User-Id` unless explicitly validated by `verify_jwt.lua`.
@@ -26,22 +26,25 @@
        ```
     3. Route security log entries to Loki / Vector under `job="gateway-security"`.
     4. Connect log stream to Fail2ban or Cloudflare/DigitalOcean firewall for automated temporary IP bans on repeated probes.
+  - **Status:** Implemented in `alldare-gateway/lua/spoof_detector.lua`. Verified via `scripts/test-spoof-detection.sh` (13/13 assertions) and Section 2 & 3 of `scripts/smoke-test-phase0.sh` (PR BeeHache/alldare-gateway#4, BeeHache/alldare#9).
 
 - [ ] **Production Gateway Defense-in-Depth Secret (`GATEWAY_INTERNAL_SECRET`)**
   - **Description:** Ensure backend microservices accept HTTP traffic only when routed through the edge proxy.
   - **Action:** Provision high-entropy 256-bit cryptographically random secret in production `.env` files for `alldare-gateway` and `alldare-api`.
 
-- [ ] **Rate Limiting & Brute-Force Throttling**
+- [x] **Rate Limiting & Brute-Force Throttling** *(Completed)*
   - **Description:** Prevent credential stuffing and API abuse.
   - **Action:** Enforce OpenResty `limit_req_zone` per client IP:
     - `/api/v1/auth/login`: 5 req/min burst=10.
     - `/api/v1/auth/register`: 3 req/min burst=5.
     - `/api/v1/posts` (write): 30 req/min burst=10.
     - General read endpoints: 120 req/min burst=30.
+  - **Status:** Implemented in `alldare-gateway/nginx.conf` and `conf.d/gateway.conf`. Verified via `scripts/test-rate-limits.sh` (9/9 assertions) and `scripts/test-rate-limits.py` (3/3 scenarios) (PR BeeHache/alldare-gateway#3, BeeHache/alldare#8).
 
-- [ ] **Strict Ingress CORS & CSP Whitelisting**
+- [x] **Strict Ingress CORS & CSP Whitelisting** *(Completed)*
   - **Description:** Prevent cross-site scripting and unauthorized cross-origin requests.
   - **Action:** Lock CORS allowed origins strictly to `https://alldare.online`, `https://*.alldare.online`, and authorized mobile app bundle identifiers.
+  - **Status:** Implemented in `alldare-gateway/lua/cors_validator.lua` and `conf.d/gateway.conf`. Removed wildcard `*` from port 80 redirect. Enforces strict HTTPS origins for production, rejects unencrypted HTTP and typosquats, and applies `frame-ancestors 'none'` CSP across web and API vhosts. Verified via `scripts/test-cors-csp.sh` (20/20 assertions) and `scripts/smoke-test-phase0.sh` (PR BeeHache/alldare-gateway#5, BeeHache/alldare#10).
 
 ---
 
