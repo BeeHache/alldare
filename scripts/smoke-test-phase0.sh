@@ -290,6 +290,24 @@ else
     record_fail "Web UI SPA Index Page (/)" "Expected HTTP 200 with HTML title, got $CODE"
 fi
 
+# Test: Ingress Identity Header Spoof Detection & Incident Logging
+SPOOF_CANARY="smoke-spoof-id-$RANDOM"
+SPOOF_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "X-User-Id: $SPOOF_CANARY" \
+    -H "X-User-Roles: ROLE_ADMIN" \
+    -H "X-Gateway-Secret: spoof-secret" \
+    "$BASE_URL/health" 2>/dev/null || echo -e "\n000")
+SPOOF_CODE=$(echo "$SPOOF_RES" | tail -n1)
+
+# Check gateway logs for structured [SECURITY] incident record
+GW_SECURITY_LOGS=$(docker logs --tail 30 "$GATEWAY_CONTAINER" 2>&1 || true)
+
+if [ "$SPOOF_CODE" = "200" ] && echo "$GW_SECURITY_LOGS" | grep -q "SECURITY_HEADER_SPOOF_ATTEMPT"; then
+    record_pass "Gateway Identity Header Spoof Detection & Logging" "Sanitized & [SECURITY] event logged"
+else
+    record_fail "Gateway Identity Header Spoof Detection & Logging" "Expected HTTP 200 with SECURITY_HEADER_SPOOF_ATTEMPT in logs"
+fi
+
 # ==============================================================================
 # 3. Authentication & gRPC BFF Verification
 # ==============================================================================
@@ -359,6 +377,19 @@ if [ "$UNAUTH_CODE" = "401" ]; then
     record_pass "Gateway Zero-Trust Enforcement (Missing Bearer Token)" "Blocked with HTTP 401"
 else
     record_fail "Gateway Zero-Trust Enforcement" "Expected HTTP 401 Unauthorized, got $UNAUTH_CODE"
+fi
+
+# Test: Gateway Zero-Trust Spoof Rejection (Spoofed Identity Cannot Bypass Auth)
+SPOOF_AUTH_RES=$(curl -s -k -w "\n%{http_code}" \
+    -H "X-User-Id: $ADMIN_UUID" \
+    -H "X-User-Roles: ROLE_ADMIN" \
+    "$BASE_URL/api/v1/statistics/summary" 2>/dev/null || echo -e "\n000")
+SPOOF_AUTH_CODE=$(echo "$SPOOF_AUTH_RES" | tail -n1)
+
+if [ "$SPOOF_AUTH_CODE" = "401" ]; then
+    record_pass "Gateway Zero-Trust Identity Protection (Forged X-User-Id Blocked)" "HTTP 401 (Forged identity rejected)"
+else
+    record_fail "Gateway Zero-Trust Identity Protection" "Expected HTTP 401 Unauthorized, got $SPOOF_AUTH_CODE"
 fi
 
 # ==============================================================================
