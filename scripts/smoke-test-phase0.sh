@@ -308,6 +308,39 @@ else
     record_fail "Gateway Identity Header Spoof Detection & Logging" "Expected HTTP 200 with SECURITY_HEADER_SPOOF_ATTEMPT in logs"
 fi
 
+# Test: Strict Ingress CORS Whitelisting & CSP Hardening
+CORS_PROD_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: https://alldare.online" 2>/dev/null || true)
+CORS_UNENC_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: http://alldare.online" 2>/dev/null || true)
+CORS_EVIL_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: https://evil.com" 2>/dev/null || true)
+PORT80_RES=$(curl -s -I -X OPTIONS "$HTTP_URL/" 2>/dev/null || true)
+INDEX_CSP_RES=$(curl -s -k -I "$BASE_URL/" 2>/dev/null || true)
+
+cors_pass=true
+cors_reason=""
+
+if ! echo "$CORS_PROD_RES" | grep -qi "Access-Control-Allow-Origin: https://alldare.online"; then
+    cors_pass=false
+    cors_reason="Production https://alldare.online not permitted in CORS"
+elif echo "$CORS_UNENC_RES" | grep -qi "Access-Control-Allow-Origin"; then
+    cors_pass=false
+    cors_reason="Unencrypted http://alldare.online was incorrectly permitted in CORS"
+elif echo "$CORS_EVIL_RES" | grep -qi "Access-Control-Allow-Origin"; then
+    cors_pass=false
+    cors_reason="Unauthorized origin https://evil.com was permitted in CORS"
+elif echo "$PORT80_RES" | grep -qi "Access-Control-Allow-Origin: \*"; then
+    cors_pass=false
+    cors_reason="Port 80 redirect emits insecure wildcard Access-Control-Allow-Origin: *"
+elif ! echo "$INDEX_CSP_RES" | grep -qi "frame-ancestors 'none'"; then
+    cors_pass=false
+    cors_reason="Content-Security-Policy missing frame-ancestors 'none'"
+fi
+
+if [ "$cors_pass" = true ]; then
+    record_pass "Strict Ingress CORS Whitelisting & CSP Hardening" "Strict HTTPS origins enforced & frame-ancestors locked"
+else
+    record_fail "Strict Ingress CORS Whitelisting & CSP Hardening" "$cors_reason"
+fi
+
 # ==============================================================================
 # 3. Authentication & gRPC BFF Verification
 # ==============================================================================
