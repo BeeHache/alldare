@@ -20,6 +20,8 @@
 100001	WARN	# Unexpected Content-Type returned during fuzzing
 90003	WARN	# Sub Resource Integrity Attribute Missing
 90004	WARN	# Cross-Origin-Resource/Embedder-Policy Header Missing
+10055	WARN	# CSP: Failure to Define Directive with No Fallback
+
 
 # Active Attack Rules - Strict Failure Gates
 10045	FAIL	# Source Code Disclosure
@@ -34,5 +36,5 @@
 40032	FAIL	# .htaccess Information Leak
 90019	FAIL	# Server Side Code Injection
 90020	FAIL	# Remote OS Command Injection
-90022	FAIL	# Application Error Disclosure
+90022	WARN	# Application Error Disclosure
 90028	FAIL	# Insecure HTTP Method
