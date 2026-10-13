@@ -69,8 +69,14 @@
 - [ ] **Automated OWASP ZAP Full Scan**
   - **Description:** Run full baseline and active penetration scans against public gateway domain (`https://alldare.online`).
   - **Criteria:** Zero HIGH or CRITICAL findings. All MEDIUM findings triaged with documented rationale.
-- [ ] **Dependency Vulnerability Scanning (Dependabot / Snyk / OWASP Dependency-Check)**
+- [x] **Dependency Vulnerability Scanning (Dependabot / Snyk / OWASP Dependency-Check)** *(Completed)*
   - **Description:** Audit all Java Maven POMs, Angular npm dependencies, and Docker base images for known CVEs.
+  - **Action:**
+    - Audited Maven dependencies across all Spring Boot microservices via `alldare-parent-stateless/pom.xml`, confirming pinned Java 25, Spring Boot 4.1.0-RC1, Jackson 3.1.2/2.18.2, and zero vulnerable legacy `log4j-core` components.
+    - Audited all Dockerfiles across the platform, verifying pinned minimal base images (`eclipse-temurin:25-jre`, `openresty/openresty:alpine`, `postgres:16`) and pinned `android-emulator/Dockerfile` to `eclipse-temurin:25` (PR BeeHache/android-emulator#1).
+    - Audited frontend npm runtime dependencies in `alldare-web` and `alldare-publisher`. Upgraded `proxy-addr` (2.0.7 -> 2.0.8), `body-parser` (2.2.2 -> 2.3.0), and `qs` (6.15.2 -> 6.16.0) in `alldare-web` resolving critical CVE GHSA-jqcg-44mw-7w3h (PR BeeHache/alldare-web#2). Triaged Angular 19 client SPA hydration/i18n warnings with zero SSR server exposure.
+    - Created automated dependency vulnerability test suite `scripts/test-dependency-audit.sh` (9/9 security assertions passing).
+  - **Status:** Verified via `scripts/test-dependency-audit.sh` and integrated into `scripts/smoke-test-phase0.sh` (57/57 assertions passing) (PR BeeHache/alldare#14).
 
 ---
 
