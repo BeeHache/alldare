@@ -51,8 +51,10 @@
 
 ## 2. Cryptography, Tokens & Identity
 
-- [ ] **Production RSA Keypair Generation for JWT (`alldare-auth`)**
+- [x] **Production RSA Keypair Generation for JWT (`alldare-auth`)** *(Completed)*
   - **Description:** Replace development RS256 signing keys (`jwt-private-key.pem`) with 4096-bit production keys generated inside the secure deployment environment.
+  - **Action:** Created `alldare-infrastructure/scripts/generate-prod-keys.sh` generating 4096-bit PKCS#8 RSA keypair with 0600 file permissions and SHA-256 fingerprint verification. Enforced 4096-bit minimum key size guardrail in `alldare-auth` (`AuthorizationServerConfig.java`) when `prod` profile is active.
+  - **Status:** Verified via `RsaKeyConfigurationTest` in `alldare-auth` (PR BeeHache/alldare-auth#7), `scripts/generate-prod-keys.sh` (PR BeeHache/alldare-infrastructure#5), `scripts/test-rsa-keys.sh` (8/8 assertions), and `scripts/smoke-test-phase0.sh` (55/55 assertions) (PR BeeHache/alldare#12).
 - [ ] **JWKS Caching & Rotation Pipeline**
   - **Description:** Verify OpenResty `verify_jwt.lua` handles key rotation gracefully with background JWKS refreshes.
 - [ ] **Mobile Number OTP Verification Rate Limits**
