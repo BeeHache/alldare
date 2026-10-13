@@ -274,10 +274,19 @@ RES=$(curl -s -k -w "\n%{http_code}" "$BASE_URL/oauth2/jwks" 2>/dev/null || echo
 CODE=$(echo "$RES" | tail -n1)
 BODY=$(echo "$RES" | sed '$d')
 KEY_COUNT=$(echo "$BODY" | python3 -c "import sys, json; data=json.load(sys.stdin); print(len(data.get('keys', [])))" 2>/dev/null || echo "0")
-if [ "$CODE" = "200" ] && [ "$KEY_COUNT" -ge 1 ]; then
-    record_pass "Auth JWKS Discovery Endpoint (/oauth2/jwks)" "Found $KEY_COUNT active RSA key(s)"
+PRIMARY_KID=$(echo "$BODY" | python3 -c "import sys, json; data=json.load(sys.stdin); keys=data.get('keys', []); print(keys[0].get('kid', '') if keys else '')" 2>/dev/null || echo "")
+if [ "$CODE" = "200" ] && [ "$KEY_COUNT" -ge 1 ] && [ -n "$PRIMARY_KID" ]; then
+    record_pass "Auth JWKS Discovery Endpoint (/oauth2/jwks)" "Found $KEY_COUNT active RSA key(s), kid: $PRIMARY_KID"
 else
     record_fail "Auth JWKS Discovery Endpoint (/oauth2/jwks)" "Expected HTTP 200 with keys, got $CODE"
+fi
+
+# Test: JWKS Caching & Rotation Support (Kid-aware public key resolution)
+KID_PEM_RES=$(docker exec "$GATEWAY_CONTAINER" curl -s "http://auth:9000/oauth2/public-key?kid=$PRIMARY_KID")
+if echo "$KID_PEM_RES" | grep -q "BEGIN PUBLIC KEY"; then
+    record_pass "JWKS Key Rotation Support (/oauth2/public-key?kid=$PRIMARY_KID)" "Resolved targeted public key PEM for active kid"
+else
+    record_fail "JWKS Key Rotation Support (/oauth2/public-key?kid=$PRIMARY_KID)" "Failed to resolve public key for kid $PRIMARY_KID"
 fi
 
 # Test: Web UI SPA Assets
