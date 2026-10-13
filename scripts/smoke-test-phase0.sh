@@ -1110,6 +1110,22 @@ else
     record_fail "OWASP ZAP DAST Security Verification" "Script $ZAP_SCAN_SCRIPT not found or not executable"
 fi
 
+# ==============================================================================
+print_header "11. Mobile Number OTP Rate Limiting & Toll Fraud Verification"
+
+OTP_LIMITS_SCRIPT="$WORKSPACE_ROOT/scripts/test-phone-otp-limits.sh"
+if [ -x "$OTP_LIMITS_SCRIPT" ]; then
+    OTP_LIMITS_OUTPUT=$("$OTP_LIMITS_SCRIPT" 2>&1)
+    OTP_LIMITS_EXIT=$?
+    if [ "$OTP_LIMITS_EXIT" -eq 0 ]; then
+        record_pass "Mobile Phone OTP Rate Limiting & Toll Fraud Defense" "All 6 verifications passed (cooldown, lockout, daily cap, JWT issue)"
+    else
+        record_fail "Mobile Phone OTP Rate Limiting & Toll Fraud Defense" "Check failed: $(echo "$OTP_LIMITS_OUTPUT" | grep -E "\[FAIL\]" | head -n1)"
+    fi
+else
+    record_fail "Mobile Phone OTP Rate Limiting & Toll Fraud Defense" "Script $OTP_LIMITS_SCRIPT not found or not executable"
+fi
+
 # Execute Automated Teardown & Database Cleanup
 cleanup
 

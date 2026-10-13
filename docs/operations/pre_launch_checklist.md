@@ -59,8 +59,23 @@
   - **Description:** Verify OpenResty `verify_jwt.lua` handles key rotation gracefully with background JWKS refreshes.
   - **Action:** Upgraded `alldare-auth` (`JwksController.java`) to support targeted `kid` PEM queries (`/oauth2/public-key?kid=...`) and exposed multi-key PEM mapping (`/oauth2/public-keys`). Upgraded `alldare-gateway` (`lua/auth_utils.lua`) to extract token `kid`, cache keys per `kid` in `ngx.shared.jwks_cache`, perform dynamic on-demand refresh on cache misses or key rotation with anti-DoS rate limiting, and fallback gracefully without dropped requests.
   - **Status:** Verified via `JwksControllerTest` & `JwksControllerUnitTest` in `alldare-auth` (PR BeeHache/alldare-auth#8), `alldare-gateway/lua/auth_utils.lua` (PR BeeHache/alldare-gateway#6), `scripts/test-jwks-rotation.sh` (8/8 assertions), and `scripts/smoke-test-phase0.sh` (56/56 assertions) (PR BeeHache/alldare#13).
-- [ ] **Mobile Number OTP Verification Rate Limits**
+- [x] **Mobile Number OTP Verification Rate Limits** *(Completed)*
   - **Description:** Implement per-phone number daily SMS caps to prevent SMS pumping/toll fraud attacks.
+  - **Action:**
+    - Implemented `SmsOtpRateLimitService` in `alldare-auth` backed by Valkey with SHA-256 peppered hashing (`phoneHash = sha256(phone + ":" + pepper)`):
+      - 60-second cooldown per phone (`otp_cooldown:<phoneHash>`).
+      - Hourly rate limit of 3 SMS requests per phone (`otp_rate:<phoneHash>`).
+      - Strict daily cap of 5 SMS requests per phone per 24 hours (`otp_daily:<phoneHash>`) to defeat SMS pumping / toll fraud.
+      - Global IP hourly rate limit of 10 requests (`otp_rate:ip:<ipHash>`).
+      - Lockout after 3 failed verification code attempts (`otp_attempts:<verificationId>`) returning HTTP 403 Forbidden.
+    - Added dedicated REST endpoints in `alldare-auth`:
+      - `POST /api/v1/auth/phone/request`: dispatches 6-digit numeric OTP via pluggable `SmsGateway` (`MockSmsGateway` in dev/local mode).
+      - `POST /api/v1/auth/phone/verify`: validates verification code, updates/registers account, and issues signed RS256 JWT access token.
+    - Added edge rate limiting zones in `alldare-gateway` (`nginx.conf` and `conf.d/gateway.conf`):
+      - `auth_otp_request_limit`: 3 req/min (burst=3 nodelay) keyed on client IP.
+      - `auth_otp_verify_limit`: 5 req/min (burst=5 nodelay) keyed on client IP.
+    - Created end-to-end integration test suite `scripts/test-phone-otp-limits.sh` verifying dispatch, cooldown rejection, daily cap enforcement, invalid code handling, attempt lockout, and JWT token issuance.
+  - **Status:** Verified via `SmsOtpRateLimitServiceTest` & `PhoneAuthControllerTest` in `alldare-auth` (PR BeeHache/alldare-auth#9), OpenResty ingress gateway rate limits (PR BeeHache/alldare-gateway#7), `scripts/test-phone-otp-limits.sh` (6/6 assertions), and integrated into `scripts/smoke-test-phase0.sh` as Step 11 (59/59 assertions passing) (PR BeeHache/alldare#16).
 
 ---
 
