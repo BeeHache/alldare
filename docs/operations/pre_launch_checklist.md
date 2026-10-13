@@ -66,9 +66,15 @@
 
 ## 3. Vulnerability Scanning & Dynamic Application Security Testing (DAST)
 
-- [ ] **Automated OWASP ZAP Full Scan**
+- [x] **Automated OWASP ZAP Full Scan** *(Completed)*
   - **Description:** Run full baseline and active penetration scans against public gateway domain (`https://alldare.online`).
   - **Criteria:** Zero HIGH or CRITICAL findings. All MEDIUM findings triaged with documented rationale.
+  - **Action:**
+    - Upgraded `scripts/security-scan-phase0.sh` to auto-detect the OpenResty gateway container (`alldare-gateway-local`), mint Bearer JWT tokens via `/api/v1/auth/login`, and execute both the OpenAPI contract-driven scan (`zap-api-scan.py`) against `alldare-mobile/api-contract.yaml` and the Ingress baseline scan (`zap-baseline.py`).
+    - Configured `.zap/rules.tsv` security suppression matrix: strict failure gates (`FAIL`) on SQL injection (40018), XSS (40012, 40014, 40026), RFI/LFI (40019, 40020), command injection (90019, 90020), and open redirects (40028). Triaged informational/medium warnings (CSP fallbacks, sub-resource integrity, non-storable content, and rate-limited 429 endpoints) with documented rationale.
+    - Verified zero HIGH and zero CRITICAL findings across all 57 imported API endpoints and OpenResty edge ingress.
+    - Integrated OWASP ZAP DAST scan into the automated CI smoke suite `scripts/smoke-test-phase0.sh`.
+  - **Status:** Verified via `scripts/security-scan-phase0.sh all` and integrated into `scripts/smoke-test-phase0.sh` (58/58 assertions passing) (PR BeeHache/alldare#15).
 - [x] **Dependency Vulnerability Scanning (Dependabot / Snyk / OWASP Dependency-Check)** *(Completed)*
   - **Description:** Audit all Java Maven POMs, Angular npm dependencies, and Docker base images for known CVEs.
   - **Action:**

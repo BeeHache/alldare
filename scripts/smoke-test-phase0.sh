@@ -23,6 +23,9 @@ CLR_BLUE="\033[0;34m"
 CLR_CYAN="\033[0;36m"
 CLR_BOLD="\033[1m"
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
 # Configuration
 BASE_URL="${BASE_URL:-https://localhost}"
 HTTP_URL="${HTTP_URL:-http://localhost}"
@@ -1089,6 +1092,22 @@ if [ -x "$DEP_AUDIT_SCRIPT" ]; then
     fi
 else
     record_fail "Dependency vulnerability baseline audit" "Script $DEP_AUDIT_SCRIPT not found or not executable"
+fi
+
+# ==============================================================================
+print_header "10. Dynamic Application Security Testing (OWASP ZAP DAST)"
+
+ZAP_SCAN_SCRIPT="$WORKSPACE_ROOT/scripts/security-scan-phase0.sh"
+if [ -x "$ZAP_SCAN_SCRIPT" ]; then
+    ZAP_SCAN_OUTPUT=$("$ZAP_SCAN_SCRIPT" all 2>&1)
+    ZAP_SCAN_EXIT=$?
+    if [ "$ZAP_SCAN_EXIT" -eq 0 ]; then
+        record_pass "OWASP ZAP DAST Security Verification (Contract & Baseline)" "Zero HIGH/CRITICAL vulnerabilities detected"
+    else
+        record_fail "OWASP ZAP DAST Security Verification" "ZAP reported threshold failure (exit $ZAP_SCAN_EXIT)"
+    fi
+else
+    record_fail "OWASP ZAP DAST Security Verification" "Script $ZAP_SCAN_SCRIPT not found or not executable"
 fi
 
 # Execute Automated Teardown & Database Cleanup

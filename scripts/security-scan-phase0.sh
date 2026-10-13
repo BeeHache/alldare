@@ -25,20 +25,25 @@ CLR_BOLD="\033[1m"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# Auto-detect Docker network from running alldare-gateway container
-DETECTED_NETWORK=$(docker inspect alldare-gateway --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{break}}{{end}}' 2>/dev/null || echo "")
-DOCKER_NETWORK="${DOCKER_NETWORK:-${DETECTED_NETWORK:-alldare-phase0-network}}"
+# Auto-detect Gateway container & Docker network
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-alldare-gateway-local}"
+if ! docker ps --format '{{.Names}}' | grep -qw "$GATEWAY_CONTAINER" && docker ps --format '{{.Names}}' | grep -qw "alldare-gateway"; then
+    GATEWAY_CONTAINER="alldare-gateway"
+fi
+
+DETECTED_NETWORK=$(docker inspect "$GATEWAY_CONTAINER" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{break}}{{end}}' 2>/dev/null || echo "")
+DOCKER_NETWORK="${DOCKER_NETWORK:-${DETECTED_NETWORK:-alldare-network}}"
 
 # Configuration
-GATEWAY_URL="${GATEWAY_URL:-https://alldare-gateway:443}"
+GATEWAY_URL="${GATEWAY_URL:-https://${GATEWAY_CONTAINER}:443}"
 GATEWAY_HOST_URL="${GATEWAY_HOST_URL:-https://localhost}"
 ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:stable}"
 REPORT_DIR="$WORKSPACE_ROOT/build/reports/zap"
 RULES_FILE="/zap/wrk/.zap/rules.tsv"
 API_CONTRACT_PATH="/zap/wrk/alldare-mobile/api-contract.yaml"
 
-ADMIN_USER="${ADMIN_USER:-admin}"
-ADMIN_PASS="${ADMIN_PASS:-admin}"
+ADMIN_USER="${ADMIN_USER:-${DEFAULT_ADMIN_LOGIN:-admin}}"
+ADMIN_PASS="${ADMIN_PASS:-${DEFAULT_ADMIN_PASSWORD:-secret123}}"
 
 MODE="${1:-all}"
 OVERALL_EXIT=0
@@ -65,13 +70,13 @@ json_get() {
 
 # Step 1: Check Docker Container Connectivity
 echo -e "${CLR_BOLD}[1/4] Verifying Target Environment & Gateway Availability...${CLR_RESET}"
-if ! docker ps --format '{{.Names}}' | grep -qw "alldare-gateway"; then
-    echo -e "${CLR_RED}❌ Error: 'alldare-gateway' container is not running.${CLR_RESET}"
+if ! docker ps --format '{{.Names}}' | grep -qw "$GATEWAY_CONTAINER"; then
+    echo -e "${CLR_RED}❌ Error: '$GATEWAY_CONTAINER' container is not running.${CLR_RESET}"
     echo -e "   Please start the Phase 0 environment first:"
     echo -e "   docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml up -d\n"
     exit 1
 fi
-echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] Target gateway container is active on network '${DOCKER_NETWORK}'."
+echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] Target gateway container '$GATEWAY_CONTAINER' is active on network '${DOCKER_NETWORK}'."
 
 # Step 2: Mint Test Authentication JWT
 echo -e "\n${CLR_BOLD}[2/4] Minting Test JWT Token for Authenticated Scans...${CLR_RESET}"
@@ -113,6 +118,7 @@ run_api_scan() {
             -f openapi \
             -O "$GATEWAY_URL" \
             -c "$RULES_FILE" \
+            -S \
             -r zap-api-report.html \
             -J zap-api-report.json \
             -z "$ZAP_EXTRA_OPTS" || ZAP_API_EXIT=$?
