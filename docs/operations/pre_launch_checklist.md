@@ -55,8 +55,10 @@
   - **Description:** Replace development RS256 signing keys (`jwt-private-key.pem`) with 4096-bit production keys generated inside the secure deployment environment.
   - **Action:** Created `alldare-infrastructure/scripts/generate-prod-keys.sh` generating 4096-bit PKCS#8 RSA keypair with 0600 file permissions and SHA-256 fingerprint verification. Enforced 4096-bit minimum key size guardrail in `alldare-auth` (`AuthorizationServerConfig.java`) when `prod` profile is active.
   - **Status:** Verified via `RsaKeyConfigurationTest` in `alldare-auth` (PR BeeHache/alldare-auth#7), `scripts/generate-prod-keys.sh` (PR BeeHache/alldare-infrastructure#5), `scripts/test-rsa-keys.sh` (8/8 assertions), and `scripts/smoke-test-phase0.sh` (55/55 assertions) (PR BeeHache/alldare#12).
-- [ ] **JWKS Caching & Rotation Pipeline**
+- [x] **JWKS Caching & Rotation Pipeline** *(Completed)*
   - **Description:** Verify OpenResty `verify_jwt.lua` handles key rotation gracefully with background JWKS refreshes.
+  - **Action:** Upgraded `alldare-auth` (`JwksController.java`) to support targeted `kid` PEM queries (`/oauth2/public-key?kid=...`) and exposed multi-key PEM mapping (`/oauth2/public-keys`). Upgraded `alldare-gateway` (`lua/auth_utils.lua`) to extract token `kid`, cache keys per `kid` in `ngx.shared.jwks_cache`, perform dynamic on-demand refresh on cache misses or key rotation with anti-DoS rate limiting, and fallback gracefully without dropped requests.
+  - **Status:** Verified via `JwksControllerTest` & `JwksControllerUnitTest` in `alldare-auth` (PR BeeHache/alldare-auth#8), `alldare-gateway/lua/auth_utils.lua` (PR BeeHache/alldare-gateway#6), `scripts/test-jwks-rotation.sh` (8/8 assertions), and `scripts/smoke-test-phase0.sh` (56/56 assertions) (PR BeeHache/alldare#13).
 - [ ] **Mobile Number OTP Verification Rate Limits**
   - **Description:** Implement per-phone number daily SMS caps to prevent SMS pumping/toll fraud attacks.
 
