@@ -28,9 +28,10 @@
     4. Connect log stream to Fail2ban or Cloudflare/DigitalOcean firewall for automated temporary IP bans on repeated probes.
   - **Status:** Implemented in `alldare-gateway/lua/spoof_detector.lua`. Verified via `scripts/test-spoof-detection.sh` (13/13 assertions) and Section 2 & 3 of `scripts/smoke-test-phase0.sh` (PR BeeHache/alldare-gateway#4, BeeHache/alldare#9).
 
-- [ ] **Production Gateway Defense-in-Depth Secret (`GATEWAY_INTERNAL_SECRET`)**
+- [x] **Production Gateway Defense-in-Depth Secret (`GATEWAY_INTERNAL_SECRET`)** *(Completed)*
   - **Description:** Ensure backend microservices accept HTTP traffic only when routed through the edge proxy.
-  - **Action:** Provision high-entropy 256-bit cryptographically random secret in production `.env` files for `alldare-gateway` and `alldare-api`.
+  - **Action:** Harmonize `GatewaySecretFilter` across all microservices (`alldare-auth`, `alldare-notifications`, `alldare-api`, `alldare-financial`, `alldare-podcasts`) to fail-closed with HTTP 403 Forbidden when `GATEWAY_INTERNAL_SECRET` is unset or empty in non-test profiles, while retaining open discovery exemptions (`/oauth2/jwks`, `/oauth2/public-key`, health checks, external webhooks). Provision high-entropy 256-bit cryptographically random secret in production `.env` files.
+  - **Status:** Fail-closed filters and comprehensive test suites implemented in `alldare-auth` (PR BeeHache/alldare-auth#6) and `alldare-notifications` (PR BeeHache/alldare-notifications#5). Verified via `scripts/test-gateway-secret.sh` (17/17 assertions) and `scripts/smoke-test-phase0.sh` (55/55 assertions) (PR BeeHache/alldare#11).
 
 - [x] **Rate Limiting & Brute-Force Throttling** *(Completed)*
   - **Description:** Prevent credential stuffing and API abuse.
