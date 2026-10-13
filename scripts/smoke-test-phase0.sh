@@ -1075,6 +1075,22 @@ else
     record_fail "API BFF echoes X-Request-ID" "Expected '$API_CUSTOM_REQ_ID', got '$API_TRACE_ECHO'"
 fi
 
+# ==============================================================================
+print_header "9. Dependency Vulnerability Security Audit"
+
+DEP_AUDIT_SCRIPT="$WORKSPACE_ROOT/scripts/test-dependency-audit.sh"
+if [ -x "$DEP_AUDIT_SCRIPT" ]; then
+    DEP_AUDIT_OUTPUT=$("$DEP_AUDIT_SCRIPT" 2>&1)
+    DEP_AUDIT_EXIT=$?
+    if [ "$DEP_AUDIT_EXIT" -eq 0 ]; then
+        record_pass "Dependency vulnerability baseline audit (Java, Docker, NPM)" "All 9 security verifications passed"
+    else
+        record_fail "Dependency vulnerability baseline audit" "Check failed: $(echo "$DEP_AUDIT_OUTPUT" | grep -E "\[FAIL\]" | head -n1)"
+    fi
+else
+    record_fail "Dependency vulnerability baseline audit" "Script $DEP_AUDIT_SCRIPT not found or not executable"
+fi
+
 # Execute Automated Teardown & Database Cleanup
 cleanup
 
