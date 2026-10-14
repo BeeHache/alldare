@@ -97,6 +97,36 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **Service Initialization:** To prevent circular dependency errors in Angular HTTP interceptors during application bootstrap, do not run HTTP/API requests directly inside service constructors. Always execute service initialization/boot tasks inside deferred microtasks (e.g., `queueMicrotask(() => this.init())` or `setTimeout(() => this.init(), 0)`).
 - **Responsive Layout Design:** All user interfaces (`alldare-publisher`, `alldare-web`, `alldare-phase0-ui`, and web clients) **must** be fully responsive across mobile, tablet, and desktop viewports using fluid containers, responsive flex/grid layouts, and breakpoint utility classes.
 
+### Code Quality & Architectural Principles
+
+#### 1. No Magic Values
+- **Never use magic strings or magic numbers.**
+- **In Java (Spring Boot):** Represent types, roles, and states using rich Enums. Use `@Value` or `@ConfigurationProperties` for external configurations rather than hardcoded environment strings.
+- **In TypeScript (Angular):** Use strict `readonly` Enums or string literal union types. Store application constants in environment configurations.
+
+#### 2. Clean Imports & Scope
+- **In Java:** Use only single-class imports. Never use wildcard imports (e.g., avoid `import java.util.*;`). Do not use Fully Qualified Names (FQN) in the code unless explicitly required to resolve a direct naming collision.
+- **In TypeScript:** Use named imports. Avoid importing entire modules as namespaces (e.g., avoid `import * as X`) unless necessary. Use explicit `import type` for type-only imports to optimize tree-shaking.
+
+#### 3. Shared Dependencies & Multi-Repo Strategy (DRY Principle)
+- **Do not duplicate code, logic, or constants across components.**
+- Any configuration values, shared constants, or shared DTO types referenced across more than one repository must be extracted into a common shared dependency (e.g., a shared Maven artifact for Java such as `alldare-common` / `alldare-common-stateful` or a shared npm package for TypeScript).
+- Because these are entirely separate repositories, do **NOT** duplicate code or constants locally to bypass this rule.
+- Design code under the assumption that changes to shared values require updating and publishing the central package/artifact using proper version control.
+
+#### 4. Control Flow (Fail-Fast Coding Style)
+- Strictly follow the fail-fast coding style. Use guard clauses at the top of methods/functions to validate inputs and throw exceptions or return early.
+- Minimize code nesting, complex loops, and deep conditional `if/else` blocks.
+
+#### 5. Object-Oriented Design & Architecture (SOLID Principles in Spring & Angular)
+- **Single Responsibility (SRP):** Restrict Spring Stereotypes (`@RestController`, `@Service`, `@Repository`) and Angular Components/Services to a single domain responsibility. Do not leak database or HTTP logic into core business services.
+- **Open/Closed (OCP):** Design modules to be open for extension but closed for modification. Prefer polymorphism and behavioral abstraction over massive, rigid `switch/case` or `if/else` blocks.
+- **Liskov Substitution (LSP):** Subclasses or implemented interfaces must fully honor the contract of their parent type.
+- **Interface Segregation (ISP):** Keep interfaces small, lean, and client-specific. Do not force classes to implement methods they do not use.
+- **Dependency Inversion (DIP / Framework DI):** Leverage framework native Dependency Injection. Always depend on abstractions (interfaces) rather than concrete implementations where possible.
+  - **In Spring Boot:** Use constructor injection (via `@RequiredArgsConstructor` or explicit constructors). Never use field injection (`@Autowired` on fields).
+  - **In Angular:** Use constructor injection or the native `inject()` function for Services. Never manually instantiate services using the `new` keyword.
+
 ---
 
 ## 3. Running & Debugging the Emulator (Native Host)
@@ -117,7 +147,7 @@ Execute these helper scripts from the root directory when testing mobile workflo
 - **PCI Payment Compliance:** Never log or store raw credit card PII. Payment processing is handled exclusively by **Stripe & Stripe Connect Express** using tokenized Customer (`cus_xxx`) and PaymentMethod (`pm_xxx`) identifiers.
 - **JSON Robustness:** Always set up JSON deserializers to ignore unexpected payload keys (`ignoreUnknownKeys = true` in Kotlin and Jackson) to prevent application crashes during zero-downtime rolling microservice updates.
 - **Iconography Consistency:** Design symbols for user reactions (likes, comments, reposts, shares) and core navigation paradigms must use identical visual design system mappings across both the mobile client (`./alldare-mobile`) and the web client (`./alldare-web`).
-- **Prohibition of Hardcoded Literals:** Avoid inline hardcoded string literals, raw route paths, or magic numbers across UI components, ViewModels, backend services, or repositories. User-facing strings must be localized via `strings.xml` / `Localizable.strings`, and route keys must use centralized constants (e.g. `StreamKeys`, `SecurityConstants`, or `BuildKonfig`).
+- **No Magic Values & Prohibition of Hardcoded Literals:** Never use magic strings or magic numbers across UI components, ViewModels, backend services, or repositories. In Java (Spring Boot), represent types, roles, and states using rich Enums, and use `@Value` or `@ConfigurationProperties` for external configurations rather than hardcoded environment strings. In TypeScript (Angular), use strict `readonly` Enums or string literal union types, and store application constants in environment configurations. User-facing strings must be localized via `strings.xml` / `Localizable.strings`, and route keys/stream keys must use centralized constants (e.g. `StreamKeys`, `SecurityConstants`, or `ApiRoutes`).
 - **Mandatory UI Responsiveness:** User interfaces across web and mobile applications must be fully responsive and render cleanly without layout overflow, broken button widths, or horizontal clipping on any screen resolution from mobile devices (360px+) to ultra-wide desktop viewports.
 - **Mermaid ER Diagram Standards (Mermaid v9.1.7 Compatibility):** When authoring Mermaid `erDiagram` blocks in Markdown documentation:
   1. Modifiers on attribute lines MUST be strictly a single `PK` or `FK` (never combine like `PK, FK`, `PK FK`, or use `UK`). Place additional key references inside double quotes, e.g. `uuid comment_id PK "FK to comments.id"`.
