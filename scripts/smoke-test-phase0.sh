@@ -1126,6 +1126,22 @@ else
     record_fail "Mobile Phone OTP Rate Limiting & Toll Fraud Defense" "Script $OTP_LIMITS_SCRIPT not found or not executable"
 fi
 
+# ==============================================================================
+print_header "12. Backing Stores & Reliability Hardening Verification"
+
+DB_VALKEY_SCRIPT="$WORKSPACE_ROOT/scripts/test-db-valkey-hardening.sh"
+if [ -x "$DB_VALKEY_SCRIPT" ]; then
+    DB_VALKEY_OUTPUT=$("$DB_VALKEY_SCRIPT" 2>&1)
+    DB_VALKEY_EXIT=$?
+    if [ "$DB_VALKEY_EXIT" -eq 0 ]; then
+        record_pass "Backing Stores & Reliability Hardening" "All 6 verifications passed (PostgreSQL SSL fail-closed, Valkey allkeys-lru, stream trimming)"
+    else
+        record_fail "Backing Stores & Reliability Hardening" "Check failed: $(echo "$DB_VALKEY_OUTPUT" | grep -E "\[FAIL\]" | head -n1)"
+    fi
+else
+    record_fail "Backing Stores & Reliability Hardening" "Script $DB_VALKEY_SCRIPT not found or not executable"
+fi
+
 # Execute Automated Teardown & Database Cleanup
 cleanup
 

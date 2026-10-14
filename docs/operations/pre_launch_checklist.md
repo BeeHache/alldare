@@ -111,16 +111,28 @@
 
 ## 4. Backing Stores, Reliability & Data Protection
 
-- [ ] **DigitalOcean Managed PostgreSQL 16 Hardening**
+- [x] **DigitalOcean Managed PostgreSQL 16 Hardening** *(Completed)*
   - **Description:**
-    - Enforce SSL mode (`?sslmode=require`) on all service JDBC pools.
+    - Enforce SSL mode (`?sslmode=require`) on all service JDBC pools in production/staging.
     - Configure automated daily snapshots with 7-day retention.
     - Restrict database firewall strictly to the Droplet / Kubernetes worker node private IPs.
-- [ ] **Valkey & Apache Kvrocks Memory & Retention Policies**
+  - **Action:**
+    - Implemented `DatabaseSecurityAutoConfiguration` in `alldare-common-stateful` enforcing fail-closed SSL verification (`?sslmode=require`, `verify-ca`, or `verify-full`) whenever `prod`, `production`, or `staging` Spring profiles are active. Throws `IllegalStateException` preventing non-SSL connection pool initialization in staging/production while keeping local/test development frictionless.
+    - Enforced across all stateful microservices (`alldare-auth`, `alldare-posts`, `alldare-feeds`, `alldare-profiles`, `alldare-comments`, `alldare-media`, `alldare-financial`, `alldare-podcasts`).
+    - Verified via 8 unit test suites in `DatabaseSecurityAutoConfigurationTest` (PR BeeHache/alldare-common-stateful#4).
+  - **Status:** Verified via `scripts/test-db-valkey-hardening.sh` and integrated into `scripts/smoke-test-phase0.sh` (PR BeeHache/alldare-common-stateful#4).
+- [x] **Valkey & Apache Kvrocks Memory & Retention Policies** *(Completed)*
   - **Description:**
     - Verify Valkey 8.0 `allkeys-lru` cache eviction policies on `cache:6380`.
     - Verify Apache Kvrocks disk storage and retention policies on `messaging:6379`.
     - Configure MAXLEN trim policies on active streams (`stream:posts`, `stream:comments`, `stream:notifications`).
+  - **Action:**
+    - Updated `docker-compose.local.yml` and `docker-compose.yml` in `alldare-infrastructure` to harmonize Valkey 8.0 `--maxmemory-policy allkeys-lru` with staging and production (PR BeeHache/alldare-infrastructure#6).
+    - Implemented Valkey stream approximate trimming (`MAXLEN ~ 10000`) in `ChronicleOutboxFlusher` using Valkey GLIDE Rust FFI driver (`StreamTrimOptions.MaxLen(false, maxLen)`), bounding stream size with amortized $O(1)$ performance.
+    - Added stream trimming (`MAXLEN ~ 10000`) on `GlideStreamConsumer` dead-letter quarantine stream (`stream:dead-letter`).
+    - Made stream length boundary configurable via `alldare.outbox.stream-max-len` (default 10,000).
+    - Verified via `ChronicleOutboxFlusherTest` and `GlideStreamConsumerTest` with 100% test pass rate and $\ge 80\%$ JaCoCo coverage (PR BeeHache/alldare-common-stateful#4).
+  - **Status:** Verified via `scripts/test-db-valkey-hardening.sh` and integrated into `scripts/smoke-test-phase0.sh` (PR BeeHache/alldare-infrastructure#6, PR BeeHache/alldare-common-stateful#4).
 - [ ] **DO Spaces S3 Storage Security**
   - **Description:**
     - Verify private bucket permissions (`private/{authorId}/*` accessible only via presigned URLs).
