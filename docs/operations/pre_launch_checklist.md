@@ -3,6 +3,9 @@
 > [!IMPORTANT]
 > This checklist tracks all required security hardening, edge defense, compliance, and infrastructure readiness tasks that **must be completed and verified** prior to opening public network access to the Alldare Platform.
 
+> [!NOTE]
+> **Production Launch Scope (Phase 0):** The initial public production launch is exclusively scoped to **Alldare Publisher (`alldare-publisher`)** — the dedicated web studio SPA for podcast & vodcast publishing, syndication, and creator workflows. The consumer mobile client (`alldare-mobile`) and main social web app (`alldare-web`) are tabled for subsequent release phases. All pre-launch verification criteria below apply strictly to the `alldare-publisher` edge, UI, and backend microservice dependencies.
+
 ---
 
 ## 1. Edge Security & Ingress Threat Detection
@@ -76,14 +79,16 @@
       - `auth_otp_verify_limit`: 5 req/min (burst=5 nodelay) keyed on client IP.
     - Created end-to-end integration test suite `scripts/test-phone-otp-limits.sh` verifying dispatch, cooldown rejection, daily cap enforcement, invalid code handling, attempt lockout, and JWT token issuance.
   - **Status:** Verified via `SmsOtpRateLimitServiceTest` & `PhoneAuthControllerTest` in `alldare-auth` (PR BeeHache/alldare-auth#9), OpenResty ingress gateway rate limits (PR BeeHache/alldare-gateway#7), `scripts/test-phone-otp-limits.sh` (6/6 assertions), and integrated into `scripts/smoke-test-phase0.sh` as Step 11 (59/59 assertions passing) (PR BeeHache/alldare#16).
-- [ ] **End-to-End SMS Registration & Telephony Integration (`alldare-auth`, `alldare-mobile`, `alldare-web`)**
-  - **Description:** Complete the user-facing phone registration lifecycle, client UI flows, production carrier dispatch, and account onboarding.
+- [ ] **End-to-End SMS Registration & Telephony Integration (`alldare-auth`, `alldare-publisher`)**
+  - **Description:** Complete the creator phone registration lifecycle, publisher studio UI flow, production carrier dispatch, and account onboarding. *(Note: `alldare-mobile` and `alldare-web` client implementations are tabled for later phases).*
   - **Action:**
     1. **Production SMS Gateway Provider:** Implement production telephony integration in `alldare-auth` (e.g. Twilio Verify, AWS SNS, or Infobip implementing the `SmsGateway` interface) with externalized credentials, delivery receipt webhooks, and carrier error handling.
-    2. **Mobile Client UI (`alldare-mobile`):** Build KMP / Jetpack Compose phone number entry screen with country code selector (`libphonenumber`), 6-digit OTP code verification screen with countdown timer, resend throttle, and auto-submit.
-    3. **Web Client UI (`alldare-web`, `alldare-publisher`):** Implement responsive Angular modal/screen for phone registration and OTP verification adhering to design system tokens.
-    4. **Account Onboarding & Linking:** Enforce post-registration profile completion (username, handle, avatar) for new phone-only accounts, and provide settings workflow to link/verify phone numbers to existing email accounts.
-    5. **Privacy-Preserving Contact Discovery (Phase 2):** Implement address book synchronization using client-side peppered SHA-256 hashes as specified in `docs/features/mobile_number_registration_design.md`.
+    2. **Publisher Studio UI (`alldare-publisher`):** Implement responsive Angular modal for creator phone registration and 6-digit OTP verification in the publisher studio sign-in/registration workflow (with automatic phone number formatting, validation, country selector, countdown timer, and resend cooldown).
+    3. **Account Onboarding & Linking:** Enforce post-registration profile/creator setup for new phone-only accounts, and provide settings workflow to link/verify phone numbers to existing email accounts.
+    4. **Tabled for Post-Launch Phases:**
+       - Consumer Mobile Client UI (`alldare-mobile` KMP / Jetpack Compose).
+       - Main Social Web App UI (`alldare-web`).
+       - Privacy-Preserving Contact Discovery (Phase 2 address book hashing).
 
 ---
 
