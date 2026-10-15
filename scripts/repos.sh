@@ -27,6 +27,7 @@ REPOS=(
     "alldare-posts"
     "alldare-profiles"
     "alldare-publisher"
+    "alldare-sms-mock"
     "alldare-statistics"
     "alldare-web"
     "android-emulator"
