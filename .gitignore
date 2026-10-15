@@ -30,6 +30,7 @@ alldare-phase0-ui/
 
 android-emulator/
 alldare-mock-ethicalads/
+alldare-sms-mock/
 alldare-design-system/
 
 # Local environment variables
