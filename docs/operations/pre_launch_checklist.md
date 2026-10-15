@@ -79,16 +79,17 @@
       - `auth_otp_verify_limit`: 5 req/min (burst=5 nodelay) keyed on client IP.
     - Created end-to-end integration test suite `scripts/test-phone-otp-limits.sh` verifying dispatch, cooldown rejection, daily cap enforcement, invalid code handling, attempt lockout, and JWT token issuance.
   - **Status:** Verified via `SmsOtpRateLimitServiceTest` & `PhoneAuthControllerTest` in `alldare-auth` (PR BeeHache/alldare-auth#9), OpenResty ingress gateway rate limits (PR BeeHache/alldare-gateway#7), `scripts/test-phone-otp-limits.sh` (6/6 assertions), and integrated into `scripts/smoke-test-phase0.sh` as Step 11 (59/59 assertions passing) (PR BeeHache/alldare#16).
-- [ ] **End-to-End SMS Registration & Telephony Integration (`alldare-auth`, `alldare-publisher`)**
+- [x] **End-to-End SMS Registration & Telephony Integration (`alldare-auth`, `alldare-publisher`)** *(Completed)*
   - **Description:** Complete the creator phone registration lifecycle, publisher studio UI flow, production carrier dispatch, and account onboarding. *(Note: `alldare-mobile` and `alldare-web` client implementations are tabled for later phases).*
   - **Action:**
-    1. **Production SMS Gateway Provider:** Implement production telephony integration in `alldare-auth` (e.g. Twilio Verify, AWS SNS, or Infobip implementing the `SmsGateway` interface) with externalized credentials, delivery receipt webhooks, and carrier error handling.
-    2. **Publisher Studio UI (`alldare-publisher`):** Implement responsive Angular modal for creator phone registration and 6-digit OTP verification in the publisher studio sign-in/registration workflow (with automatic phone number formatting, validation, country selector, countdown timer, and resend cooldown).
-    3. **Account Onboarding & Linking:** Enforce post-registration profile/creator setup for new phone-only accounts, and provide settings workflow to link/verify phone numbers to existing email accounts.
+    1. **Production SMS Gateway Provider:** Implemented production Twilio and Plivo telephony integration in `alldare-auth` (`TwilioSmsGateway`, `PlivoSmsGateway`, `MockSmsGateway`) with externalized credentials, Twilio `StatusCallback` delivery receipt webhooks (`POST /api/v1/auth/phone/webhook/twilio`), `GatewaySecretFilter` exemption, and carrier error handling.
+    2. **Publisher Studio UI (`alldare-publisher`):** Implemented responsive Angular phone registration and 6-digit OTP verification in the publisher studio sign-in/registration wizard (`StepSsoComponent`) with automatic phone formatting, E.164 validation, country selector, countdown timer, and resend cooldown.
+    3. **Account Onboarding & Linking:** Enforced post-registration profile/creator setup routing new phone accounts directly to creator profile onboarding (`StepProfileComponent`), and added authenticated settings workflow in `ProfileModalComponent` (`POST /api/v1/auth/phone/link`) to verify and link phone numbers to existing accounts.
     4. **Tabled for Post-Launch Phases:**
        - Consumer Mobile Client UI (`alldare-mobile` KMP / Jetpack Compose).
        - Main Social Web App UI (`alldare-web`).
        - Privacy-Preserving Contact Discovery (Phase 2 address book hashing).
+  - **Status:** Verified via `TwilioSmsGatewayTest`, `PlivoSmsGatewayTest`, `SmsGatewayConfigurationTest`, and `PhoneAuthControllerTest` in `alldare-auth` (PR BeeHache/alldare-auth#15), `alldare-common` (PR BeeHache/alldare-common#8), and `alldare-publisher` (PR BeeHache/alldare-publisher#6).
 
 ---
 
