@@ -206,7 +206,11 @@ When executing this plan:
 
 ---
 
-## 8. Open Architectural Decisions for Review
+## 8. Resolved Architectural Decisions
 
-1. **Slack Notification Density:** Confirm whether warnings (`InboundHeaderSpoofSpike`, `FailedLoginSpike`) should notify with desktop/mobile sound, or remain silent badges to prevent interruptions during focused development.
-2. **Twilio Monthly Spend Cap:** Configure an account spend ceiling on Twilio ($5.00/mo) to guarantee that alert loops cannot run up carrier costs.
+1. **Slack Notification Density for Warnings (`#alerts-warnings`):**
+   * **Decision:** **Silent badges / unread counts only** (no audio rings or banner popups during development).
+   * **Rationale:** Warning alerts (header spoof probes, failed login attempts, high memory utilization) are informational. They aggregate silently in `#alerts-warnings` for asynchronous inspection without disrupting active development focus.
+2. **Twilio Emergency SMS Monthly Spend Ceiling:**
+   * **Decision:** **$5.00 / month hard spend cap**.
+   * **Rationale:** At ~$0.0079 per SMS, a $5.00/mo cap permits approximately **630 emergency outage messages per month**. This provides more than enough headroom for real Sev-1 incidents and multi-recipient fan-out, while functioning as an ironclad circuit breaker against runaway billing in case of an unhandled alert loop.
