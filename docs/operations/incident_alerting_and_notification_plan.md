@@ -8,13 +8,13 @@
 
 ## 1. Executive Summary & Design Principles
 
-This document establishes the architecture and implementation strategy for **Security Incident & Platform Reliability Alerting** on the Alldare Platform.
+This document establishes the architecture and implementation strategy for **Security Incident & Platform Reliability Alerting** on the Alldare Platform, using a hybrid combination of **Slack (ChatOps & Operational Visibility)** and **Direct SMS via Twilio (Emergency Sev-1 Wake-Up)**.
 
 ### Core Constraints & Context
-1. **Zero New Chat App Overhead:** The operational team does not use Slack or Discord. Monitoring notifications must integrate directly into existing daily habits (native Email inbox and native mobile phone SMS).
-2. **Zero SaaS Seat Fees (Phase 0 Budget Alignment):** Commercial incident platforms (PagerDuty at $21–$41/user/mo, Opsgenie, or team SMS distribution lists) add unnecessary recurring fixed overhead during early Phase 0 ($80/mo break-even budget target).
-3. **Existing Platform Synergy:** The platform already has production-tested **Twilio** and **Plivo** gateways integrated (`alldare-auth`), plus the local telephony test harness ([`alldare-sms-mock`](file:///home/ben/Projects/alldare/alldare-sms-mock)). Alerting leverages this existing foundation to dispatch emergency SMS alerts at fractional carrier cost (~$0.0079 per text).
-4. **Alert Fatigue Prevention:** Clear separation of urgency ensures engineers are never woke up for non-critical warnings, while ensuring Sev-1 outages trigger immediate phone wake-up alerts.
+1. **Industry-Standard ChatOps via Slack Free ($0/mo):** Uses a dedicated Slack workspace on the Free Plan. All alerts, deployments, and security telemetry feed into dedicated, organized channels with rich formatting, avoiding personal email inbox clutter.
+2. **Zero SaaS Seat Fees (Phase 0 Budget Alignment):** Eliminates paid per-seat incident tools (PagerDuty at $21–$41/user/mo, Opsgenie, or paid Slack Pro seats). The Slack Free Plan and Twilio pay-as-you-go SMS preserve the platform's $80/mo break-even budget.
+3. **Existing Platform Synergy:** Leverages existing production-tested **Twilio** credentials and client logic (`alldare-auth`), alongside the local telephony test harness ([`alldare-sms-mock`](file:///home/ben/Projects/alldare/alldare-sms-mock)).
+4. **Alert Fatigue Prevention:** Clear separation of operational channels ensures daytime warnings are reviewed asynchronously in Slack, while catastrophic Sev-1 outages bypass chat mutes to ring/vibrate on-call mobile phones via SMS.
 
 ---
 
@@ -37,8 +37,8 @@ flowchart TD
     end
 
     subgraph NotificationTiers ["Notification Delivery Channels"]
-        T1["Tier 1: Direct Email (Warnings / Informational)\n• Non-disruptive, asynchronous review\n• Filterable in mail client"]
-        T2["Tier 2: Direct SMS via Twilio (Critical Sev-1 Outages)\n• Emergency phone wake-up / immediate action\n• Fanned out in parallel to all on-call numbers"]
+        T1["Tier 1: Slack Webhooks (ChatOps & Visibility)\n• Channel: #alerts-warnings\n• Formatted cards with metrics & links"]
+        T2["Tier 2: Direct SMS via Twilio (Critical Sev-1 Outages)\n• Emergency phone wake-up / immediate action\n• Fanned out in parallel to all on-call numbers\n• Mirrored to Slack #alerts-critical"]
     end
 
     GW --> PROM
@@ -48,7 +48,6 @@ flowchart TD
 
     PROM -->|"Active Alert"| AM
     AM -->|"severity == warning"| T1
-    AM -->|"severity == critical"| T1
     AM -->|"severity == critical"| T2
 ```
 
@@ -56,24 +55,25 @@ flowchart TD
 
 | Alert Identifier | Metric Condition | Duration | Severity | Route | Description & Operator Action |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`InboundHeaderSpoofSpike`** | `sum(rate(nginx_security_spoof_attempts_total[1m])) > 10` | 1m | `warning` | **Email** | Malicious client actively probing internal identity headers (`X-User-Id`). Check IP logs; verify fail-closed sanitization. |
-| **`FailedLoginSpike`** | `sum(rate(auth_login_failures_total[1m])) > 50` | 2m | `warning` | **Email** | Abnormal spike in failed credential/OTP attempts. Potential brute-force attack; verify edge rate limits are engaging. |
-| **`HostMemoryHigh`** | `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85` | 5m | `warning` | **Email** | Host RAM utilization $> 85\%$. Plan cache eviction or Droplet resize before OOM event occurs. |
-| **`HostDiskSpaceHigh`** | `(1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 85` | 10m | `warning` | **Email** | Storage utilization $> 85\%$. Prune unused Docker layers or rotate archived logs. |
-| **`Http5xxErrorRateHigh`** | `(sum(rate(nginx_http_requests_total{status=~"5.."}[2m])) / sum(rate(nginx_http_requests_total[2m]))) * 100 > 1` | 2m | **`critical`** | **Email + SMS** | **Sev-1:** Platform-wide HTTP 5xx error rate exceeds 1%. Customer-facing degradation; immediate intervention required. |
-| **`EdgeGatewayOutage`** | `probe_success{job="blackbox_gateway"} == 0` | 30s | **`critical`** | **Email + SMS** | **Sev-1:** Public edge proxy (`https://alldare.online/health`) unreachable. Ingress down. |
-| **`ContainerRestartLoop`** | `increase(container_restart_count[5m]) >= 2` | 1m | **`critical`** | **Email + SMS** | **Sev-1:** Microservice container repeatedly crashing or killed by Linux OOM killer. |
-| **`DatabasePoolExhausted`** | `hikaricp_connections_pending > 0` | 1m | **`critical`** | **Email + SMS** | **Sev-1:** Connection pool starved; database queries blocked across microservice cluster. |
+| **`InboundHeaderSpoofSpike`** | `sum(rate(nginx_security_spoof_attempts_total[1m])) > 10` | 1m | `warning` | **Slack (`#alerts-warnings`)** | Malicious client actively probing internal identity headers (`X-User-Id`). Check IP logs; verify fail-closed sanitization. |
+| **`FailedLoginSpike`** | `sum(rate(auth_login_failures_total[1m])) > 50` | 2m | `warning` | **Slack (`#alerts-warnings`)** | Abnormal spike in failed credential/OTP attempts. Potential brute-force attack; verify edge rate limits are engaging. |
+| **`HostMemoryHigh`** | `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85` | 5m | `warning` | **Slack (`#alerts-warnings`)** | Host RAM utilization $> 85\%$. Plan cache eviction or Droplet resize before OOM event occurs. |
+| **`HostDiskSpaceHigh`** | `(1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 85` | 10m | `warning` | **Slack (`#alerts-warnings`)** | Storage utilization $> 85\%$. Prune unused Docker layers or rotate archived logs. |
+| **`Http5xxErrorRateHigh`** | `(sum(rate(nginx_http_requests_total{status=~"5.."}[2m])) / sum(rate(nginx_http_requests_total[2m]))) * 100 > 1` | 2m | **`critical`** | **Direct SMS + Slack (`#alerts-critical`)** | **Sev-1:** Platform-wide HTTP 5xx error rate exceeds 1%. Customer-facing degradation; immediate intervention required. |
+| **`EdgeGatewayOutage`** | `probe_success{job="blackbox_gateway"} == 0` | 30s | **`critical`** | **Direct SMS + Slack (`#alerts-critical`)** | **Sev-1:** Public edge proxy (`https://alldare.online/health`) unreachable. Ingress down. |
+| **`ContainerRestartLoop`** | `increase(container_restart_count[5m]) >= 2` | 1m | **`critical`** | **Direct SMS + Slack (`#alerts-critical`)** | **Sev-1:** Microservice container repeatedly crashing or killed by Linux OOM killer. |
+| **`DatabasePoolExhausted`** | `hikaricp_connections_pending > 0` | 1m | **`critical`** | **Direct SMS + Slack (`#alerts-critical`)** | **Sev-1:** Connection pool starved; database queries blocked across microservice cluster. |
 
 ---
 
 ## 3. Broadcast Fan-Out Architecture (SMS Distribution)
 
-When a critical outage occurs, the system must support dispatching the alert to one or multiple recipients simultaneously without requiring a third-party SMS group chat SaaS.
+When a critical outage occurs, Alertmanager triggers both the Slack incident channel and parallel carrier SMS dispatch:
 
 ```mermaid
 flowchart LR
-    AM["Alertmanager\n(Single Webhook Call)"] --> RELAY["alldare-alert-twilio\n(Webhook Relay Container)"]
+    AM["Alertmanager\n(Critical Trigger)"] --> SLACK["Slack Incoming Webhook\n(#alerts-critical)"]
+    AM --> RELAY["alldare-alert-twilio\n(Webhook Relay Container)"]
     
     subgraph FanOut ["Parallel Carrier Fan-Out"]
         RELAY -->|"POST /Messages.json"| TW1["Twilio API -> Primary Phone (+1555...)"]
@@ -83,23 +83,77 @@ flowchart LR
 ```
 
 ### Fan-Out Mechanism
-1. Alertmanager makes **one** internal HTTP POST request to the local forwarder: `http://alert-twilio:8096/alert`.
+1. Alertmanager makes an internal HTTP POST request to the local forwarder: `http://alert-twilio:8096/alert`.
 2. The forwarder parses the payload, renders a concise 140-character SMS text (e.g. `[CRITICAL] Alldare Outage: HTTP 5xx rate > 1% (current: 2.8%). Check gateway & auth logs immediately.`), and reads the comma-separated target list:
    ```env
    ALERT_PHONE_TO=+15551110001,+15551110002
    ```
 3. The forwarder dispatches parallel asynchronous calls to Twilio's REST API (`POST /2010-04-01/Accounts/{AccountSid}/Messages.json`).
-4. Every team member receives the SMS alert within seconds on their native handset messaging app.
+4. Every on-call engineer receives the SMS alert within seconds on their native handset messaging app, while the Slack `#alerts-critical` channel captures the full diagnostic context for collaborative triage.
 
 ---
 
-## 4. Component Topology & Deployment Nodes
+## 4. Alertmanager Routing & Slack Channel Topology
+
+Alertmanager natively supports Slack incoming webhooks through its built-in `slack_configs` block.
+
+### Alertmanager Configuration (`alldare-infrastructure/monitoring/alertmanager.yml`)
+```yaml
+global:
+  resolve_timeout: 5m
+  slack_api_url: "${SLACK_WEBHOOK_URL}"
+
+route:
+  group_by: ['alertname', 'service']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: 'slack-warnings'
+  routes:
+    # Route critical Sev-1 alerts to both Slack #alerts-critical and Twilio SMS
+    - match:
+        severity: critical
+      receiver: 'sms-and-slack-critical'
+
+receivers:
+  # Tier 1: Warning & Informational Alerts
+  - name: 'slack-warnings'
+    slack_configs:
+      - channel: '#alerts-warnings'
+        send_resolved: true
+        color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'
+        title: '[{{ .Status | toUpper }}] {{ .CommonAnnotations.summary }}'
+        text: >-
+          *Description:* {{ .CommonAnnotations.description }}
+          *Service:* `{{ .CommonLabels.service }}`
+          *Severity:* `{{ .CommonLabels.severity }}`
+
+  # Tier 2: Sev-1 Critical Outages
+  - name: 'sms-and-slack-critical'
+    slack_configs:
+      - channel: '#alerts-critical'
+        send_resolved: true
+        color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+        title: '🚨 [CRITICAL OUTAGE] {{ .CommonAnnotations.summary }}'
+        text: >-
+          <!channel> *IMMEDIATE INTERVENTION REQUIRED*
+          *Description:* {{ .CommonAnnotations.description }}
+          *Service:* `{{ .CommonLabels.service }}`
+          *Started:* {{ .StartsAt }}
+    webhook_configs:
+      - url: "http://alert-twilio:8096/alert"
+        send_resolved: false
+```
+
+---
+
+## 5. Component Topology & Deployment Nodes
 
 Following the platform's **Dual-Droplet Private VPC Topology** ([`admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md)), monitoring components are isolated to prevent monitoring failure during platform overload:
 
 ### Droplet B (Air-Gapped Operations Node)
 * **Prometheus:** Scrapes Droplet A metrics across the private VPC network (`10.106.0.0/16`). If Droplet A experiences high CPU or memory thrashing, Droplet B continues monitoring unaffected.
-* **Alertmanager:** Evaluates rules, dedupes alerts, and enforces suppression/inhibition logic.
+* **Alertmanager:** Evaluates rules, dedupes alerts, dispatches Slack webhooks, and enforces suppression/inhibition logic.
 * **`alert-twilio` (Relay Container):** Lightweight Python/FastAPI forwarder (~25MB RAM) that accepts Alertmanager webhooks and triggers Twilio API calls.
 * **Grafana:** Dashboards and historical visual reporting, accessible exclusively via the Tailscale WireGuard mesh (`tailscale0`).
 
@@ -110,7 +164,7 @@ Following the platform's **Dual-Droplet Private VPC Topology** ([`admin_droplet_
 
 ---
 
-## 5. Noise Suppression & Inhibition Rules
+## 6. Noise Suppression & Inhibition Rules
 
 To prevent cascading alert storms (e.g. receiving 40 individual microservice failure texts when the edge gateway reboots), Alertmanager enforces **Inhibition Rules**:
 
@@ -133,17 +187,18 @@ inhibit_rules:
 
 ---
 
-## 6. Implementation Checklist & Verification
+## 7. Implementation Checklist & Verification
 
 When executing this plan:
 
-- [ ] **Phase 1: Local Verification Harness**
+- [ ] **Phase 1: Slack Workspace & Webhook Setup**
+  - Create free Slack workspace (e.g. `alldare-ops.slack.com`).
+  - Create channels: `#alerts-warnings` and `#alerts-critical`.
+  - Install Slack's "Incoming WebHooks" integration and export `SLACK_WEBHOOK_URL` in `.env`.
+- [ ] **Phase 2: Local Verification Harness**
   - Add Prometheus, Alertmanager, and `alert-twilio` to [`alldare-infrastructure/local-infrastructure/docker-compose.yml`](file:///home/ben/Projects/alldare/alldare-infrastructure/local-infrastructure/docker-compose.yml).
   - Point `alert-twilio`'s Twilio endpoint to [`alldare-sms-mock:8095`](file:///home/ben/Projects/alldare/alldare-sms-mock) to test SMS fan-out locally with zero carrier costs.
-  - Trigger simulated 5xx errors and container restart failures to verify end-to-end receipt in mock logs.
-- [ ] **Phase 2: SMTP Email Delivery Configuration**
-  - Provision production SMTP credentials (e.g., Amazon SES, Postmark, SendGrid, or Google Workspace SMTP relay).
-  - Verify TLS handshake and delivery to `ALERT_EMAIL_TO`.
+  - Trigger simulated 5xx errors and verify receipt in both Slack test channels and WireMock SMS journal.
 - [ ] **Phase 3: Production Deployment to Droplet B**
   - Integrate Prometheus and Alertmanager into [`alldare-infrastructure/droplet-b-admin/docker-compose.prod.yml`](file:///home/ben/Projects/alldare/alldare-infrastructure/droplet-b-admin/docker-compose.prod.yml).
   - Verify VPC private network scrape endpoints between Droplet B and Droplet A.
@@ -151,8 +206,7 @@ When executing this plan:
 
 ---
 
-## 7. Open Architectural Decisions for Review
+## 8. Open Architectural Decisions for Review
 
-1. **SMTP Provider Selection:** Choose preferred transactional SMTP provider (Amazon SES at $0.10/1000 emails, Postmark, SendGrid, or existing domain mail server).
-2. **On-Call Schedule vs Broadcast:** Confirm whether all critical alerts should always broadcast to all registered phone numbers simultaneously, or if a calendar rotation is desired in the future.
-3. **SMS Monthly Safety Ceiling:** Configure an account spend limit on Twilio ($5.00/mo cap) to prevent accidental carrier charges if a broken alert rule loops.
+1. **Slack Notification Density:** Confirm whether warnings (`InboundHeaderSpoofSpike`, `FailedLoginSpike`) should notify with desktop/mobile sound, or remain silent badges to prevent interruptions during focused development.
+2. **Twilio Monthly Spend Cap:** Configure an account spend ceiling on Twilio ($5.00/mo) to guarantee that alert loops cannot run up carrier costs.
