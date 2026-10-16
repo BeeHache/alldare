@@ -70,6 +70,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **Operations, Security & Audits (`./docs/operations/`)**:
   - **`./docs/operations/pre_launch_checklist.md`**: Master Pre-Public Launch Security & Operational Checklist.
   - **`./docs/operations/platform_review_2026_10_01.md`**: Comprehensive Security & Architecture Audit Report.
+  - **`./docs/operations/incident_alerting_and_notification_plan.md`**: Master Incident Alerting & Notification Strategy Plan (Direct Email & Twilio SMS fan-out).
 
 #### Shared Foundations & Infrastructure
 - **`./alldare-parent-stateless`**: Base parent POM containing shared Java 25 / Spring Boot 4.x configurations, build plugins, linting standards, and non-DB dependency management. Enforces the platform $\ge 80\%$ JaCoCo test coverage verification check.
