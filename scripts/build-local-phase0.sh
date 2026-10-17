@@ -47,6 +47,10 @@ echo ""
 echo "=========================================================="
 echo "🐳 Packaging Phase 0.1 Local Docker Containers"
 echo "=========================================================="
+echo "📦 Building simulated cloud infrastructure (local-infrastructure)..."
+docker compose -f alldare-infrastructure/local-infrastructure/docker-compose.yml build
+
+echo "📦 Building core platform services (droplet-a-core)..."
 docker compose -f alldare-infrastructure/droplet-a-core/docker-compose.local.yml build
 
 echo ""
