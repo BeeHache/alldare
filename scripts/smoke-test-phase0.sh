@@ -1142,6 +1142,22 @@ else
     record_fail "Backing Stores & Reliability Hardening" "Script $DB_VALKEY_SCRIPT not found or not executable"
 fi
 
+# ==============================================================================
+print_header "13. S3 Storage Security & Lifecycle Verification"
+
+S3_SECURITY_SCRIPT="$WORKSPACE_ROOT/scripts/test-s3-storage-security.sh"
+if [ -x "$S3_SECURITY_SCRIPT" ]; then
+    S3_SECURITY_OUTPUT=$("$S3_SECURITY_SCRIPT" 2>&1)
+    S3_SECURITY_EXIT=$?
+    if [ "$S3_SECURITY_EXIT" -eq 0 ]; then
+        record_pass "S3 Storage Security & Lifecycle Rules" "All 7 verifications passed (public 200, private 403, presigned 200, tampering 403, ILM 1-day)"
+    else
+        record_fail "S3 Storage Security & Lifecycle Rules" "Check failed: $(echo "$S3_SECURITY_OUTPUT" | grep -E "\[ERROR\]" | head -n1)"
+    fi
+else
+    record_fail "S3 Storage Security & Lifecycle Rules" "Script $S3_SECURITY_SCRIPT not found or not executable"
+fi
+
 # Execute Automated Teardown & Database Cleanup
 cleanup
 
