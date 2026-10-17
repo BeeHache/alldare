@@ -1158,6 +1158,22 @@ else
     record_fail "S3 Storage Security & Lifecycle Rules" "Script $S3_SECURITY_SCRIPT not found or not executable"
 fi
 
+# ==============================================================================
+print_header "14. Audit Trail Storage & 90-Day Retention Verification"
+
+AUDIT_RETENTION_SCRIPT="$WORKSPACE_ROOT/scripts/test-audit-trail-retention.sh"
+if [ -x "$AUDIT_RETENTION_SCRIPT" ]; then
+    AUDIT_RETENTION_OUTPUT=$("$AUDIT_RETENTION_SCRIPT" 2>&1)
+    AUDIT_RETENTION_EXIT=$?
+    if [ "$AUDIT_RETENTION_EXIT" -eq 0 ]; then
+        record_pass "Audit Trail Storage & 90-Day Retention" "All 6 verifications passed (Loki compactor, 2160h limit, Vector 90d label, host logrotate)"
+    else
+        record_fail "Audit Trail Storage & 90-Day Retention" "Check failed: $(echo "$AUDIT_RETENTION_OUTPUT" | grep -E "\[ERROR\]" | head -n1)"
+    fi
+else
+    record_fail "Audit Trail Storage & 90-Day Retention" "Script $AUDIT_RETENTION_SCRIPT not found or not executable"
+fi
+
 # Execute Automated Teardown & Database Cleanup
 cleanup
 
