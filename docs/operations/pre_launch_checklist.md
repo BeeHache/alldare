@@ -139,10 +139,17 @@
     - Made stream length boundary configurable via `alldare.outbox.stream-max-len` (default 10,000).
     - Verified via `ChronicleOutboxFlusherTest` and `GlideStreamConsumerTest` with 100% test pass rate and $\ge 80\%$ JaCoCo coverage (PR BeeHache/alldare-common-stateful#4).
   - **Status:** Verified via `scripts/test-db-valkey-hardening.sh` and integrated into `scripts/smoke-test-phase0.sh` (PR BeeHache/alldare-infrastructure#6, PR BeeHache/alldare-common-stateful#4).
-- [ ] **DO Spaces S3 Storage Security**
+- [x] **DO Spaces S3 Storage Security** *(Completed)*
   - **Description:**
     - Verify private bucket permissions (`private/{authorId}/*` accessible only via presigned URLs).
     - Enable S3 bucket lifecycle rules for temporary asset cleanup.
+  - **Action:**
+    - Enforced zero-trust bucket permissions: root bucket default private, with anonymous read granted strictly to `public/*` prefix.
+    - Verified `StorageService` in `alldare-media` separates storage into `public/{authorId}/*` and `private/{authorId}/*`, issuing time-bounded AWS SigV4 presigned URLs with access control checks.
+    - Added automated S3 bucket lifecycle management (ILM) in `alldare-infrastructure` (`local-infrastructure/configs/minio/lifecycle-rules.json`) purging `temp/` objects after 24 hours (1 day) and mounted into `minio-init` for both `alldare-media` and `posts` buckets (PR BeeHache/alldare-infrastructure#10).
+    - Authored production DigitalOcean Spaces security & lifecycle configuration script (`alldare-infrastructure/scripts/configure-do-spaces.sh`) automating bucket ACL, CORS, and S3 lifecycle API application.
+    - Authored automated test suite `scripts/test-s3-storage-security.sh` verifying anonymous public access (`200 OK`), anonymous private denial (`403 Forbidden`), authorized presigned URL download (`200 OK`), tampered signature rejection (`403 Forbidden`), and active ILM rules.
+  - **Status:** Verified via `scripts/test-s3-storage-security.sh` and integrated into `scripts/smoke-test-phase0.sh` (PR BeeHache/alldare-infrastructure#10).
 
 ---
 
