@@ -148,11 +148,22 @@
 
 ## 5. Observability, Alerting & Incident Response
 
-- [ ] **Security Incident Alerting (Grafana / Alertmanager)**
-  - **Description:** Real-time Slack / Discord / PagerDuty alerts configured for:
+- [x] **Security Incident Alerting (Grafana / Alertmanager)** *(Completed)*
+  - **Description:** Real-time Slack webhooks (#alerts-warnings silent badges, #alerts-critical) and parallel emergency carrier SMS via `alert-twilio`:
     - Inbound header spoofing probe rate $> 10/\text{min}$.
     - HTTP 5xx error rate $> 1\%$.
     - Failed login spike $> 50/\text{min}$.
     - Container OOM / restart events.
+    - Database connection pool exhaustion alerts.
+  - **Action:**
+    - Authored and approved the Master Incident Alerting & Notification Strategy Plan (`docs/operations/incident_alerting_and_notification_plan.md`).
+    - Implemented `alert-twilio` relay microservice (`alldare-infrastructure/monitoring/alert-twilio/`) in Python 3.12/FastAPI with parallel async carrier fan-out, length bounding (160 chars), non-root container security, and unit tests (`pytest`).
+    - Configured `alldare-infrastructure/monitoring/alertmanager.yml` with two-tier notification routing, noise suppression, 30s alert grouping, and inhibition rules to prevent alert storms.
+    - Implemented `alldare-infrastructure/monitoring/rules/platform_alerts.yml` covering all 8 platform alerts (warning & Sev-1 critical) and `alldare-infrastructure/monitoring/prometheus.yml`.
+    - Integrated `nginx-lua-prometheus` exporter and `/metrics` endpoint in `alldare-gateway` with security spoof attempt counters and IP restriction allowlisting (PR BeeHache/alldare-gateway#9).
+    - Integrated `micrometer-registry-prometheus` into `alldare-common-stateful` and `alldare-api` (PR BeeHache/alldare-common-stateful#6, PR BeeHache/alldare-api#6).
+    - Orchestrated `alert-twilio`, `alertmanager`, and `prometheus` in `local-infrastructure/docker-compose.yml` and `droplet-b-admin/docker-compose.prod.yml` (PR BeeHache/alldare-infrastructure#9).
+  - **Status:** Verified via `scripts/test-incident-alerting.sh` validating promtool/amtool configs, unit tests, and parallel multi-recipient SMS fan-out recorded in `alldare-sms-mock:8095` WireMock journal.
 - [ ] **Audit Trail Storage**
   - **Description:** Security event logs retained for a minimum of 90 days for forensic readiness and compliance.
+
