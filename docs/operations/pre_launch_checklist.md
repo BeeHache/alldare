@@ -171,6 +171,13 @@
     - Integrated `micrometer-registry-prometheus` into `alldare-common-stateful` and `alldare-api` (PR BeeHache/alldare-common-stateful#6, PR BeeHache/alldare-api#6).
     - Orchestrated `alert-twilio`, `alertmanager`, and `prometheus` in `local-infrastructure/docker-compose.yml` and `droplet-b-admin/docker-compose.prod.yml` (PR BeeHache/alldare-infrastructure#9).
   - **Status:** Verified via `scripts/test-incident-alerting.sh` validating promtool/amtool configs, unit tests, and parallel multi-recipient SMS fan-out recorded in `alldare-sms-mock:8095` WireMock journal.
-- [ ] **Audit Trail Storage**
+- [x] **Audit Trail Storage** *(Completed)*
   - **Description:** Security event logs retained for a minimum of 90 days for forensic readiness and compliance.
+  - **Action:**
+    - Configured Grafana Loki storage engine with `compactor` enabled (`retention_enabled: true`, `delete_request_store: filesystem`) and 90-day retention ceiling (`limits_config.retention_period: 2160h`) in `alldare-infrastructure/local-infrastructure/configs/loki-config.yaml` (PR BeeHache/alldare-infrastructure#11).
+    - Enriched Vector log ingestion pipeline (`local-infrastructure/configs/vector.yaml`) with security audit tagging (`.audit_retention = "90d"`) and indexed label forwarding to Loki.
+    - Authored host-level Docker daemon logrotate policy (`alldare-infrastructure/monitoring/logrotate/alldare-audit.conf`) enforcing daily rotation and 90 preserved compressed archives (`rotate 90`, `daily`, `compress`, `copytruncate`).
+    - Published Master Audit Trail Storage & Retention Strategy (`alldare-infrastructure/monitoring/audit_trail_strategy.md`) establishing forensic event taxonomy, log immutability, and zero-knowledge privacy rules.
+    - Authored automated verification test suite `scripts/test-audit-trail-retention.sh` validating Loki retention parameters, compactor state, Vector tags, and host logrotate directives.
+  - **Status:** Verified via `scripts/test-audit-trail-retention.sh` and integrated into `scripts/smoke-test-phase0.sh` (PR BeeHache/alldare-infrastructure#11).
 
