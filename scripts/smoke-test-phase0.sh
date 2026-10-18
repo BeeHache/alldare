@@ -1188,6 +1188,7 @@ if [ -x "$ROLLBACK_SCRIPT" ]; then
     fi
 else
     record_fail "Rollback & Disaster Recovery" "Script $ROLLBACK_SCRIPT not found or not executable"
+fi
 
 # Execute Automated Teardown & Database Cleanup
 cleanup
