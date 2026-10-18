@@ -119,14 +119,20 @@ flowchart TD
 ---
 
 ### Phase 5: Container Orchestration & Service Startup
-1. **Deploy Production Compose Stack:**
+1. **Execute Pre-Migration Cluster Snapshot:**
+   - Before launching or updating containers that execute Flyway database migrations:
+     ```bash
+     cd /opt/alldare/alldare-infrastructure/scripts
+     ./backup-db.sh cluster
+     ```
+2. **Deploy Production Compose Stack:**
    - Checkout repository code on Droplet A under `/opt/alldare/alldare-infrastructure`.
    - Launch backing stores and core services:
      ```bash
      cd /opt/alldare/alldare-infrastructure/droplet-a-core
      docker compose -f docker-compose.prod.yml up -d
      ```
-2. **Database Schema Migration:**
+3. **Database Schema Migration & Health Verification:**
    - Microservices initialize Flyway migrations automatically upon startup.
    - Verify all service health endpoints report `UP`:
      ```bash
@@ -140,9 +146,10 @@ flowchart TD
    - `curl -I https://alldare.online/health` $\rightarrow$ `HTTP/2 200`.
    - Test non-Cloudflare direct IP bypass: `curl -I http://<DROPLET_IP>:80/` $\rightarrow$ Connection timeout / UFW dropped.
 2. **Execute Full Smoke Test Suite:**
-   - Execute [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) against the production domain to verify all 14 operational checks:
+   - Execute [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) against the production domain to verify all 15 operational checks:
      - Auth token issuance & JWKS rotation
      - Post creation, syndication, and timelines
      - Audio/video transcoding and MinIO/Spaces upload
      - S3 presigned URL authorization and tamper resistance
      - Incident alerting & 90-day audit trail configuration
+     - Rollback, disaster recovery, and selective table restoration drills
