@@ -258,9 +258,10 @@ Administrative workflows, financial operations, and content moderation are compl
 | **DigitalOcean Private VPC** | 10 Gbps Private Subnet (`10.106.0.0/16`) | **$0.00** |
 | **Cloudflare Edge CDN & WAF** | Free Plan (DDoS shield, SSL, edge caching) | **$0.00** |
 | **Tailscale Zero-Trust Mesh** | Free Tier (Up to 3 users + 100 devices) | **$0.00** |
-| **Total Monthly Infrastructure Cost** | | **~$80.00 / month** |
+| **Staging Environment (Ephemeral)** | Golden Snapshot storage (~10–20 GB @ $0.06/GB/mo) + on-demand run | **~$0.60 – $1.20 / month** |
+| **Total Monthly Infrastructure Cost** | | **~$80.60 – $81.20 / month** |
 
-*(Single-Droplet alternative without separate admin node: **$68.00 / month**).*
+*(Single-Droplet alternative without separate admin node: **$68.60 / month**).*
 
 ---
 
@@ -273,6 +274,16 @@ Accounting for Stripe payment processing fees (2.9% + $0.30 per transaction):
 | **`Creator Pro`** *(Podcasters / Creators)* | **$14.99 / mo** | **$14.26 / mo** | **6 subscribers** ($85.56 net) |
 | **`Alldare+`** *(Ad-Free Listeners)* | **$4.99 / mo** | **$4.55 / mo** | **18 subscribers** ($81.90 net) |
 | **Mixed Model** | Both tiers | Blended | **3 Creator Pro + 9 Alldare+ = 12 subscribers** ($83.73 net) |
+
+---
+
+### 6.3 Staging Strategy: Ephemeral Snapshot & Destroy Economics
+
+DigitalOcean bills the full hourly/monthly rate for powered-off Droplets ($48/mo) because virtual CPU, RAM, and SSD storage remain reserved.
+To eliminate non-production compute waste while maintaining strict 1:1 production parity:
+- **Inactive State:** The Staging Droplet is **destroyed** when not in active use. Its state, Docker images, and configurations are preserved in an immutable DigitalOcean Block Snapshot (`alldare-staging-golden-vX`) costing **$0.06/GB/mo (~$0.60–$1.20/mo)**.
+- **Active Testing State:** When pre-production validation is required, a Droplet is created from the snapshot in **< 2 minutes** at **$0.071/hr** (`s-4vcpu-8gb`) or **$0.036/hr** (`s-2vcpu-4gb`).
+- **Post-Test Teardown:** Once [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) passes and changes are promoted to production, the staging Droplet is destroyed, immediately stopping compute billing. Full operational procedures are detailed in [Phase 7 of the Cloud Provisioning Runbook](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md#phase-7-ephemeral-staging-environment-operations-snapshot--destroy-runbook).
 
 ---
 

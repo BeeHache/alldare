@@ -58,6 +58,9 @@ flowchart TB
 | **Option B: DigitalOcean Kubernetes (Target Scale)** | **2–3 Worker Node DOKS Cluster** (`s-2vcpu-4gb`). StatefulSets for Apache Kvrocks, Valkey & ClickHouse + Nginx Ingress + DO Managed Postgres. | **~$68 – $92 / month** | **Target for Scale Phase.** Java microservices pool RAM dynamically across cluster nodes. Native gRPC pod-to-pod DNS and auto-scaling. |
 | **Option A: App Platform (PaaS) + Droplet** | 10 App Platform PaaS service containers + separate Droplet for non-HTTP stateful stores (Kvrocks, Valkey & ClickHouse). | **~$94 – $164 / month** | Not selected. Higher cost; rigid 512MB per-container limit creates JVM OOM risk. Hybrid management complexity. |
 
+> [!TIP]
+> **Ephemeral Staging Environment (Snapshot & Destroy):** Staging runs on an on-demand Droplet provisioned from an immutable golden snapshot (`alldare-staging-golden-vX`) and destroyed immediately after pre-release verification. This preserves 1:1 production parity while dropping staging compute costs from $48.00/mo to **~$0.60–$1.20/mo** in snapshot storage. See [Phase 7 of the Cloud Provisioning Runbook](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md#phase-7-ephemeral-staging-environment-operations-snapshot--destroy-runbook).
+
 ---
 
 ### 2.2 Backing Store Architecture
