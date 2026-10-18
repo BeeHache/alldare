@@ -1174,6 +1174,21 @@ else
     record_fail "Audit Trail Storage & 90-Day Retention" "Script $AUDIT_RETENTION_SCRIPT not found or not executable"
 fi
 
+# ==============================================================================
+print_header "15. Rollback & Disaster Recovery Verification"
+
+ROLLBACK_SCRIPT="$WORKSPACE_ROOT/scripts/test-rollback-and-restore.sh"
+if [ -x "$ROLLBACK_SCRIPT" ]; then
+    ROLLBACK_OUTPUT=$("$ROLLBACK_SCRIPT" 2>&1)
+    ROLLBACK_EXIT=$?
+    if [ "$ROLLBACK_EXIT" -eq 0 ]; then
+        record_pass "Rollback & Disaster Recovery" "All 5 verifications passed (dynamic drill DB, snapshot backup, corruption, restore, integrity)"
+    else
+        record_fail "Rollback & Disaster Recovery" "Check failed: $(echo "$ROLLBACK_OUTPUT" | grep -E "\[ERROR\]" | head -n1)"
+    fi
+else
+    record_fail "Rollback & Disaster Recovery" "Script $ROLLBACK_SCRIPT not found or not executable"
+
 # Execute Automated Teardown & Database Cleanup
 cleanup
 
