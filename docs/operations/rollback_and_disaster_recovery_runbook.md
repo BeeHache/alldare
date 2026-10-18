@@ -137,13 +137,45 @@ flowchart TD
 
 ---
 
-## 4. Flyway Database Forward-Compatibility Standards
+## 4. Flyway Database Forward-Compatibility & Destructive Safety Standards
+
+### Expand / Contract Pattern (Zero-Downtime Code Rollbacks)
 To prevent database migrations from blocking service rollbacks, all schema changes **must** adhere to the **Expand/Contract Pattern**:
 1. **Never rename or drop columns in the same release that updates code.**
 2. **Phase 1 (Expand):** Add new column as `NULLABLE` (or with safe default). Deploy service that writes to both old and new columns.
 3. **Phase 2 (Migrate):** Backfill historical data asynchronously.
-4. **Phase 3 (Contract):** Once all microservices are upgraded and verified, drop the old column in a subsequent release.
+4. **Phase 3 (Contract):** Once all microservices are upgraded and verified, retire the old column in a subsequent release.
 *This guarantees that rolling back a service container to a previous image version never encounters missing database columns or constraint violations.*
+
+### Archive-Before-Drop Standard (Zero-Data-Loss Schema Deletion)
+In production, Flyway backout/undo scripts cannot bring back destroyed data (re-adding a dropped column only fills it with `NULL`s).
+Therefore, **raw `DROP TABLE` or `DROP COLUMN` statements are strictly prohibited** in Flyway migrations:
+- **Retiring a column:** Rename the column using the `_archive_` prefix:
+  ```sql
+  ALTER TABLE accounts RENAME COLUMN legacy_phone TO _archive_202610_legacy_phone;
+  ```
+  *If a rollback is required, an automated migration simply renames it back with 0 data loss.*
+- **Retiring a table:** Rename the table with the archive timestamp:
+  ```sql
+  ALTER TABLE old_orders RENAME TO _archive_old_orders_202610;
+  ```
+- **Lifecycle & Retention:** Archived tables and columns must remain physically on disk for at least **90 days** before a scheduled cleanup migration drops them permanently.
+
+### Automated Pre-Migration Deployment Snapshots
+Before any deployment that contains pending Flyway migrations is booted, an automated snapshot must be taken:
+```bash
+/opt/alldare/alldare-infrastructure/scripts/backup-db.sh cluster
+```
+If container health checks fail post-deployment, the database can be immediately recovered to the pre-deployment state.
+
+### Selective Table Restore Procedure (`restore-table.sh`)
+If a catastrophic migration destroys or corrupts a specific table, performing a full database restore wipes out all concurrent live user activity (posts, payments, comments) across other tables.
+Instead, execute a **Selective Table Restore**:
+```bash
+cd /opt/alldare/alldare-infrastructure/scripts
+./restore-table.sh ../backups/backup_cluster_20261018_120000.sql <table_name> <target_database>
+```
+*The script provisions an isolated temporary recovery database, extracts only the specified table via `pg_dump`, streams it into the target database, validates row counts, and drops the temporary database.*
 
 ---
 

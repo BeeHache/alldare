@@ -1182,7 +1182,7 @@ if [ -x "$ROLLBACK_SCRIPT" ]; then
     ROLLBACK_OUTPUT=$("$ROLLBACK_SCRIPT" 2>&1)
     ROLLBACK_EXIT=$?
     if [ "$ROLLBACK_EXIT" -eq 0 ]; then
-        record_pass "Rollback & Disaster Recovery" "All 5 verifications passed (dynamic drill DB, snapshot backup, corruption, restore, integrity)"
+        record_pass "Rollback & Disaster Recovery" "All checks passed (drill DB, snapshot backup, full restore, and selective table recovery)"
     else
         record_fail "Rollback & Disaster Recovery" "Check failed: $(echo "$ROLLBACK_OUTPUT" | grep -E "\[ERROR\]" | head -n1)"
     fi

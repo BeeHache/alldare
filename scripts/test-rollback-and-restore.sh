@@ -152,6 +152,48 @@ else
     fail "Data verification failed: Restored count=$RESTORED_COUNT (expected 10), Corrupted count=$CORRUPTED_FOUND (expected 0)"
 fi
 
+# ------------------------------------------------------------------------------
+# STEP 6: Selective Table Restore Drill (Destructive Migration Recovery)
+# ------------------------------------------------------------------------------
+RESTORE_TABLE_SCRIPT="${INFRA_DIR}/scripts/restore-table.sh"
+if [ ! -x "$RESTORE_TABLE_SCRIPT" ]; then
+    fail "Selective restore script '$RESTORE_TABLE_SCRIPT' not found or not executable."
+fi
+
+log_info "Step 6: Seeding secondary table 'drill_secondary_table' and capturing snapshot..."
+docker exec "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DRILL_DB" -c "
+    CREATE TABLE drill_secondary_table (
+        id SERIAL PRIMARY KEY,
+        label VARCHAR(64) NOT NULL,
+        priority INT NOT NULL
+    );
+    INSERT INTO drill_secondary_table (label, priority)
+    SELECT 'item_' || i, i * 10
+    FROM generate_series(1, 5) AS i;
+" >/dev/null
+
+BACKUP_OUTPUT_2=$("$BACKUP_SCRIPT" "$DRILL_DB")
+BACKUP_FILE_2=$(echo "$BACKUP_OUTPUT_2" | grep -oE "/.*backup_${DRILL_DB}_[0-9_]+\.sql")
+
+log_info "Step 7: Simulating accidental destructive DROP TABLE on 'drill_secondary_table'..."
+docker exec "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DRILL_DB" -c "
+    DROP TABLE drill_secondary_table;
+    INSERT INTO drill_records (token, amount) VALUES ('token_live_concurrent', 123.45);
+" >/dev/null
+
+log_info "Step 8: Executing selective restore of 'drill_secondary_table' via restore-table.sh..."
+"$RESTORE_TABLE_SCRIPT" "$BACKUP_FILE_2" "drill_secondary_table" "$DRILL_DB" >/dev/null
+
+log_info "Step 9: Verifying selective restore integrity and concurrent table preservation..."
+SEC_RESTORED_COUNT=$(docker exec "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DRILL_DB" -tAc "SELECT count(*) FROM drill_secondary_table;")
+PRIMARY_CONCURRENT_COUNT=$(docker exec "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DRILL_DB" -tAc "SELECT count(*) FROM drill_records WHERE token = 'token_live_concurrent';")
+
+if [ "$SEC_RESTORED_COUNT" -eq 5 ] && [ "$PRIMARY_CONCURRENT_COUNT" -eq 1 ]; then
+    log_success "Selective restore verified: 'drill_secondary_table' recreated (5 rows), concurrent data intact."
+else
+    fail "Selective restore failed: secondary count=$SEC_RESTORED_COUNT (expected 5), concurrent count=$PRIMARY_CONCURRENT_COUNT (expected 1)"
+fi
+
 echo -e "${BOLD}====================================================================${NC}"
-echo -e "${GREEN}${BOLD} SUCCESS: All Rollback & Disaster Recovery checks passed!           ${NC}"
+echo -e "${GREEN}${BOLD} SUCCESS: All Rollback & Selective Restore checks passed!           ${NC}"
 echo -e "${BOLD}====================================================================${NC}"

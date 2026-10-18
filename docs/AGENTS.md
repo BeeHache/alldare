@@ -47,7 +47,7 @@ The Alldare documentation suite is organized into five specialized domain folder
 | :--- | :--- |
 | **`[pre_launch_checklist.md](file:///home/ben/Projects/alldare/docs/operations/pre_launch_checklist.md)`** | **Master Pre-Launch Security & Operational Checklist.** Edge spoof detection, JWT 4096-bit key rotation, CORS/CSP enforcement, rate limiting, and DAST scans. |
 | **`[platform_review_2026_10_01.md](file:///home/ben/Projects/alldare/docs/operations/platform_review_2026_10_01.md)`** | **Comprehensive Platform Audit Report (Oct 2026).** Detailed catalog of 61 security, architectural, and configuration findings across all repositories. |
-| **`[rollback_and_disaster_recovery_runbook.md](file:///home/ben/Projects/alldare/docs/operations/rollback_and_disaster_recovery_runbook.md)`** | **Master Rollback & Disaster Recovery Runbook.** 5-Tier recovery matrix, Unleash kill-switches, container image rollbacks, database PITR, and postmortem protocol. |
+| **`[rollback_and_disaster_recovery_runbook.md](file:///home/ben/Projects/alldare/docs/operations/rollback_and_disaster_recovery_runbook.md)`** | **Master Rollback & Disaster Recovery Runbook.** 5-Tier recovery matrix, Unleash kill-switches, container rollbacks, database PITR, Archive-Before-Drop standards, selective table recovery (`restore-table.sh`), and postmortem protocol. |
 
 ---
 
