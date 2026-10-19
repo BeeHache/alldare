@@ -291,25 +291,26 @@ To eliminate non-production compute waste while maintaining strict 1:1 productio
 
 ```mermaid
 flowchart LR
-    Phase1["Phase 1: Launch and Validation ($80-$92/mo, 0-1,000 Users)"]
-    Phase2["Phase 2: Creator Growth ($150-$320/mo, 1,000-50,000 Users)"]
-    Phase3["Phase 3 and 4: Hyper-Scale Kubernetes ($450-$1,200/mo, 50,000+ Users)"]
+    Phase1["Phase 1: Launch & Validation ($80-$92/mo, 0-1,000 Users)<br/>Single Droplet Compose (Lean MVP)"]
+    Phase2["Phase 2: Creator Growth ($150-$320/mo, 1,000-50,000 Users)<br/>Multi-Node Docker Swarm Cluster"]
+    Phase3["Phase 3 & 4: Hyper-Scale Kubernetes ($450-$1,200/mo, 50,000+ Users)<br/>DigitalOcean Kubernetes (DOKS)"]
 
-    Phase1 -->|Vertical Scaling and Overage| Phase2
-    Phase2 -->|Container Clustering| Phase3
+    Phase1 -->|Docker Swarm Transition| Phase2
+    Phase2 -->|Kubernetes Migration| Phase3
 ```
 
 1. **Phase 1: Launch & Validation (Months 1–3, 0–1,000 Users) — ~$80–$92 / mo:**
-   * Launch Dual-Droplet VPC Docker Compose setup.
+   * Launch Dual-Droplet VPC Docker Compose setup (Droplet A Public Platform + Droplet B Air-Gapped Admin).
    * Verify open RSS syndication across Apple Podcasts, Spotify, and Amazon Music.
    * Maintain real-time container health and system telemetry.
-2. **Phase 2: Creator Growth & E-Commerce (Months 4–8, 1,000–50,000 Users) — ~$150–$320 / mo:**
-   * Scale Droplet A vertically to 8 vCPU / 16 GB RAM ($96/mo).
-   * Upgrade Managed Postgres to 4 GB RAM ($60/mo).
-   * Introduce [`alldare-financial`](file:///home/ben/Projects/alldare/alldare-financial) (Stripe Connect Express payouts) and [`alldare-commerce`](file:///home/ben/Projects/alldare/alldare-commerce).
+2. **Phase 2: Creator Growth & Docker Swarm Cluster (Months 4–8, 1,000–50,000 Users) — ~$150–$320 / mo:**
+   * **Docker Swarm Clustering Transition:** Transition from single-node Docker Compose to a multi-node **Docker Swarm cluster** (1 Manager Droplet + 1–2 Worker Droplets) in `alldare-vpc-nyc3`.
+   * **Zero-Downtime Rolling Updates:** Enables native `order: start-first` rolling updates, automated container self-healing, and Raft-encrypted secrets across multiple Droplets without the memory overhead or operational complexity of Kubernetes.
+   * **100% Compose Reuse:** Microservices reuse existing Docker images and Compose definitions via `docker stack deploy`, scaling stateless services (`replicas: 2+`) while pinning stateful local stores (ClickHouse, Apache Kvrocks) to the primary node via placement constraints.
+   * **Data & Feature Scale:** Upgrade Managed Postgres to 4 GB RAM ($60/mo). Introduce [`alldare-financial`](file:///home/ben/Projects/alldare/alldare-financial) (Stripe Connect Express payouts) and [`alldare-commerce`](file:///home/ben/Projects/alldare/alldare-commerce).
 3. **Phase 3 & 4: Hyper-Scale Kubernetes (Months 9+, 50,000–1,000,000+ Users) — ~$450–$1,200 / mo:**
-   * Zero-downtime migration from Docker Compose to **DigitalOcean Kubernetes (DOKS)**.
-   * Dynamic pod auto-scaling (HPA) for Java microservices based on CPU/memory pressure.
+   * Zero-downtime migration from Docker Swarm to **DigitalOcean Kubernetes (DOKS)**.
+   * Dynamic horizontal pod auto-scaling (HPA) for Java microservices based on CPU/memory pressure.
    * Standby HA failover replica for PostgreSQL and dedicated ClickHouse cluster nodes.
 
 ---

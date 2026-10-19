@@ -94,6 +94,10 @@ flowchart TD
 * **`alldare-financial`:** Automated Stripe Connect Express payouts, 60-day Retroactive Viral Escrow ledger, Net-12 Friday ACH wire reconciliation.
 * **`alldare-commerce`:** Dual Operating Model (Model A Shopify/WooCommerce sync + Model B MedusaJS / Shopizer headless storefronts with 95% creator payout).
 
+### 🌐 Infrastructure & Cluster Evolution
+* **Docker Swarm Clustering:** Transition from single-node Docker Compose to a 2–3 node **Docker Swarm cluster** (1 Manager + 1–2 Workers) in `alldare-vpc-nyc3`, providing true zero-downtime rolling deployments (`order: start-first`), automated container self-healing, and load-balanced routing mesh across Droplets without the operational overhead or 2GB/node RAM tax of Kubernetes.
+* **Database Sizing:** Upgrade DO Managed PostgreSQL 16 cluster to 4 GB RAM ($60/mo) with connection pool expansion.
+
 ### 🚀 Key Feature Launches
 1. **`Alldare Creator Pro` ($14.99/mo):** Deep ClickHouse analytics, retention heatmaps, priority GPU 4K 60fps queues, team RBAC seats.
 2. **60-Day Retroactive Viral Escrow:** Non-monetized viral creators automatically earn ad revenue held in escrow; disburse upon linking bank account.
