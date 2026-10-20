@@ -1,0 +1,122 @@
+name: Ephemeral Staging Lifecycle Manager
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Lifecycle action to perform'
+        required: true
+        type: choice
+        options:
+          - spin-up
+          - teardown
+          - snapshot
+      size:
+        description: 'Droplet size slug (only used for spin-up)'
+        required: false
+        default: 's-4vcpu-8gb-amd'
+        type: choice
+        options:
+          - s-4vcpu-8gb-amd
+          - s-2vcpu-4gb-amd
+          - s-1vcpu-2gb-amd
+
+concurrency:
+  group: staging-lifecycle
+  cancel-in-progress: false
+
+jobs:
+  lifecycle_action:
+    name: Manage Ephemeral Staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install doctl
+        uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DO_API_TOKEN }}
+
+      # ------------------------------------------------------------------------
+      # SPIN-UP ACTION
+      # ------------------------------------------------------------------------
+      - name: Spin Up Ephemeral Staging Droplet
+        if: ${{ inputs.action == 'spin-up' }}
+        run: |
+          echo "Checking if an active staging Droplet already exists..."
+          EXISTING_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="alldare-staging" {print $1}' || true)
+          if [ -n "$EXISTING_ID" ]; then
+            IP=$(doctl compute droplet get "$EXISTING_ID" --format PublicIPv4 --no-header)
+            echo "Staging Droplet already running with ID: $EXISTING_ID (IP: $IP)"
+            exit 0
+          fi
+
+          echo "Searching for latest golden snapshot..."
+          SNAPSHOT_ID=$(doctl compute snapshot list --format ID,Name --no-header | grep "alldare-staging-golden" | tail -n 1 | awk '{print $1}' || true)
+          
+          IMAGE="ubuntu-24-04-x64"
+          if [ -n "$SNAPSHOT_ID" ]; then
+            echo "Found golden snapshot ID: $SNAPSHOT_ID"
+            IMAGE="$SNAPSHOT_ID"
+          else
+            echo "No golden snapshot found. Launching clean base image: $IMAGE"
+          fi
+
+          SSH_KEY_ID=$(doctl compute ssh-key list --format ID --no-header | head -n 1 || true)
+          echo "Using SSH key ID: $SSH_KEY_ID"
+
+          VPC_UUID=$(doctl vpcs list --format ID,Name --no-header | grep "nyc3" | head -n 1 | awk '{print $1}')
+          echo "Using VPC: $VPC_UUID"
+
+          echo "Booting Droplet 'alldare-staging' (${{ inputs.size }} in nyc3)..."
+          doctl compute droplet create alldare-staging \
+            --region nyc3 \
+            --size "${{ inputs.size }}" \
+            --image "$IMAGE" \
+            --vpc-uuid "$VPC_UUID" \
+            --ssh-keys "$SSH_KEY_ID" \
+            --tag-names "alldare-staging,ephemeral" \
+            --wait
+
+          NEW_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="alldare-staging" {print $1}')
+          NEW_IP=$(doctl compute droplet get "$NEW_ID" --format PublicIPv4 --no-header)
+          echo "================================================================="
+          echo "🚀 Ephemeral Staging Droplet Booted Successfully!"
+          echo " Droplet ID:  $NEW_ID"
+          echo " Public IPv4: $NEW_IP"
+          echo "================================================================="
+          echo "Point staging.alldare.online to $NEW_IP or trigger 'Deploy Master to Staging'."
+
+      # ------------------------------------------------------------------------
+      # SNAPSHOT ACTION
+      # ------------------------------------------------------------------------
+      - name: Snapshot Ephemeral Staging Droplet
+        if: ${{ inputs.action == 'snapshot' }}
+        run: |
+          DROPLET_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="alldare-staging" {print $1}' || true)
+          if [ -z "$DROPLET_ID" ]; then
+            echo "ERROR: No droplet named 'alldare-staging' is currently running." >&2
+            exit 1
+          fi
+
+          SNAPSHOT_NAME="alldare-staging-golden-$(date +%Y%m%d%H%M)"
+          echo "Shutting down staging Droplet $DROPLET_ID for clean snapshot..."
+          doctl compute droplet-action shutdown "$DROPLET_ID" --wait
+
+          echo "Capturing golden snapshot '$SNAPSHOT_NAME'..."
+          doctl compute droplet-action snapshot "$DROPLET_ID" --snapshot-name "$SNAPSHOT_NAME" --wait
+          echo "✅ Golden snapshot captured: $SNAPSHOT_NAME"
+
+      # ------------------------------------------------------------------------
+      # TEARDOWN ACTION
+      # ------------------------------------------------------------------------
+      - name: Teardown & Destroy Ephemeral Staging Droplet
+        if: ${{ inputs.action == 'teardown' }}
+        run: |
+          DROPLET_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="alldare-staging" {print $1}' || true)
+          if [ -z "$DROPLET_ID" ]; then
+            echo "Staging Droplet is already destroyed. No compute billing is active."
+            exit 0
+          fi
+
+          echo "Destroying staging Droplet $DROPLET_ID to halt compute billing..."
+          doctl compute droplet delete "$DROPLET_ID" --force
+          echo "✅ Ephemeral staging Droplet destroyed. Compute billing stopped immediately."

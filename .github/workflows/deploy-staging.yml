@@ -1,0 +1,155 @@
+name: Deploy Master to Staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_ip:
+        description: 'Target Staging Droplet Public IP (leave blank to use STAGING_DROPLET_IP secret)'
+        required: false
+        type: string
+      run_smoke_tests:
+        description: 'Run automated smoke tests after deployment'
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: staging-deploy
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  POSTGRES_VPC_HOST: ${{ secrets.POSTGRES_VPC_HOST || '10.108.0.5' }}
+
+jobs:
+  deploy_staging:
+    name: Deploy to Ephemeral Staging Droplet
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Coordinator Repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Resolve Staging Host IP
+        id: resolve_host
+        run: |
+          TARGET_IP="${{ inputs.staging_ip }}"
+          if [ -z "$TARGET_IP" ]; then
+            TARGET_IP="${{ secrets.STAGING_DROPLET_IP }}"
+          fi
+          if [ -z "$TARGET_IP" ]; then
+            echo "ERROR: No staging Droplet IP provided. Specify via input or set STAGING_DROPLET_IP secret." >&2
+            exit 1
+          fi
+          echo "STAGING_HOST=${TARGET_IP}" >> "$GITHUB_ENV"
+          echo "Target Staging Droplet: ${TARGET_IP}"
+
+      - name: Configure SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "${{ env.STAGING_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Sync Infrastructure Configs to Staging Droplet
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "mkdir -p /opt/alldare/alldare-infrastructure/droplet-a-core/certs /opt/alldare/alldare-infrastructure/droplet-a-core/keys /opt/alldare/scripts"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/droplet-a-core/ "root@${{ env.STAGING_HOST }}:/opt/alldare/alldare-infrastructure/droplet-a-core/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/scripts/ "root@${{ env.STAGING_HOST }}:/opt/alldare/alldare-infrastructure/scripts/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" scripts/ "root@${{ env.STAGING_HOST }}:/opt/alldare/scripts/"
+
+      - name: Inject Staging Environment File (.env.staging)
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cat << 'EOF' > /opt/alldare/alldare-infrastructure/droplet-a-core/.env.staging
+          REGISTRY=ghcr.io/${OWNER}
+          IMAGE_TAG=latest
+
+          # Managed PostgreSQL 16 (Staging)
+          AUTH_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_auth?sslmode=require
+          AUTH_DB_USER=doadmin
+          AUTH_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+          POSTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_posts?sslmode=require
+          POSTS_DB_USER=doadmin
+          POSTS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+          FEEDS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_feeds?sslmode=require
+          FEEDS_DB_USER=doadmin
+          FEEDS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+          PROFILES_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_profiles?sslmode=require
+          PROFILES_DB_USER=doadmin
+          PROFILES_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+          COMMENTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_comments?sslmode=require
+          COMMENTS_DB_USER=doadmin
+          COMMENTS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+          MEDIA_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_media?sslmode=require
+          MEDIA_DB_USER=doadmin
+          MEDIA_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+          PODCASTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_podcasts?sslmode=require
+          PODCASTS_DB_USER=doadmin
+          PODCASTS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+          FINANCIAL_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_financial?sslmode=require
+          FINANCIAL_DB_USER=doadmin
+          FINANCIAL_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+
+          # DigitalOcean Spaces S3 & CDN
+          DO_SPACES_KEY=${{ secrets.DO_SPACES_KEY }}
+          DO_SPACES_SECRET=${{ secrets.DO_SPACES_SECRET }}
+          DO_SPACES_BUCKET=alldare-media-prod
+          DO_SPACES_REGION=nyc3
+          DO_SPACES_ENDPOINT=https://nyc3.digitaloceanspaces.com
+          CDN_BASE_URL=https://media.alldare.online
+
+          REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD || 'alldare_valkey_secure_pass_2026' }}
+          GATEWAY_INTERNAL_SECRET=${{ secrets.GATEWAY_INTERNAL_SECRET || 'alldare_gw_secret_secure_token_2026' }}
+          ALLDARE_VAULT_SECRET=${{ secrets.ALLDARE_VAULT_SECRET || '0123456789abcdef0123456789abcdef' }}
+          CLICKHOUSE_PASSWORD=${{ secrets.CLICKHOUSE_PASSWORD || 'alldare_ch_secure_pass_2026' }}
+          STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY || 'sk_test_mock_sandbox' }}
+          STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET || 'whsec_mock_sandbox' }}
+          EOF"
+
+      - name: Generate Host Keys & Certificates (If Missing)
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" '
+            cd /opt/alldare/alldare-infrastructure/droplet-a-core
+            if [ ! -f keys/private.pem ]; then
+              mkdir -p keys
+              openssl genpkey -algorithm RSA -out keys/private.pem -pkeyopt rsa_keygen_bits:2048
+              openssl rsa -pubout -in keys/private.pem -out keys/public.pem
+              chmod 400 keys/private.pem
+              chmod 444 keys/public.pem
+            fi
+            if [ ! -f certs/server.crt ]; then
+              mkdir -p certs
+              openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+                -keyout certs/server.key -out certs/server.crt \
+                -subj "/CN=staging.alldare.online/O=Alldare/C=US"
+              chmod 400 certs/server.key
+              chmod 444 certs/server.crt
+            fi
+          '
+
+      - name: Authenticate GHCR and Pull Containers on Staging Droplet
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "echo '${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml pull"
+
+      - name: Launch / Update Staging Stack
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --remove-orphans"
+
+      - name: Verify Staging Gateway Health
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "
+            sleep 10
+            docker compose -f /opt/alldare/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml ps
+            curl -k -f https://127.0.0.1/health || curl -f http://127.0.0.1/health
+          "
+
+      - name: Run Staging Smoke Test Suite
+        if: ${{ inputs.run_smoke_tests }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "
+            cd /opt/alldare
+            ./scripts/smoke-test-phase0.sh
+          "
