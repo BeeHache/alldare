@@ -183,7 +183,9 @@ jobs:
             if [ -d "$s" ]; then
               DOCKERFILE="$s/Dockerfile.local"
               if [ ! -f "$DOCKERFILE" ]; then
-                DOCKERFILE="$s/Dockerfile"
+                echo "Creating dynamic single-stage Dockerfile for $s..."
+                printf "FROM eclipse-temurin:25-jre\nWORKDIR /app\nRUN apt-get update && apt-get install -y --no-install-recommends wget curl && rm -rf /var/lib/apt/lists/*\nCOPY target/*.jar app.jar\nEXPOSE 8080 8095 9090 9095\nENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]\n" > "$s/Dockerfile.ci"
+                DOCKERFILE="$s/Dockerfile.ci"
               fi
               echo "Building container for $s using $DOCKERFILE..."
               docker build -f "$DOCKERFILE" \
