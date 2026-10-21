@@ -1,0 +1,69 @@
+name: Reusable Service CI
+
+on:
+  workflow_call:
+    inputs:
+      service_type:
+        description: 'Type of service: java or angular'
+        required: false
+        default: 'java'
+        type: string
+
+jobs:
+  validate_java:
+    name: Java Checkstyle & Tests
+    if: inputs.service_type == 'java'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Calling Service Repository
+        uses: actions/checkout@v5
+        with:
+          path: service
+
+      - name: Clone Shared Maven Foundations
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+        run: |
+          gh repo clone BeeHache/alldare-parent-stateless alldare-parent-stateless
+          gh repo clone BeeHache/alldare-parent alldare-parent
+          gh repo clone BeeHache/alldare-common alldare-common
+          gh repo clone BeeHache/alldare-common-stateful alldare-common-stateful
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Install Parent POMs & Shared Libraries
+        run: |
+          mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
+          mvn -f alldare-parent/pom.xml install -N -DskipTests
+          mvn -f alldare-common/pom.xml install -DskipTests
+          mvn -f alldare-common-stateful/pom.xml install -DskipTests
+
+      - name: Run Checkstyle Audit
+        run: mvn -f service/pom.xml checkstyle:check
+
+      - name: Run Test Suites & JaCoCo Gate
+        run: mvn -f service/pom.xml test
+
+  validate_angular:
+    name: Angular Build & Typecheck
+    if: inputs.service_type == 'angular'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Calling Client Repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Dependencies & Build
+        run: |
+          npm ci --ignore-scripts || npm install
+          npm run build
