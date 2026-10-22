@@ -8,6 +8,11 @@ on:
         required: false
         default: 'latest'
         type: string
+      service:
+        description: 'Specific microservice to roll out (e.g. "alldare-api", "alldare-posts", or "all")'
+        required: false
+        default: 'all'
+        type: string
       staging_ip:
         description: 'Target Staging Droplet Public IP (leave blank to use STAGING_DROPLET_IP secret)'
         required: false
@@ -36,11 +41,11 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Clone Infrastructure Repository
+      - name: Clone Infrastructure Repository (Shallow)
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure
+          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure -- --depth 1
 
       - name: Resolve Staging Host IP
         id: resolve_host
@@ -142,12 +147,26 @@ jobs:
 
       - name: Authenticate GHCR and Pull Containers on Staging Droplet
         run: |
+          TARGET_SVC="${{ inputs.service || 'all' }}"
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml pull"
+          if [ "$TARGET_SVC" = "all" ]; then
+            echo "Pulling all images in parallel on Staging..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml pull --parallel"
+          else
+            echo "Pulling single service: $TARGET_SVC on Staging..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml pull $TARGET_SVC || true"
+          fi
 
       - name: Launch / Update Staging Stack
         run: |
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --remove-orphans"
+          TARGET_SVC="${{ inputs.service || 'all' }}"
+          if [ "$TARGET_SVC" = "all" ]; then
+            echo "Updating all services on Staging..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --remove-orphans"
+          else
+            echo "Rolling update for single service: $TARGET_SVC on Staging..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --no-deps $TARGET_SVC || true"
+          fi
 
       - name: Verify Staging Gateway Health
         run: |

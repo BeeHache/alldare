@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   # ============================================================================
-  # 1. Java Code Quality & Checkstyle Gate
+  # 1. Java Code Quality & Checkstyle Gate (Parallel Job)
   # ============================================================================
   checkstyle_and_lint:
     name: Checkstyle & Code Standards
@@ -27,15 +27,33 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Clone Platform Microservices
+      - name: Clone Platform Microservices (Shallow)
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          echo "Cloning platform repositories..."
-          source scripts/repos.sh
-          for repo in "${REPOS[@]}"; do
+          echo "Cloning Java platform repositories with --depth 1..."
+          JAVA_REPOS=(
+            "alldare-parent-stateless"
+            "alldare-parent"
+            "alldare-common"
+            "alldare-common-stateful"
+            "alldare-auth"
+            "alldare-posts"
+            "alldare-feeds"
+            "alldare-profiles"
+            "alldare-comments"
+            "alldare-media"
+            "alldare-podcasts"
+            "alldare-statistics"
+            "alldare-financial"
+            "alldare-notifications"
+            "alldare-ads"
+            "alldare-api"
+            "alldare-admin"
+          )
+          for repo in "${JAVA_REPOS[@]}"; do
             if [ ! -d "$repo" ]; then
-              gh repo clone "BeeHache/${repo}" "${repo}" || echo "⚠️ Warning: Could not clone ${repo}"
+              gh repo clone "BeeHache/${repo}" "${repo}" -- --depth 1 || echo "⚠️ Warning: Could not clone ${repo}"
             fi
           done
 
@@ -77,7 +95,7 @@ jobs:
           for s in "${SERVICES[@]}"; do
             if [ -d "$s" ]; then
               echo "🔍 Checking code style for $s..."
-              if ! mvn -f "$s/pom.xml" checkstyle:check; then
+              if ! mvn -f "$s/pom.xml" checkstyle:check -T 1C; then
                 echo "❌ Checkstyle violations found in $s!"
                 FAILED=1
               fi
@@ -90,26 +108,43 @@ jobs:
           echo "✅ All microservices passed Checkstyle validation with 0 violations!"
 
   # ============================================================================
-  # 2. Automated Unit Tests & Coverage Gate
+  # 2. Automated Unit Tests & Coverage Gate (Parallel Matrix Shards)
   # ============================================================================
   unit_and_integration_tests:
-    name: Unit & Integration Tests (JaCoCo >= 80%)
+    name: "Tests: ${{ matrix.shard.name }}"
     runs-on: ubuntu-latest
-    needs: [checkstyle_and_lint]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - name: "core-tier-1"
+            services: "alldare-common alldare-common-stateful alldare-auth alldare-posts alldare-feeds"
+          - name: "core-tier-2"
+            services: "alldare-profiles alldare-comments alldare-media alldare-podcasts"
+          - name: "analytics-and-ops"
+            services: "alldare-statistics alldare-financial alldare-notifications alldare-ads"
+          - name: "edge-and-admin"
+            services: "alldare-api alldare-admin"
     steps:
       - name: Checkout Coordinator Repository
         uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
-      - name: Clone Platform Microservices
+      - name: Clone Platform Microservices for ${{ matrix.shard.name }} (Shallow)
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          source scripts/repos.sh
-          for repo in "${REPOS[@]}"; do
+          REQUIRED_REPOS=(
+            "alldare-parent-stateless"
+            "alldare-parent"
+            "alldare-common"
+            "alldare-common-stateful"
+            ${{ matrix.shard.services }}
+          )
+          for repo in "${REQUIRED_REPOS[@]}"; do
             if [ ! -d "$repo" ]; then
-              gh repo clone "BeeHache/${repo}" "${repo}" || echo "⚠️ Warning: Could not clone ${repo}"
+              gh repo clone "BeeHache/${repo}" "${repo}" -- --depth 1 || echo "⚠️ Warning: Could not clone ${repo}"
             fi
           done
 
@@ -127,29 +162,12 @@ jobs:
           mvn -f alldare-common/pom.xml install -DskipTests
           mvn -f alldare-common-stateful/pom.xml install -DskipTests
 
-      - name: Execute Automated Test Suites
+      - name: Execute Automated Test Suites (${{ matrix.shard.name }})
         run: |
-          SERVICES=(
-            "alldare-common"
-            "alldare-common-stateful"
-            "alldare-auth"
-            "alldare-posts"
-            "alldare-feeds"
-            "alldare-profiles"
-            "alldare-comments"
-            "alldare-media"
-            "alldare-podcasts"
-            "alldare-statistics"
-            "alldare-financial"
-            "alldare-notifications"
-            "alldare-ads"
-            "alldare-api"
-            "alldare-admin"
-          )
           FAILED=0
-          for s in "${SERVICES[@]}"; do
+          for s in ${{ matrix.shard.services }}; do
             if [ -d "$s" ]; then
-              echo "🧪 Running tests for $s..."
+              echo "🧪 Running tests and JaCoCo coverage verification for $s..."
               if ! mvn -f "$s/pom.xml" test; then
                 echo "❌ Tests failed in $s!"
                 FAILED=1
@@ -157,13 +175,13 @@ jobs:
             fi
           done
           if [ $FAILED -ne 0 ]; then
-            echo "::error::One or more test suites failed."
+            echo "::error::One or more test suites failed in ${{ matrix.shard.name }}."
             exit 1
           fi
-          echo "✅ All automated test suites passed successfully!"
+          echo "✅ All automated test suites passed in ${{ matrix.shard.name }}!"
 
   # ============================================================================
-  # 3. Web UI Clients Verification (Angular)
+  # 3. Web UI Clients Verification (Angular - Parallel Job)
   # ============================================================================
   web_ui_build_and_lint:
     name: Web UI Build & Typecheck (Angular)
@@ -174,13 +192,13 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Clone Web UI Repositories
+      - name: Clone Web UI Repositories (Shallow)
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
           for repo in alldare-publisher alldare-admin-ui alldare-design-system; do
             if [ ! -d "$repo" ]; then
-              gh repo clone "BeeHache/${repo}" "${repo}" || echo "⚠️ Warning: Could not clone ${repo}"
+              gh repo clone "BeeHache/${repo}" "${repo}" -- --depth 1 || echo "⚠️ Warning: Could not clone ${repo}"
             fi
           done
 
@@ -208,3 +226,27 @@ jobs:
           npm ci --ignore-scripts || npm install
           npm run build
           cd ..
+
+  # ============================================================================
+  # 4. PR Quality Gate Summary Status Check
+  # ============================================================================
+  pr_quality_gate:
+    name: PR Quality Gate
+    runs-on: ubuntu-latest
+    needs: [checkstyle_and_lint, unit_and_integration_tests, web_ui_build_and_lint]
+    if: always()
+    steps:
+      - name: Evaluate Quality Gate Status
+        run: |
+          echo "Evaluating CI gate status..."
+          echo "Checkstyle result: ${{ needs.checkstyle_and_lint.result }}"
+          echo "Unit Tests result: ${{ needs.unit_and_integration_tests.result }}"
+          echo "Web UI result: ${{ needs.web_ui_build_and_lint.result }}"
+          
+          if [ "${{ needs.checkstyle_and_lint.result }}" != "success" ] || \
+             [ "${{ needs.unit_and_integration_tests.result }}" != "success" ] || \
+             [ "${{ needs.web_ui_build_and_lint.result }}" != "success" ]; then
+            echo "::error::One or more PR quality gate jobs failed."
+            exit 1
+          fi
+          echo "🎉 All quality gate checks passed successfully!"

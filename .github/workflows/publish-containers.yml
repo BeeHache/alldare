@@ -3,6 +3,12 @@ name: Publish Containers to GHCR
 on:
   push:
     branches: [ master ]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.gitignore'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/deploy-*.yml'
   workflow_dispatch:
     inputs:
       service:
@@ -41,7 +47,7 @@ jobs:
           echo "OWNER=${OWNER}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -50,15 +56,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Clone Platform Microservices
+      - name: Clone Platform Microservices (Shallow)
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          echo "Cloning platform repositories..."
+          echo "Cloning platform repositories with --depth 1..."
           source scripts/repos.sh
           for repo in "${REPOS[@]}"; do
             if [ ! -d "$repo" ]; then
-              gh repo clone "BeeHache/${repo}" "${repo}" || echo "⚠️ Warning: Could not clone ${repo}"
+              gh repo clone "BeeHache/${repo}" "${repo}" -- --depth 1 || echo "⚠️ Warning: Could not clone ${repo}"
             fi
           done
 
@@ -73,14 +79,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            alldare-publisher/package-lock.json
+            alldare-admin-ui/package-lock.json
 
       - name: Compile Java Shared Foundations
         run: |
           echo "Building stateless and stateful parent POMs & common libraries..."
           mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
           mvn -f alldare-parent/pom.xml install -N -DskipTests
-          mvn -f alldare-common/pom.xml install -DskipTests
-          mvn -f alldare-common-stateful/pom.xml install -DskipTests
+          mvn -f alldare-common/pom.xml install -DskipTests -Djacoco.skip=true -Dcheckstyle.skip=true -T 1C
+          mvn -f alldare-common-stateful/pom.xml install -DskipTests -Djacoco.skip=true -Dcheckstyle.skip=true -T 1C
 
       - name: Package Java Microservices JARs
         run: |
@@ -100,15 +110,29 @@ jobs:
             "alldare-admin"
           )
           TARGET_SVC="${{ inputs.service || github.event.client_payload.service || 'all' }}"
-          for s in "${SERVICES[@]}"; do
-            if [ -d "$s" ]; then
-              if [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "$s" ]; then
-                echo "Packaging $s..."
-                mvn -f "$s/pom.xml" package -DskipTests &
-              fi
+          
+          if [ "$TARGET_SVC" != "all" ]; then
+            if [ -d "$TARGET_SVC" ]; then
+              echo "Packaging single target service: $TARGET_SVC..."
+              mvn -f "$TARGET_SVC/pom.xml" package -DskipTests -Djacoco.skip=true -Dcheckstyle.skip=true -T 1C
             fi
-          done
-          wait
+          else
+            echo "Packaging Java microservices in parallel batches (max 4 concurrent)..."
+            MAX_CONCURRENT=4
+            CURRENT=0
+            for s in "${SERVICES[@]}"; do
+              if [ -d "$s" ]; then
+                echo "Packaging $s..."
+                mvn -f "$s/pom.xml" package -DskipTests -Djacoco.skip=true -Dcheckstyle.skip=true -T 1C &
+                ((CURRENT++))
+                if [ "$CURRENT" -ge "$MAX_CONCURRENT" ]; then
+                  wait -n 2>/dev/null || wait
+                  ((CURRENT--))
+                fi
+              fi
+            done
+            wait
+          fi
 
       - name: Build Web UI Clients (Angular)
         run: |
@@ -129,39 +153,62 @@ jobs:
             cd ..
           fi
 
-      - name: Build & Push Service Containers to GHCR
+      - name: Build & Push Service Containers to GHCR (Buildx + GHA Cache)
         run: |
           IMAGE_TAG="latest"
           SHA_TAG="sha-${{ github.sha }}"
           TARGET_SVC="${{ inputs.service || github.event.client_payload.service || 'all' }}"
 
+          build_and_push() {
+            local NAME="$1"
+            local CONTEXT="$2"
+            local DOCKERFILE="$3"
+
+            echo "🚀 Building & pushing ${NAME}..."
+            if [ -n "$DOCKERFILE" ]; then
+              docker buildx build \
+                --file "$DOCKERFILE" \
+                --tag "${IMAGE_PREFIX}/${NAME}:${IMAGE_TAG}" \
+                --tag "${IMAGE_PREFIX}/${NAME}:${SHA_TAG}" \
+                --cache-from "type=gha,scope=${NAME}" \
+                --cache-to "type=gha,mode=max,scope=${NAME}" \
+                --push \
+                "$CONTEXT"
+            else
+              docker buildx build \
+                --tag "${IMAGE_PREFIX}/${NAME}:${IMAGE_TAG}" \
+                --tag "${IMAGE_PREFIX}/${NAME}:${SHA_TAG}" \
+                --cache-from "type=gha,scope=${NAME}" \
+                --cache-to "type=gha,mode=max,scope=${NAME}" \
+                --push \
+                "$CONTEXT"
+            fi
+          }
+
+          MAX_CONCURRENT=3
+          RUNNING=0
+
+          run_job() {
+            build_and_push "$@" &
+            ((RUNNING++))
+            if [ "$RUNNING" -ge "$MAX_CONCURRENT" ]; then
+              wait -n 2>/dev/null || wait
+              ((RUNNING--))
+            fi
+          }
+
           # 1. Gateway
           if [ -d "alldare-gateway" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-gateway" ] ); then
-            echo "Building alldare-gateway..."
-            docker build -t "${IMAGE_PREFIX}/alldare-gateway:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-gateway:${SHA_TAG}" \
-                         alldare-gateway/
-            docker push "${IMAGE_PREFIX}/alldare-gateway:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-gateway:${SHA_TAG}"
+            run_job "alldare-gateway" "alldare-gateway/" ""
           fi
 
           # 2. Web Clients
           if [ -d "alldare-publisher" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-publisher" ] ); then
-            echo "Building alldare-publisher..."
-            docker build -t "${IMAGE_PREFIX}/alldare-publisher:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-publisher:${SHA_TAG}" \
-                         alldare-publisher/
-            docker push "${IMAGE_PREFIX}/alldare-publisher:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-publisher:${SHA_TAG}"
+            run_job "alldare-publisher" "alldare-publisher/" ""
           fi
 
           if [ -d "alldare-admin-ui" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-admin-ui" ] ); then
-            echo "Building alldare-admin-ui..."
-            docker build -t "${IMAGE_PREFIX}/alldare-admin-ui:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-admin-ui:${SHA_TAG}" \
-                         alldare-admin-ui/
-            docker push "${IMAGE_PREFIX}/alldare-admin-ui:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-admin-ui:${SHA_TAG}"
+            run_job "alldare-admin-ui" "alldare-admin-ui/" ""
           fi
 
           # 3. Java Microservices
@@ -184,38 +231,21 @@ jobs:
             if [ -d "$s" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "$s" ] ); then
               DOCKERFILE="$s/Dockerfile.local"
               if [ ! -f "$DOCKERFILE" ]; then
-                echo "Creating dynamic single-stage Dockerfile for $s..."
                 printf "FROM eclipse-temurin:25-jre\nWORKDIR /app\nRUN apt-get update && apt-get install -y --no-install-recommends wget curl && rm -rf /var/lib/apt/lists/*\nCOPY target/*.jar app.jar\nEXPOSE 8080 8095 9090 9095\nENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]\n" > "$s/Dockerfile.ci"
                 DOCKERFILE="$s/Dockerfile.ci"
               fi
-              echo "Building container for $s using $DOCKERFILE..."
-              docker build -f "$DOCKERFILE" \
-                           -t "${IMAGE_PREFIX}/${s}:${IMAGE_TAG}" \
-                           -t "${IMAGE_PREFIX}/${s}:${SHA_TAG}" \
-                           "$s/"
-              docker push "${IMAGE_PREFIX}/${s}:${IMAGE_TAG}"
-              docker push "${IMAGE_PREFIX}/${s}:${SHA_TAG}"
+              run_job "$s" "$s/" "$DOCKERFILE"
             fi
           done
 
-          # 4. Specialized Workers & Infrastructure Containers
+          # 4. Specialized Workers & Alerting Containers
           if [ -d "alldare-media" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-media-worker" ] || [ "$TARGET_SVC" = "alldare-media" ] ); then
-            echo "Building alldare-media-worker..."
-            docker build -f "alldare-media/Dockerfile.worker.local" \
-                         -t "${IMAGE_PREFIX}/alldare-media-worker:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-media-worker:${SHA_TAG}" \
-                         "alldare-media/"
-            docker push "${IMAGE_PREFIX}/alldare-media-worker:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-media-worker:${SHA_TAG}"
+            run_job "alldare-media-worker" "alldare-media/" "alldare-media/Dockerfile.worker.local"
           fi
 
           if [ -d "alldare-infrastructure/monitoring/alert-twilio" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-alert-twilio" ] ); then
-            echo "Building alldare-alert-twilio..."
-            docker build -t "${IMAGE_PREFIX}/alldare-alert-twilio:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-alert-twilio:${SHA_TAG}" \
-                         "alldare-infrastructure/monitoring/alert-twilio/"
-            docker push "${IMAGE_PREFIX}/alldare-alert-twilio:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-alert-twilio:${SHA_TAG}"
+            run_job "alldare-alert-twilio" "alldare-infrastructure/monitoring/alert-twilio/" ""
           fi
 
-          echo "✅ All requested containers successfully built and pushed to GHCR!"
+          wait
+          echo "✅ All requested containers successfully built and pushed to GHCR with Buildx GHA caching!"

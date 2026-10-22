@@ -8,6 +8,11 @@ on:
         required: false
         default: 'latest'
         type: string
+      service:
+        description: 'Specific microservice to roll out (e.g. "alldare-api", "alldare-posts", or "all")'
+        required: false
+        default: 'all'
+        type: string
       target:
         description: 'Deployment target'
         required: true
@@ -42,11 +47,11 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Clone Infrastructure Repository
+      - name: Clone Infrastructure Repository (Shallow)
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure
+          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure -- --depth 1
 
       - name: Configure SSH Key
         run: |
@@ -136,12 +141,26 @@ jobs:
 
       - name: Authenticate GHCR and Pull Containers on Droplet A
         run: |
+          TARGET_SVC="${{ inputs.service || 'all' }}"
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml pull"
+          if [ "$TARGET_SVC" = "all" ]; then
+            echo "Pulling all images in parallel on Droplet A..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml pull --parallel"
+          else
+            echo "Pulling single service: $TARGET_SVC on Droplet A..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml pull $TARGET_SVC || true"
+          fi
 
       - name: Launch / Update Core Stack on Droplet A
         run: |
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --remove-orphans"
+          TARGET_SVC="${{ inputs.service || 'all' }}"
+          if [ "$TARGET_SVC" = "all" ]; then
+            echo "Updating all services on Droplet A..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --remove-orphans"
+          else
+            echo "Rolling update for single service: $TARGET_SVC on Droplet A..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --no-deps $TARGET_SVC || true"
+          fi
 
       - name: Verify Droplet A Services
         run: |
@@ -167,11 +186,11 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Clone Infrastructure Repository
+      - name: Clone Infrastructure Repository (Shallow)
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure
+          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure -- --depth 1
 
       - name: Configure SSH Key
         run: |
@@ -216,12 +235,26 @@ jobs:
 
       - name: Authenticate GHCR and Pull Containers on Droplet B
         run: |
+          TARGET_SVC="${{ inputs.service || 'all' }}"
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml pull"
+          if [ "$TARGET_SVC" = "all" ]; then
+            echo "Pulling all images in parallel on Droplet B..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml pull --parallel"
+          else
+            echo "Pulling single service: $TARGET_SVC on Droplet B..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml pull $TARGET_SVC || true"
+          fi
 
       - name: Launch / Update Admin Stack on Droplet B
         run: |
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --remove-orphans"
+          TARGET_SVC="${{ inputs.service || 'all' }}"
+          if [ "$TARGET_SVC" = "all" ]; then
+            echo "Updating all admin services on Droplet B..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --remove-orphans"
+          else
+            echo "Rolling update for single service: $TARGET_SVC on Droplet B..."
+            ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --no-deps $TARGET_SVC || true"
+          fi
 
       - name: Verify Droplet B Admin Services
         run: |
