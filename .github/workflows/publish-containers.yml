@@ -197,4 +197,25 @@ jobs:
               docker push "${IMAGE_PREFIX}/${s}:${SHA_TAG}"
             fi
           done
+
+          # 4. Specialized Workers & Infrastructure Containers
+          if [ -d "alldare-media" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-media-worker" ] || [ "$TARGET_SVC" = "alldare-media" ] ); then
+            echo "Building alldare-media-worker..."
+            docker build -f "alldare-media/Dockerfile.worker.local" \
+                         -t "${IMAGE_PREFIX}/alldare-media-worker:${IMAGE_TAG}" \
+                         -t "${IMAGE_PREFIX}/alldare-media-worker:${SHA_TAG}" \
+                         "alldare-media/"
+            docker push "${IMAGE_PREFIX}/alldare-media-worker:${IMAGE_TAG}"
+            docker push "${IMAGE_PREFIX}/alldare-media-worker:${SHA_TAG}"
+          fi
+
+          if [ -d "alldare-infrastructure/monitoring/alert-twilio" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-alert-twilio" ] ); then
+            echo "Building alldare-alert-twilio..."
+            docker build -t "${IMAGE_PREFIX}/alldare-alert-twilio:${IMAGE_TAG}" \
+                         -t "${IMAGE_PREFIX}/alldare-alert-twilio:${SHA_TAG}" \
+                         "alldare-infrastructure/monitoring/alert-twilio/"
+            docker push "${IMAGE_PREFIX}/alldare-alert-twilio:${IMAGE_TAG}"
+            docker push "${IMAGE_PREFIX}/alldare-alert-twilio:${SHA_TAG}"
+          fi
+
           echo "✅ All requested containers successfully built and pushed to GHCR!"
