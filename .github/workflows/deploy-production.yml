@@ -156,7 +156,11 @@ jobs:
   deploy_droplet_b:
     name: Deploy Droplet B (Admin Platform)
     runs-on: ubuntu-latest
-    if: inputs.target == 'all' || inputs.target == 'droplet-b' || inputs.target == null
+    needs: [deploy_droplet_a]
+    if: |
+      always() &&
+      (needs.deploy_droplet_a.result == 'success' || needs.deploy_droplet_a.result == 'skipped') &&
+      (inputs.target == 'all' || inputs.target == 'droplet-b' || inputs.target == null)
     steps:
       - name: Checkout Coordinator Repository
         uses: actions/checkout@v5
