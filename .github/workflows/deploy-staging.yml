@@ -36,6 +36,12 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Clone Infrastructure Repository
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+        run: |
+          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure
+
       - name: Resolve Staging Host IP
         id: resolve_host
         run: |
