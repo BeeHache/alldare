@@ -3,6 +3,11 @@ name: Deploy Master to Staging
 on:
   workflow_dispatch:
     inputs:
+      image_tag:
+        description: 'Container image tag to deploy (default: "latest", or specific "sha-xxxxxxx")'
+        required: false
+        default: 'latest'
+        type: string
       staging_ip:
         description: 'Target Staging Droplet Public IP (leave blank to use STAGING_DROPLET_IP secret)'
         required: false
@@ -64,7 +69,7 @@ jobs:
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cat << 'EOF' > /opt/alldare/alldare-infrastructure/droplet-a-core/.env.staging
           REGISTRY=ghcr.io/${OWNER}
-          IMAGE_TAG=latest
+          IMAGE_TAG=${{ inputs.image_tag || 'latest' }}
 
           # Managed PostgreSQL 16 (Staging)
           AUTH_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_auth?sslmode=require
