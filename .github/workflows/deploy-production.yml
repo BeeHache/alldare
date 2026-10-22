@@ -181,10 +181,26 @@ jobs:
           ssh-keyscan -H "${{ env.DROPLET_B_IP }}" >> ~/.ssh/known_hosts 2>/dev/null
           ssh-keyscan -H "${{ env.DROPLET_A_IP }}" >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Sync Admin Infrastructure Configs to Droplet B
+      - name: Sync Admin Infrastructure & Monitoring Configs to Droplet B
         run: |
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "mkdir -p /opt/alldare/alldare-infrastructure/droplet-b-admin/keys"
+          # 1. Clean up any corrupted directories created by Docker daemon when files were missing
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" '
+            if [ -d /opt/alldare/alldare-infrastructure/monitoring/alertmanager.yml ]; then
+              rm -rf /opt/alldare/alldare-infrastructure/monitoring/alertmanager.yml
+            fi
+            if [ -d /opt/alldare/alldare-infrastructure/monitoring/prometheus.yml ]; then
+              rm -rf /opt/alldare/alldare-infrastructure/monitoring/prometheus.yml
+            fi
+            mkdir -p /opt/alldare/alldare-infrastructure/droplet-b-admin/keys \
+                     /opt/alldare/alldare-infrastructure/monitoring \
+                     /opt/alldare/alldare-infrastructure/scripts \
+                     /opt/alldare/scripts
+          '
+          # 2. Sync admin, monitoring, and operational scripts
           rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/droplet-b-admin/ "root@${{ env.DROPLET_B_IP }}:/opt/alldare/alldare-infrastructure/droplet-b-admin/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/monitoring/ "root@${{ env.DROPLET_B_IP }}:/opt/alldare/alldare-infrastructure/monitoring/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/scripts/ "root@${{ env.DROPLET_B_IP }}:/opt/alldare/alldare-infrastructure/scripts/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" scripts/ "root@${{ env.DROPLET_B_IP }}:/opt/alldare/scripts/"
 
       - name: Copy Public JWT Key from Droplet A to Droplet B
         run: |
