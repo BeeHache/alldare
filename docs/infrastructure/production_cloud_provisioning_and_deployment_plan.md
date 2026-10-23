@@ -81,9 +81,13 @@ flowchart TD
 
 ### Phase 2: Cloudflare Edge & TLS Origin Setup
 1. **Cloudflare DNS Configuration:**
-   - `A` record: `alldare.online` $\rightarrow$ Droplet A Public IP (Proxied ☁️).
-   - `CNAME`: `api.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️).
-   - `CNAME`: `media.alldare.online` $\rightarrow$ DO Spaces CDN endpoint (Proxied ☁️).
+   - `A` record: `alldare.online` $\rightarrow$ Droplet A Public IP (Proxied ☁️) — *Serves "Coming Soon" landing page*.
+   - `CNAME`: `www.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *HTTP 301 Redirect to alldare.online*.
+   - `CNAME`: `publisher.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *Serves Creator Publishing Studio SPA*.
+   - `CNAME`: `api.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *Serves REST API Gateway / BFF*.
+   - `CNAME`: `podcasts.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *Serves Open RSS/Atom & Streaming Proxy*.
+   - `CNAME`: `cdn.alldare.online` $\rightarrow$ DO Spaces CDN endpoint (Proxied ☁️) — *Direct S3 Media Delivery*.
+   - `CNAME`: `media.alldare.online` $\rightarrow$ `cdn.alldare.online` (Proxied ☁️) — *Media CDN Alias*.
 2. **Origin CA Certificate Generation:**
    - Generate a 15-year Cloudflare Origin Certificate for `*.alldare.online` and `alldare.online`.
    - Save to `/app/certs/origin.crt` and `/app/certs/origin.key` on Droplet A.
