@@ -4,6 +4,8 @@ node_modules/
 
 # Microservices (nested git repositories)
 alldare-admin/
+alldare-admin-api/
+alldare-admin-gateway/
 alldare-admin-ui/
 alldare-ads/
 alldare-api/

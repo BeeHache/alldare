@@ -21,14 +21,17 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 
 #### Client & Edge Layers
 - **`./alldare-gateway`**: OpenResty edge ingress proxy microservice routing client traffic, handling CORS, rate limiting, and SSL termination.
+- **`./alldare-admin-gateway`**: OpenResty edge ingress proxy microservice dedicated to Droplet B staff operations, unifying single-origin access across `/`, `/api/`, `/logs/`, and `/flags/`.
 - **`./alldare-publisher`**: Angular Web UI dedicated podcast & vodcast creator publishing studio SPA.
 - **`./alldare-phase0-ui`**: Legacy Phase 0 Angular Web UI application.
 - **`./alldare-web`**: Angular Web UI main social platform application serving static SPA assets and user workflows.
 - **`./alldare-api`**: Backend-For-Frontend (BFF) and API Gateway. Orchestrates requests from public clients and translates them downstream to platform microservices via gRPC.
+- **`./alldare-admin-api`**: Dedicated Stateless Staff Backend-For-Frontend (BFF) orchestrator microservice routing REST queries to downstream microservices via gRPC.
 - **`./alldare-mobile`**: Kotlin Multiplatform (KMP) client application targeting Android and iOS. Built with a "Shared Logic Only" structure (ViewModels/API in `:shared`, native Jetpack Compose for Android UI).
 
 #### Core Java Microservices (Spring Boot 4.x / JDK 25)
 - **`./alldare-auth`**: Authentication, token signing, session lifecycle, and security validation.
+- **`./alldare-admin`**: Core stateful administrative operations microservice managing audit trails (`stream:admin:audit`), staff workflows, and moderation records.
 - **`./alldare-posts`**: Core ingestion and storage engine for user updates. Always use the domain term `posts` (never refer to updates as "Dares").
 - **`./alldare-feeds`**: High-performance fan-out engine handling timeline generation. Uses Apache Kvrocks (RocksDB Streams via Valkey GLIDE) and Valkey 8.0 in-memory timeline caches.
 - **`./alldare-comments`**: Dedicated service managing contextual interaction threads on posts.
