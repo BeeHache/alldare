@@ -42,6 +42,43 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Validate Required Production Secrets for Droplet A
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          PG_PASS: ${{ secrets.POSTGRES_PASSWORD }}
+          DO_KEY: ${{ secrets.DO_SPACES_KEY }}
+          DO_SEC: ${{ secrets.DO_SPACES_SECRET }}
+          REDIS_PASS: ${{ secrets.REDIS_PASSWORD }}
+          GW_SEC: ${{ secrets.GATEWAY_INTERNAL_SECRET }}
+          VAULT_SEC: ${{ secrets.ALLDARE_VAULT_SECRET }}
+          CH_PASS: ${{ secrets.CLICKHOUSE_PASSWORD }}
+          STRIPE_SEC: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WH: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+        run: |
+          FAILED=0
+          check_secret() {
+            local name="$1"
+            local val="$2"
+            if [ -z "$val" ]; then
+              echo "::error::Required secret $name is missing or empty!"
+              FAILED=1
+            fi
+          }
+          check_secret "SSH_PRIVATE_KEY" "$SSH_KEY"
+          check_secret "POSTGRES_PASSWORD" "$PG_PASS"
+          check_secret "DO_SPACES_KEY" "$DO_KEY"
+          check_secret "DO_SPACES_SECRET" "$DO_SEC"
+          check_secret "REDIS_PASSWORD" "$REDIS_PASS"
+          check_secret "GATEWAY_INTERNAL_SECRET" "$GW_SEC"
+          check_secret "ALLDARE_VAULT_SECRET" "$VAULT_SEC"
+          check_secret "CLICKHOUSE_PASSWORD" "$CH_PASS"
+          check_secret "STRIPE_SECRET_KEY" "$STRIPE_SEC"
+          check_secret "STRIPE_WEBHOOK_SECRET" "$STRIPE_WH"
+          if [ "$FAILED" -eq 1 ]; then
+            echo "::error::Pre-flight secret validation failed for Droplet A. Production deployment aborted."
+            exit 1
+          fi
+
       - name: Clone Infrastructure Repository
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
@@ -103,12 +140,12 @@ jobs:
           DO_SPACES_ENDPOINT=https://nyc3.digitaloceanspaces.com
           CDN_BASE_URL=https://media.alldare.online
 
-          REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD || 'alldare_valkey_secure_pass_2026' }}
-          GATEWAY_INTERNAL_SECRET=${{ secrets.GATEWAY_INTERNAL_SECRET || 'alldare_gw_secret_secure_token_2026' }}
-          ALLDARE_VAULT_SECRET=${{ secrets.ALLDARE_VAULT_SECRET || '0123456789abcdef0123456789abcdef' }}
-          CLICKHOUSE_PASSWORD=${{ secrets.CLICKHOUSE_PASSWORD || 'alldare_ch_secure_pass_2026' }}
-          STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY || 'sk_test_mock_sandbox' }}
-          STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET || 'whsec_mock_sandbox' }}
+          REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
+          GATEWAY_INTERNAL_SECRET=${{ secrets.GATEWAY_INTERNAL_SECRET }}
+          ALLDARE_VAULT_SECRET=${{ secrets.ALLDARE_VAULT_SECRET }}
+          CLICKHOUSE_PASSWORD=${{ secrets.CLICKHOUSE_PASSWORD }}
+          STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET }}
 
           DROPLET_A_VPC_IP=10.108.0.2
           EOF"
@@ -166,6 +203,31 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 1
+
+      - name: Validate Required Production Secrets for Droplet B
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          PG_PASS: ${{ secrets.POSTGRES_PASSWORD }}
+          UNLEASH_CLIENT: ${{ secrets.UNLEASH_CLIENT_API_TOKEN }}
+          UNLEASH_FRONTEND: ${{ secrets.UNLEASH_FRONTEND_API_TOKEN }}
+        run: |
+          FAILED=0
+          check_secret() {
+            local name="$1"
+            local val="$2"
+            if [ -z "$val" ]; then
+              echo "::error::Required secret $name is missing or empty!"
+              FAILED=1
+            fi
+          }
+          check_secret "SSH_PRIVATE_KEY" "$SSH_KEY"
+          check_secret "POSTGRES_PASSWORD" "$PG_PASS"
+          check_secret "UNLEASH_CLIENT_API_TOKEN" "$UNLEASH_CLIENT"
+          check_secret "UNLEASH_FRONTEND_API_TOKEN" "$UNLEASH_FRONTEND"
+          if [ "$FAILED" -eq 1 ]; then
+            echo "::error::Pre-flight secret validation failed for Droplet B. Production deployment aborted."
+            exit 1
+          fi
 
       - name: Clone Infrastructure Repository
         env:
@@ -225,8 +287,8 @@ jobs:
           # Unleash Database
           UNLEASH_DB_URL=postgres://doadmin:${{ secrets.POSTGRES_PASSWORD }}@${{ env.POSTGRES_VPC_HOST }}:25060/unleash?sslmode=require
           UNLEASH_DB_SSL=true
-          UNLEASH_CLIENT_API_TOKEN=${{ secrets.UNLEASH_CLIENT_API_TOKEN || '*:production.secret-unleash-client-token' }}
-          UNLEASH_FRONTEND_API_TOKEN=${{ secrets.UNLEASH_FRONTEND_API_TOKEN || '*:production.secret-unleash-frontend-token' }}
+          UNLEASH_CLIENT_API_TOKEN=${{ secrets.UNLEASH_CLIENT_API_TOKEN }}
+          UNLEASH_FRONTEND_API_TOKEN=${{ secrets.UNLEASH_FRONTEND_API_TOKEN }}
           TS_AUTHKEY=${{ secrets.TS_AUTHKEY || '' }}
           EOF"
 
