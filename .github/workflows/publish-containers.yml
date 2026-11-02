@@ -185,7 +185,7 @@ jobs:
               DOCKERFILE="$s/Dockerfile.local"
               if [ ! -f "$DOCKERFILE" ]; then
                 echo "Creating dynamic single-stage Dockerfile for $s..."
-                printf "FROM eclipse-temurin:25-jre\nWORKDIR /app\nRUN apt-get update && apt-get install -y --no-install-recommends wget curl && rm -rf /var/lib/apt/lists/*\nCOPY target/*.jar app.jar\nEXPOSE 8080 8095 9090 9095\nENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]\n" > "$s/Dockerfile.ci"
+                printf "FROM eclipse-temurin:25-jre\nWORKDIR /app\nRUN apt-get update && apt-get install -y --no-install-recommends wget curl && rm -rf /var/lib/apt/lists/*\nRUN groupadd -g 10001 alldare && useradd -u 10001 -g alldare -d /app -s /sbin/nologin alldare && mkdir -p /app /var/log/alldare /var/log/alldare/outbox && chown -R alldare:alldare /app /var/log/alldare\nCOPY --chown=alldare:alldare target/*.jar app.jar\nUSER alldare:alldare\nEXPOSE 8080 8095 9090 9095\nENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]\n" > "$s/Dockerfile.ci"
                 DOCKERFILE="$s/Dockerfile.ci"
               fi
               echo "Building container for $s using $DOCKERFILE..."
