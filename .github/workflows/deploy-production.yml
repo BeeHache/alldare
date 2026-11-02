@@ -54,6 +54,9 @@ jobs:
           CH_PASS: ${{ secrets.CLICKHOUSE_PASSWORD }}
           STRIPE_SEC: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WH: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          TWILIO_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM: ${{ secrets.TWILIO_FROM_NUMBER }}
         run: |
           FAILED=0
           check_secret() {
@@ -74,6 +77,11 @@ jobs:
           check_secret "CLICKHOUSE_PASSWORD" "$CH_PASS"
           check_secret "STRIPE_SECRET_KEY" "$STRIPE_SEC"
           check_secret "STRIPE_WEBHOOK_SECRET" "$STRIPE_WH"
+          if [ -n "$TWILIO_SID" ] && [ -n "$TWILIO_AUTH" ] && [ -n "$TWILIO_FROM" ]; then
+            echo "Twilio SMS secrets validated."
+          else
+            echo "::warning::Twilio SMS secrets (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER) not configured; auth will fallback to mock SMS gateway."
+          fi
           if [ "$FAILED" -eq 1 ]; then
             echo "::error::Pre-flight secret validation failed for Droplet A. Production deployment aborted."
             exit 1
@@ -146,6 +154,10 @@ jobs:
           CLICKHOUSE_PASSWORD=${{ secrets.CLICKHOUSE_PASSWORD }}
           STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          SMS_PROVIDER=${{ secrets.TWILIO_ACCOUNT_SID != '' && 'twilio' || 'mock' }}
+          TWILIO_ACCOUNT_SID=${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN=${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER=${{ secrets.TWILIO_FROM_NUMBER }}
 
           DROPLET_A_VPC_IP=10.108.0.2
           EOF"
