@@ -83,6 +83,9 @@ The Unleash Server container is provisioned on Droplet B with zero exposure to p
       DATABASE_URL: "postgres://${ADMIN_DB_USER}:${ADMIN_DB_PASSWORD}@postgres:5432/unleash?sslmode=disable"
       DATABASE_SSL: "false"
       LOG_LEVEL: "warn"
+      UNLEASH_URL: "https://admin.alldare.internal/flags"
+      BASE_URI_PATH: "/flags"
+      AUTH_TYPE: "none"
       INIT_FRONTEND_API_TOKENS: "default:development.unleash-insecure-frontend-api-token"
       INIT_CLIENT_API_TOKENS: "default:development.unleash-insecure-api-token"
     ports:
@@ -93,6 +96,10 @@ The Unleash Server container is provisioned on Droplet B with zero exposure to p
     networks:
       - internal-admin-net
 ```
+
+> [!NOTE]
+> **Zero-Trust Reverse Proxy SSO & RBAC (`AUTH_TYPE=none`):**
+> Unleash trusts the outer OpenResty edge gateway (`alldare-admin-gateway`), which enforces Tailscale WireGuard identity verification and strict `ROLE_ADMIN` role-based access control at `/flags/`. Non-admins or unauthenticated callers are rejected at the edge with `403 Forbidden`, eliminating the need for a secondary password prompt inside Unleash.
 
 Database initialization (`CREATE DATABASE unleash;`) executes during container startup from `postgres-init.sql`.
 
