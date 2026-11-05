@@ -1,0 +1,11 @@
+name: Test Reusable
+
+on:
+  workflow_call:
+
+jobs:
+  test_job:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test
+        run: echo "Reusable workflow executed successfully!"
