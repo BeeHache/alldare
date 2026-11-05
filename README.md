@@ -110,8 +110,16 @@ A bootstrap script is included to automatically configure your local workspace b
 
 ### Local Services Stack
 1. Ensure Docker is running.
-2. Navigate to the Docker configuration directory inside [alldare-infrastructure](file:///home/ben/Projects/alldare/alldare-infrastructure/docker) and spin up the services:
+2. Start the simulated cloud infrastructure layer (PostgreSQL 16, MinIO S3, Spaces CDN, DNS, WireMock SMS mock, Alertmanager, Prometheus):
    ```bash
-   cd alldare-infrastructure/docker && docker compose -f docker-compose.local.yml up -d
+   ./start-local-infrastructure.sh
    ```
-3. Run Maven tests from the root parent or individual service folders to verify compilation.
+   Or probe its health and running status at any time:
+   ```bash
+   ./start-local-infrastructure.sh --status
+   ```
+3. Boot the platform application stack (e.g. Droplet Phase 0):
+   ```bash
+   ./scripts/start-droplet-phase0.sh
+   ```
+4. Run Maven tests from the root parent or individual service folders to verify compilation.
