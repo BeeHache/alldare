@@ -24,6 +24,25 @@ CLR_BOLD="\033[1m"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+# Container Discovery across Topologies (droplet-phase0, droplet-a-core, compose)
+find_service_container() {
+    local svc="$1"
+    local candidates=(
+        "alldare-phase0-${svc}-local"
+        "alldare-${svc}-local"
+        "alldare-${svc}"
+        "alldare-phase0-${svc}"
+        "${svc}"
+    )
+    for cand in "${candidates[@]}"; do
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "$cand"; then
+            echo "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
 TOTAL_TESTS=0
 PASSED_TESTS=0
 FAILED_TESTS=0
@@ -76,10 +95,7 @@ fi
 # ------------------------------------------------------------------------------
 echo -e "\n${CLR_BOLD}Checking PostgreSQL Instance Configuration...${CLR_RESET}"
 
-POSTGRES_CONTAINER="${POSTGRES_CONTAINER:-alldare-postgres-local}"
-if ! docker ps --format '{{.Names}}' | grep -qw "$POSTGRES_CONTAINER" && docker ps --format '{{.Names}}' | grep -qw "alldare-postgres"; then
-    POSTGRES_CONTAINER="alldare-postgres"
-fi
+POSTGRES_CONTAINER="${POSTGRES_CONTAINER:-$(find_service_container "postgres" || echo "alldare-postgres-local")}"
 
 if docker ps --format '{{.Names}}' | grep -qw "$POSTGRES_CONTAINER"; then
     PG_MAX_CONN=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_db -t -c "SHOW max_connections;" 2>/dev/null | tr -d '[:space:]')
@@ -97,10 +113,7 @@ fi
 # ------------------------------------------------------------------------------
 echo -e "\n${CLR_BOLD}Checking Valkey 8.0 Memory Eviction Policy & Sizing...${CLR_RESET}"
 
-VALKEY_CONTAINER="${VALKEY_CONTAINER:-alldare-valkey-local}"
-if ! docker ps --format '{{.Names}}' | grep -qw "$VALKEY_CONTAINER" && docker ps --format '{{.Names}}' | grep -qw "valkey"; then
-    VALKEY_CONTAINER="valkey"
-fi
+VALKEY_CONTAINER="${VALKEY_CONTAINER:-$(find_service_container "valkey" || echo "alldare-valkey-local")}"
 
 if docker ps --format '{{.Names}}' | grep -qw "$VALKEY_CONTAINER"; then
     VALKEY_POLICY=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password CONFIG GET maxmemory-policy 2>/dev/null | tail -n 1 | tr -d '[:space:]')
