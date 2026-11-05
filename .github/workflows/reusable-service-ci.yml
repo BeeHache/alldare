@@ -50,6 +50,7 @@ jobs:
 
           # 1. alldare-parent-stateless
           if [ "$REPO_NAME" = "alldare-parent-stateless" ]; then
+            ln -s service alldare-parent-stateless
             mvn -f service/pom.xml install -N -DskipTests
           else
             git clone "https://x-access-token:${AUTH_TOKEN}@github.com/BeeHache/alldare-parent-stateless.git" alldare-parent-stateless
@@ -58,6 +59,7 @@ jobs:
 
           # 2. alldare-parent (only needed if NOT alldare-parent-stateless and NOT alldare-common)
           if [ "$REPO_NAME" = "alldare-parent" ]; then
+            ln -s service alldare-parent
             mvn -f service/pom.xml install -N -DskipTests
           elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-common" ]; then
             git clone "https://x-access-token:${AUTH_TOKEN}@github.com/BeeHache/alldare-parent.git" alldare-parent
@@ -66,6 +68,7 @@ jobs:
 
           # 3. alldare-common (only needed if NOT alldare-parent-stateless and NOT alldare-parent)
           if [ "$REPO_NAME" = "alldare-common" ]; then
+            ln -s service alldare-common
             mvn -f service/pom.xml install -DskipTests
           elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-parent" ]; then
             git clone "https://x-access-token:${AUTH_TOKEN}@github.com/BeeHache/alldare-common.git" alldare-common
@@ -74,6 +77,7 @@ jobs:
 
           # 4. alldare-common-stateful (only needed if NOT parent-stateless, NOT parent, and NOT common)
           if [ "$REPO_NAME" = "alldare-common-stateful" ]; then
+            ln -s service alldare-common-stateful
             mvn -f service/pom.xml install -DskipTests
           elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-parent" ] && [ "$REPO_NAME" != "alldare-common" ]; then
             git clone "https://x-access-token:${AUTH_TOKEN}@github.com/BeeHache/alldare-common-stateful.git" alldare-common-stateful
