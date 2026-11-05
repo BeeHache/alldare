@@ -71,6 +71,49 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# Helper: Container Discovery across Topologies
+find_service_container() {
+    local svc="$1"
+    local candidates=(
+        "alldare-phase0-${svc}-local"
+        "alldare-${svc}-local"
+        "alldare-${svc}"
+        "alldare-phase0-${svc}"
+        "${svc}"
+    )
+    for cand in "${candidates[@]}"; do
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "$cand"; then
+            echo "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "alldare-gateway-local")}"
+
+if [ -z "${BASE_URL:-}" ] || [ "$BASE_URL" = "https://localhost" ]; then
+    DETECTED_HTTPS_PORT=$(docker port "$GATEWAY_CONTAINER" 443/tcp 2>/dev/null | head -n1 | awk -F: '{print $NF}' | tr -d '\r\n')
+    if [ -n "$DETECTED_HTTPS_PORT" ]; then
+        BASE_URL="https://localhost:${DETECTED_HTTPS_PORT}"
+    elif curl -s -k --connect-timeout 1 "https://localhost:8443/health" >/dev/null 2>&1; then
+        BASE_URL="https://localhost:8443"
+    else
+        BASE_URL="https://localhost"
+    fi
+fi
+
+if [ -z "${HTTP_URL:-}" ] || [ "$HTTP_URL" = "http://localhost" ]; then
+    DETECTED_HTTP_PORT=$(docker port "$GATEWAY_CONTAINER" 80/tcp 2>/dev/null | head -n1 | awk -F: '{print $NF}' | tr -d '\r\n')
+    if [ -n "$DETECTED_HTTP_PORT" ]; then
+        HTTP_URL="http://localhost:${DETECTED_HTTP_PORT}"
+    elif curl -s --connect-timeout 1 "http://localhost:8080/health" >/dev/null 2>&1; then
+        HTTP_URL="http://localhost:8080"
+    else
+        HTTP_URL="http://localhost"
+    fi
+fi
+
 record_pass() {
     local name="$1"
     local details="${2:-}"

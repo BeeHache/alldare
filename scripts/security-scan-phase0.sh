@@ -26,17 +26,43 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Auto-detect Gateway container & Docker network
-GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-alldare-gateway-local}"
-if ! docker ps --format '{{.Names}}' | grep -qw "$GATEWAY_CONTAINER" && docker ps --format '{{.Names}}' | grep -qw "alldare-gateway"; then
-    GATEWAY_CONTAINER="alldare-gateway"
-fi
+find_service_container() {
+    local svc="$1"
+    local candidates=(
+        "alldare-phase0-${svc}-local"
+        "alldare-${svc}-local"
+        "alldare-${svc}"
+        "alldare-phase0-${svc}"
+        "${svc}"
+    )
+    for cand in "${candidates[@]}"; do
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "$cand"; then
+            echo "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "alldare-gateway-local")}"
 
 DETECTED_NETWORK=$(docker inspect "$GATEWAY_CONTAINER" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{break}}{{end}}' 2>/dev/null || echo "")
 DOCKER_NETWORK="${DOCKER_NETWORK:-${DETECTED_NETWORK:-alldare-network}}"
 
+# Auto-detect host gateway URL from docker port binding
+if [ -z "${GATEWAY_HOST_URL:-}" ] || [ "$GATEWAY_HOST_URL" = "https://localhost" ]; then
+    DETECTED_HTTPS_PORT=$(docker port "$GATEWAY_CONTAINER" 443/tcp 2>/dev/null | head -n1 | awk -F: '{print $NF}' | tr -d '\r\n')
+    if [ -n "$DETECTED_HTTPS_PORT" ]; then
+        GATEWAY_HOST_URL="https://localhost:${DETECTED_HTTPS_PORT}"
+    elif curl -s -k --connect-timeout 1 "https://localhost:8443/health" >/dev/null 2>&1; then
+        GATEWAY_HOST_URL="https://localhost:8443"
+    else
+        GATEWAY_HOST_URL="https://localhost"
+    fi
+fi
+
 # Configuration
 GATEWAY_URL="${GATEWAY_URL:-https://${GATEWAY_CONTAINER}:443}"
-GATEWAY_HOST_URL="${GATEWAY_HOST_URL:-https://localhost}"
 ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:stable}"
 REPORT_DIR="$WORKSPACE_ROOT/build/reports/zap"
 RULES_FILE="/zap/wrk/.zap/rules.tsv"
@@ -98,7 +124,7 @@ else
 fi
 
 # Build ZAP Command Options
-ZAP_EXTRA_OPTS="-config connection.unsafeSsl=true"
+ZAP_EXTRA_OPTS="-config connection.unsafeSsl=true -config autoupdate.checkOnStart=false -config autoupdate.checkAddonUpdates=false"
 if [ -n "$AUTH_TOKEN" ]; then
     ZAP_EXTRA_OPTS="$ZAP_EXTRA_OPTS -config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=Bearer\\ ${AUTH_TOKEN}"
 fi

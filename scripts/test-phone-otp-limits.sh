@@ -22,6 +22,41 @@ CLR_CYAN="\033[0;36m"
 CLR_BOLD="\033[1m"
 
 BASE_URL="${BASE_URL:-https://localhost}"
+
+# Container Discovery across Topologies (droplet-phase0, droplet-a-core, compose)
+find_service_container() {
+    local svc="$1"
+    local candidates=(
+        "alldare-phase0-${svc}-local"
+        "alldare-${svc}-local"
+        "alldare-${svc}"
+        "alldare-phase0-${svc}"
+        "${svc}"
+    )
+    for cand in "${candidates[@]}"; do
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "$cand"; then
+            echo "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "alldare-gateway-local")}"
+VALKEY_CONTAINER="${VALKEY_CONTAINER:-$(find_service_container "valkey" || echo "alldare-valkey-local")}"
+AUTH_CONTAINER="${AUTH_CONTAINER:-$(find_service_container "auth" || echo "alldare-auth-local")}"
+
+# Auto-detect gateway host port if not explicitly set
+if [ -z "${BASE_URL:-}" ] || [ "$BASE_URL" = "https://localhost" ]; then
+    DETECTED_HTTPS_PORT=$(docker port "$GATEWAY_CONTAINER" 443/tcp 2>/dev/null | head -n1 | awk -F: '{print $NF}' | tr -d '\r\n')
+    if [ -n "$DETECTED_HTTPS_PORT" ]; then
+        BASE_URL="https://localhost:${DETECTED_HTTPS_PORT}"
+    elif curl -s -k --connect-timeout 1 "https://localhost:8443/health" >/dev/null 2>&1; then
+        BASE_URL="https://localhost:8443"
+    else
+        BASE_URL="https://localhost"
+    fi
+fi
 TOTAL_TESTS=0
 PASSED_TESTS=0
 FAILED_TESTS=0
@@ -124,12 +159,12 @@ HTTP_CODE_S=$(echo "$REQ_SUCCESS" | tail -n1)
 BODY_S=$(echo "$REQ_SUCCESS" | sed '$d')
 VERIF_ID_S=$(echo "$BODY_S" | python3 -c "import sys, json; print(json.load(sys.stdin).get('verificationId', ''))" 2>/dev/null || echo "")
 
-OTP_CODE=$(docker exec alldare-valkey-local valkey-cli -a password GET "otp:$VERIF_ID_S" 2>/dev/null | cut -d ':' -f2 | tr -d '\r\n')
+OTP_CODE=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password GET "otp:$VERIF_ID_S" 2>/dev/null | cut -d ':' -f2 | tr -d '\r\n')
 if [[ -z "$OTP_CODE" && -x "alldare-sms-mock/scripts/get-latest-otp.sh" ]]; then
     OTP_CODE=$(./alldare-sms-mock/scripts/get-latest-otp.sh --to "$TEST_PHONE_SUCCESS" --host localhost:8095 2>/dev/null || echo "")
 fi
 if [[ -z "$OTP_CODE" ]]; then
-    OTP_CODE=$(docker logs --tail 30 alldare-auth-local 2>/dev/null | grep -F "[SMS-MOCK] Sent OTP" | grep -F "$TEST_PHONE_SUCCESS" | tail -n1 | sed -E 's/.*\[SMS-MOCK\] Sent OTP \[([0-9]{6})\].*/\1/' || echo "")
+    OTP_CODE=$(docker logs --tail 30 "$AUTH_CONTAINER" 2>/dev/null | grep -F "[SMS-MOCK] Sent OTP" | grep -F "$TEST_PHONE_SUCCESS" | tail -n1 | sed -E 's/.*\[SMS-MOCK\] Sent OTP \[([0-9]{6})\].*/\1/' || echo "")
 fi
 
 if [[ -n "$OTP_CODE" && -n "$VERIF_ID_S" ]]; then
@@ -159,7 +194,7 @@ PHONE_HASH=$(python3 -c "import hashlib; print(hashlib.sha256(('$TEST_PHONE' + '
 DAILY_REACHED=false
 for i in {2..6}; do
     # Delete cooldown key in redis to test daily limit accounting
-    docker exec alldare-valkey-local valkey-cli DEL "otp_cooldown:$PHONE_HASH" >/dev/null 2>&1
+    docker exec "$VALKEY_CONTAINER" valkey-cli -a password DEL "otp_cooldown:$PHONE_HASH" >/dev/null 2>&1
     RESP=$(curl -s -k -w "\n%{http_code}" -X POST "$BASE_URL/api/v1/auth/phone/request" \
         -H "Content-Type: application/json" \
         -d "{\"phone\": \"$TEST_PHONE\"}")
