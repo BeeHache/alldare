@@ -18,6 +18,10 @@ on:
         required: false
         default: 'Dockerfile'
         type: string
+    secrets:
+      GH_PAT:
+        description: 'Personal Access Token with repo scope for cloning private shared dependencies'
+        required: false
 
 jobs:
   quality_gate:
@@ -52,12 +56,32 @@ jobs:
           # Clean any extraheader credentials injected by git helpers
           git config --global --unset-all http.https://github.com/.extraheader 2>/dev/null || true
 
+          echo "=== GitHub Runner Auth Diagnostics ==="
+          if [ -n "${{ secrets.GH_PAT }}" ]; then
+            echo "secrets.GH_PAT is: PRESENT (length: ${#GH_TOKEN})"
+          else
+            echo "secrets.GH_PAT is: EMPTY/NULL (falling back to runner token)"
+          fi
+          gh auth status || true
+          echo "======================================"
+
+          clone_repo() {
+            local target="$1"
+            echo "--- Cloning ${target} ---"
+            if gh repo clone "BeeHache/${target}" "${target}" 2>&1; then
+              echo "✓ Successfully cloned ${target} via gh CLI"
+            else
+              echo "⚠️ gh repo clone failed for ${target}, falling back to git clone..."
+              git clone "https://x-access-token:${GH_TOKEN}@github.com/BeeHache/${target}.git" "${target}"
+            fi
+          }
+
           # 1. alldare-parent-stateless
           if [ "$REPO_NAME" = "alldare-parent-stateless" ]; then
             ln -s service alldare-parent-stateless
             mvn -f service/pom.xml install -N -DskipTests
           else
-            gh repo clone BeeHache/alldare-parent-stateless alldare-parent-stateless
+            clone_repo "alldare-parent-stateless"
             mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
           fi
 
@@ -66,7 +90,7 @@ jobs:
             ln -s service alldare-parent
             mvn -f service/pom.xml install -N -DskipTests
           elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-common" ]; then
-            gh repo clone BeeHache/alldare-parent alldare-parent
+            clone_repo "alldare-parent"
             mvn -f alldare-parent/pom.xml install -N -DskipTests
           fi
 
@@ -75,7 +99,7 @@ jobs:
             ln -s service alldare-common
             mvn -f service/pom.xml install -DskipTests
           elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-parent" ]; then
-            gh repo clone BeeHache/alldare-common alldare-common
+            clone_repo "alldare-common"
             mvn -f alldare-common/pom.xml install -DskipTests
           fi
 
@@ -84,7 +108,7 @@ jobs:
             ln -s service alldare-common-stateful
             mvn -f service/pom.xml install -DskipTests
           elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-parent" ] && [ "$REPO_NAME" != "alldare-common" ]; then
-            gh repo clone BeeHache/alldare-common-stateful alldare-common-stateful
+            clone_repo "alldare-common-stateful"
             mvn -f alldare-common-stateful/pom.xml install -DskipTests
           fi
 
@@ -189,9 +213,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config --global --unset-all http.https://github.com/.extraheader 2>/dev/null || true
+          clone_repo() {
+            local target="$1"
+            if gh repo clone "BeeHache/${target}" "${target}" 2>&1; then
+              echo "✓ Successfully cloned ${target}"
+            else
+              git clone "https://x-access-token:${GH_TOKEN}@github.com/BeeHache/${target}.git" "${target}"
+            fi
+          }
           for f in alldare-parent-stateless alldare-parent alldare-common alldare-common-stateful; do
             if [ "${{ github.event.repository.name }}" != "$f" ]; then
-              gh repo clone "BeeHache/${f}" "$f"
+              clone_repo "$f"
             fi
           done
 
