@@ -66,7 +66,7 @@ To prevent premature orchestration complexity while ensuring a seamless, uninter
 3. **Phase 3+ (Hyper-Scale): DigitalOcean Kubernetes (Option B):** Adopted when traffic and organizational scale warrant dynamic Horizontal Pod Autoscaling (HPA) and multi-region clusters.
 
 > [!TIP]
-> **Ephemeral Staging Environment (Snapshot & Destroy):** Staging runs on an on-demand Droplet provisioned from an immutable golden snapshot (`alldare-staging-golden-vX`) and destroyed immediately after pre-release verification. This preserves 1:1 production parity while dropping staging compute costs from $48.00/mo to **~$0.60–$1.20/mo** in snapshot storage. See [Phase 7 of the Cloud Provisioning Runbook](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md#phase-7-ephemeral-staging-environment-operations-snapshot--destroy-runbook).
+> **Ephemeral Staging Environment (Snapshot & Destroy):** Staging runs on an on-demand Droplet provisioned from an immutable golden snapshot (`alldare-staging-golden-vX`) and destroyed immediately after pre-release verification. This preserves 1:1 production parity while dropping staging compute costs from $48.00/mo to **~$0.60–$1.20/mo** in snapshot storage. See the [Ephemeral Staging Environment Runbook](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md).
 
 ---
 

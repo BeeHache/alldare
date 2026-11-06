@@ -66,12 +66,15 @@ The platform is decoupled into specialized domain modules. When assigned a task,
   - **`./docs/infrastructure/master_infrastructure_plan.md`**: Master Infrastructure Plan (Dual-Droplet Private VPC topology, Zero-Trust ingress, Cloud Firewall matrix, Managed Postgres/Spaces, $80/mo break-even budget, and phased scaling roadmap).
   - **`./docs/infrastructure/admin_droplet_infrastructure_design.md`**: Dedicated Isolated Admin Droplet Architecture (air-gapped back-office node, Tailscale WireGuard mesh, zero open public ports, and VPC back-office orchestration).
   - **`./docs/infrastructure/deployment_design.md`**: Production deployment strategy (Option C: DigitalOcean Droplet + Docker Compose + Managed Postgres 16 + DO Spaces CDN).
-  - **`./docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md`**: Master Production Cloud Provisioning & Deployment Runbook (Phase 0 DigitalOcean Droplet, Managed Postgres 16, Spaces CDN, Cloudflare Origin Shielding, and Ephemeral Staging Snapshot & Destroy Runbook).
+  - **`./docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md`**: Master Production Cloud Provisioning & Deployment Plan (Option C architecture, sizing specifications, $79.48/mo budget breakdown, and 7-phase deployment topology).
 - **Core Architecture & Performance (`./docs/architecture/`)**:
   - **`./docs/architecture/feature_flag_experimentation_design.md`**: Unleash Feature Flag & Experimentation Engine Architecture (Unleash control plane on Droplet B, client evaluation via `alldare-api` BFF, SubscriptionTierStrategy, and ClickHouse telemetry).
   - **`./docs/architecture/valkey_chronicle_glide_messaging_architecture.md`**: Next-Generation Messaging System Architecture & Migration Plan (Tiered Hybrid Messaging: Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver).
   - **`./docs/architecture/request_id_distributed_tracing_plan.md`**: End-to-End Request IDs (`X-Request-ID`) & Distributed Tracing Implementation Plan.
 - **Operations, Security & Audits (`./docs/operations/`)**:
+  - **`./docs/operations/production_cloud_provisioning_runbook.md`**: Master Production Cloud Provisioning & Deployment Runbook (Phase 0 step-by-step CLI execution: DigitalOcean Droplet A, Managed Postgres 16, Spaces CDN, Cloudflare Full Strict SSL, UFW hardening, and compose stack bringup).
+  - **`./docs/operations/ephemeral_staging_runbook.md`**: Ephemeral Staging Environment Runbook (Snapshot & Destroy lifecycle, ~98% staging cost reduction, < 2 min spin-up, and automated testing verification).
+  - **`./docs/operations/operational_verification_runbook.md`**: Operational Verification & Local Execution Runbook (local stack bootstrap, container mesh health, automated smoke test suite, and production deployment execution checklist).
   - **`./docs/operations/pre_launch_checklist.md`**: Master Pre-Public Launch Security & Operational Checklist.
   - **`./docs/operations/platform_review_2026_10_01.md`**: Comprehensive Security & Architecture Audit Report.
   - **`./docs/operations/incident_alerting_and_notification_plan.md`**: Master Incident Alerting & Notification Strategy Plan (Slack Webhooks & Twilio SMS fan-out).

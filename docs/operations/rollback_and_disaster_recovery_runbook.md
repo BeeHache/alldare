@@ -127,7 +127,7 @@ flowchart TD
 ### Tier 5: Complete Node Disaster Recovery (RTO < 30 min)
 *When to use:* Catastrophic Droplet A hardware failure, hypervisor destruction, or host compromise.
 * **Procedure:**
-  1. Refer to the [Master Production Cloud Provisioning Runbook](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md).
+  1. Refer to the [Master Production Cloud Provisioning Runbook](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md).
   2. Spin up a replacement Droplet A (`s-4vcpu-8gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
   3. Run `sync-cloudflare-ufw.sh` to enforce edge shielding.
   4. Mount existing secrets, keys, and DigitalOcean Managed Postgres connection strings.

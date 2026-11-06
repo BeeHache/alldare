@@ -1,7 +1,10 @@
-# Master Production Cloud Provisioning & Deployment Runbook (Phase 0)
+# Master Production Cloud Provisioning & Deployment Plan (Phase 0)
 
 ## 1. Executive Summary & Topology
-This runbook provides the step-by-step execution plan for deploying the Alldare Platform to **DigitalOcean** under the **Option C (Containerized Droplet + Managed DB + Spaces CDN)** architecture defined in [`deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md) and [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md).
+This document defines the architectural plan, sizing specifications, and deployment topology for provisioning the Alldare Platform on **DigitalOcean** under the **Option C (Containerized Droplet + Managed DB + Spaces CDN)** architecture defined in [`deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md) and [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md).
+
+> [!NOTE]
+> For step-by-step terminal execution commands and operational rollout procedures, refer to the dedicated **[`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)**. For staging operations, refer to the **[`ephemeral_staging_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md)**.
 
 * **Target Cloud Provider:** DigitalOcean (Region: `nyc3`)
 * **Edge Ingress & CDN:** Cloudflare (Full Strict TLS + Origin Shielding)
@@ -51,183 +54,34 @@ flowchart TD
 
 ---
 
-## 2. Phased Deployment Plan
+## 2. Phased Deployment Plan Overview
+
+The rollout follows a structured 7-phase deployment sequence. Terminal commands and execution steps are maintained in the operations runbooks:
 
 ### Phase 1: Cloud Resource Provisioning (DigitalOcean)
-1. **Initialize DigitalOcean CLI (`doctl`):**
-   ```bash
-   doctl auth init --token <DO_API_TOKEN>
-   ```
-2. **Create Private VPC Network:**
-   ```bash
-   doctl vpcs create --name alldare-vpc-nyc3 --region nyc3 --ip-range 10.106.0.0/16
-   ```
-3. **Provision Managed PostgreSQL 16 Cluster:**
-   - Version: PostgreSQL 16
-   - Size: `db-s-1vcpu-1gb` (or `db-s-1vcpu-2gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
-   - Create logical databases: `alldare_auth`, `alldare_posts`, `alldare_profiles`, `alldare_comments`, `alldare_media`, `alldare_financial`, `alldare_podcasts`, `alldare_statistics`, `unleash`.
-   - Download the cluster CA certificate (`ca-certificate.crt`).
-4. **Provision Spaces Object Storage (`alldare-media-prod`):**
-   - Create bucket in `nyc3` with Spaces CDN enabled.
-   - Execute [`alldare-infrastructure/scripts/configure-do-spaces.sh`](file:///home/ben/Projects/alldare/alldare-infrastructure/scripts/configure-do-spaces.sh) to apply default-private permissions, public `/public/*` access, and 1-day `temp/` lifecycle purging.
-5. **Create Droplet A (Core Services):**
-   - Image: Ubuntu 24.04 LTS x64
-   - Size: `s-4vcpu-8gb` ($48/mo)
-   - Region: `nyc3` (attached to `alldare-vpc-nyc3`)
-   - Tags: `alldare-core`, `production`
-   - SSH Keys: Authorized administrator keys only.
-
----
+- **Scope:** Initialization of DigitalOcean CLI (`doctl`), provisioning the isolated `10.106.0.0/16` Private VPC network in `nyc3`, spinning up the DO Managed PostgreSQL 16 database cluster with 9 isolated logical databases, provisioning Spaces S3 Object Storage (`alldare-media-prod`) with Spaces CDN enabled, and creating Droplet A (`s-4vcpu-8gb`).
+- **Runbook Procedures:** See [Phase 1 in `production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md#phase-1-cloud-resource-provisioning-digitalocean).
 
 ### Phase 2: Cloudflare Edge & TLS Origin Setup
-1. **Cloudflare DNS Configuration:**
-   - `A` record: `alldare.online` $\rightarrow$ Droplet A Public IP (Proxied ☁️) — *Serves "Coming Soon" landing page*.
-   - `CNAME`: `www.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *HTTP 301 Redirect to alldare.online*.
-   - `CNAME`: `publisher.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *Serves Creator Publishing Studio SPA*.
-   - `CNAME`: `api.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *Serves REST API Gateway / BFF*.
-   - `CNAME`: `podcasts.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *Serves Open RSS/Atom & Streaming Proxy*.
-   - `CNAME`: `cdn.alldare.online` $\rightarrow$ DO Spaces CDN endpoint (Proxied ☁️) — *Direct S3 Media Delivery*.
-   - `CNAME`: `media.alldare.online` $\rightarrow$ `cdn.alldare.online` (Proxied ☁️) — *Media CDN Alias*.
-2. **Origin CA Certificate Generation:**
-   - Generate a 15-year Cloudflare Origin Certificate for `*.alldare.online` and `alldare.online`.
-   - Save to `/app/certs/origin.crt` and `/app/certs/origin.key` on Droplet A.
-3. **SSL/TLS Mode:**
-   - Set Cloudflare SSL/TLS encryption mode to **Full (Strict)**.
-   - Enable **Authenticated Origin Pulls (AOP)** so origin accepts requests only signed by Cloudflare.
-
----
+- **Scope:** Cloudflare DNS routing (`alldare.online`, `www`, `publisher`, `api`, `podcasts`, `cdn`, and `media`), generation of 15-year Cloudflare Origin Certificates, and enabling Full (Strict) SSL with Authenticated Origin Pulls (AOP).
+- **Runbook Procedures:** See [Phase 2 in `production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md#phase-2-cloudflare-edge--tls-origin-setup).
 
 ### Phase 3: Droplet OS Hardening & Perimeter Defense
-1. **Install Base Packages & Docker Engine:**
-   - Install `docker-ce`, `docker-compose-plugin`, `curl`, `jq`, `ufw`, `fail2ban`.
-2. **Enforce Cloudflare-Only Ingress via UFW:**
-   - Transfer [`scripts/sync-cloudflare-ufw.sh`](file:///home/ben/Projects/alldare/scripts/sync-cloudflare-ufw.sh) to Droplet A.
-   - Execute script to fetch real-time Cloudflare IPv4/IPv6 CIDRs and restrict ports 80/443 exclusively to Cloudflare edge proxies.
-   - Restrict port 22 (SSH) to administrator IP or Tailscale.
-3. **Install Host Logrotate Policy:**
-   - Copy [`alldare-infrastructure/monitoring/logrotate/alldare-audit.conf`](file:///home/ben/Projects/alldare/alldare-infrastructure/monitoring/logrotate/alldare-audit.conf) to `/etc/logrotate.d/alldare-audit`.
-   - Verify 90-day archive retention is active.
-
----
+- **Scope:** Installation of Docker Engine, dynamic synchronization of Cloudflare IPv4/IPv6 CIDRs into UFW (`sync-cloudflare-ufw.sh`), restricting SSH access to administrator/Tailscale IPs, and establishing the 90-day log rotation audit policy (`alldare-audit.conf`).
+- **Runbook Procedures:** See [Phase 3 in `production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md#phase-3-droplet-os-hardening--perimeter-defense).
 
 ### Phase 4: Production Keys & Secret Management
-1. **Generate Production RSA JWT Signing Key Pair:**
-   - Run [`alldare-infrastructure/scripts/generate-prod-keys.sh`](file:///home/ben/Projects/alldare/alldare-infrastructure/scripts/generate-prod-keys.sh) to generate 2048-bit RSA keys (`private.pem`, `public.pem`).
-   - Restrict file permissions: `chmod 400 private.pem`.
-2. **Prepare Production Environment File (`.env.prod`):**
-   - Populate database connection strings using Managed Postgres VPC private hostnames (`private-db-...`).
-   - Configure live Stripe webhook secrets (`STRIPE_WEBHOOK_SECRET`) and API keys.
-   - Configure live Twilio production credentials (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`) with spending limits.
-   - Configure internal secrets: `GATEWAY_INTERNAL_SECRET`, `ALLDARE_VAULT_SECRET`, `REDIS_PASSWORD`.
-
----
+- **Scope:** Generating production 2048-bit RSA JWT signing keys (`generate-prod-keys.sh`), mounting secure file permissions (`chmod 400`), and populating `.env.prod` with Managed Postgres VPC endpoints, Stripe secrets, and Twilio credentials.
+- **Runbook Procedures:** See [Phase 4 in `production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md#phase-4-production-keys--secret-management).
 
 ### Phase 5: Container Orchestration & Service Startup
-1. **Execute Pre-Migration Cluster Snapshot:**
-   - Before launching or updating containers that execute Flyway database migrations:
-     ```bash
-     cd /opt/alldare/alldare-infrastructure/scripts
-     ./backup-db.sh cluster
-     ```
-2. **Deploy Production Compose Stack:**
-   - Checkout repository code on Droplet A under `/opt/alldare/alldare-infrastructure`.
-   - Launch backing stores and core services:
-     ```bash
-     cd /opt/alldare/alldare-infrastructure/droplet-a-core
-     docker compose -f docker-compose.prod.yml up -d
-     ```
-3. **Database Schema Migration & Health Verification:**
-   - Microservices initialize Flyway migrations automatically upon startup.
-   - Verify all service health endpoints report `UP`:
-     ```bash
-     docker compose -f docker-compose.prod.yml ps
-     ```
-
----
+- **Scope:** Pre-migration cluster database snapshots (`backup-db.sh cluster`), deploying the production Docker Compose stack on Droplet A, and automated Flyway schema initialization across all Spring Boot microservices.
+- **Runbook Procedures:** See [Phase 5 in `production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md#phase-5-container-orchestration--service-startup).
 
 ### Phase 6: Post-Deployment Verification & Smoke Testing
-1. **Verify Ingress & SSL:**
-   - `curl -I https://alldare.online/health` $\rightarrow$ `HTTP/2 200`.
-   - Test non-Cloudflare direct IP bypass: `curl -I http://<DROPLET_IP>:80/` $\rightarrow$ Connection timeout / UFW dropped.
-2. **Execute Full Smoke Test Suite:**
-   - Execute [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) against the production domain to verify all 15 operational checks:
-     - Auth token issuance & JWKS rotation
-     - Post creation, syndication, and timelines
-     - Audio/video transcoding and MinIO/Spaces upload
-     - S3 presigned URL authorization and tamper resistance
-     - Incident alerting & 90-day audit trail configuration
-     - Rollback, disaster recovery, and selective table restoration drills
+- **Scope:** Edge ingress and SSL validation, direct IP ingress blocking verification, and end-to-end operational execution of the automated test suite (`smoke-test-phase0.sh`).
+- **Runbook Procedures:** See [Phase 6 in `production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md#phase-6-post-deployment-verification--smoke-testing).
 
----
-
-### Phase 7: Ephemeral Staging Environment Operations (Snapshot & Destroy Runbook)
-
-To maintain 100% production parity without incurring 24/7 compute costs ($48/mo) for an idle staging node, the platform operates an **Ephemeral On-Demand Staging Strategy (Snapshot & Destroy)**:
-- **Cost Efficiency:** DigitalOcean charges the full hourly rate for powered-off Droplets ($48/mo), but charges only **$0.06/GB/month** for disk snapshots (~$0.60–$1.20/mo). Destroying the staging Droplet between testing sprints reduces non-production compute expenses by **~98%**.
-- **Speed to Test:** Spinning up a Droplet directly from a snapshot takes **< 2 minutes** with all Docker images, configs, and dependencies ready to execute.
-
-```mermaid
-flowchart TD
-    subgraph IdleState ["Idle / Inactive State (~$0.60/mo)"]
-        SNAP["Golden Snapshot<br/>(alldare-staging-golden-vX)"]
-    end
-
-    subgraph ActiveSprint ["Active Pre-Release Testing (~$0.071/hr)"]
-        SNAP -->|1. Create Droplet from Snapshot| BOOT["Boot Droplet Staging<br/>(s-4vcpu-8gb or s-2vcpu-4gb)"]
-        BOOT -->|2. Pull & Update Master| RUN["Run docker compose up -d<br/>Execute smoke-test-phase0.sh"]
-        RUN -->|3. Test Results Validated| VERIF[✅ Staging Passes All Checks]
-    end
-
-    subgraph TeardownState ["Teardown & Cost Elimination"]
-        VERIF -->|4. Capture Updated Snapshot| NEWSNAP["Save Snapshot<br/>(alldare-staging-golden-vX+1)"]
-        NEWSNAP -->|5. Destroy Droplet| DESTROY["Destroy Staging Droplet<br/>(Compute Billing Immediately Halts)"]
-        DESTROY --> SNAP
-    end
-```
-
-#### 7.1 Initial Staging Setup & Golden Snapshot Creation (One-Time)
-1. **Provision Staging Node:**
-   - Create Droplet `alldare-staging` (`s-4vcpu-8gb` or `s-2vcpu-4gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
-   - Mount staging `.env` configuration (pointing to staging database / test secrets).
-   - Configure UFW firewall allowing Cloudflare and admin SSH.
-2. **Pre-Cache Docker Images & Dependencies:**
-   - Clone platform repositories and build/pull all service containers.
-   - Run [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) to confirm 100% test pass rate.
-3. **Capture Initial Golden Snapshot:**
-   - Power off the Droplet: `poweroff`.
-   - In DigitalOcean Console $\rightarrow$ **Images** $\rightarrow$ **Snapshots** (or via `doctl compute droplet-action snapshot <DROPLET_ID> --snapshot-name alldare-staging-golden-v1`).
-   - Destroy the Droplet: Click **Destroy** (select "Destroy Droplet").
-
-#### 7.2 On-Demand Spin-Up from Snapshot (When Testing is Needed)
-When a major release or infrastructure change requires pre-production staging verification:
-1. **Launch from Snapshot:**
-   - In DigitalOcean Console: **Images** $\rightarrow$ **Snapshots** $\rightarrow$ Find `alldare-staging-golden-vX` $\rightarrow$ **More** $\rightarrow$ **Create Droplet**.
-   - Select size (`s-4vcpu-8gb` for load/perf testing or `s-2vcpu-4gb` for standard validation).
-   - Ensure VPC is set to `alldare-vpc-nyc3`.
-2. **Update DNS (Cloudflare):**
-   - Point `staging.alldare.online` and `staging-api.alldare.online` DNS `A` records to the new Staging Droplet IP.
-3. **Deploy Latest Trunk (`master`):**
-   - SSH into the staging node:
-     ```bash
-     ssh root@<STAGING_DROPLET_IP>
-     cd /opt/alldare
-     git pull origin master
-     cd alldare-infrastructure/droplet-a-core
-     docker compose -f docker-compose.prod.yml pull
-     docker compose -f docker-compose.prod.yml up -d
-     ```
-4. **Run Automated Smoke Suite:**
-   - Execute [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) to certify operational health.
-
-#### 7.3 Staging Teardown & Cost Halting (When Testing Concludes)
-Once staging tests pass and the release is promoted to production:
-1. **(Optional) Capture New Golden Snapshot:**
-   - If base system dependencies, OS packages, or base Docker configurations changed:
-     ```bash
-     doctl compute droplet-action snapshot <STAGING_DROPLET_ID> --snapshot-name alldare-staging-golden-$(date +%Y%m%d)
-     ```
-   - Delete obsolete prior snapshots to conserve storage space.
-2. **Destroy Staging Droplet:**
-   - In DO Console: **Droplets** $\rightarrow$ `alldare-staging` $\rightarrow$ **Destroy** $\rightarrow$ Confirm.
-   - DigitalOcean compute billing stops immediately. Snapshot storage remains at ~$0.60–$1.20/month.
-
+### Phase 7: Ephemeral Staging Operations (Snapshot & Destroy)
+- **Scope:** Cost-optimized on-demand staging environment lifecycle using golden snapshots (`alldare-staging-golden-vX`) to achieve 100% production parity while reducing non-production compute expenses by ~98%.
+- **Runbook Procedures:** See [`ephemeral_staging_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md).
