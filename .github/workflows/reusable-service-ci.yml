@@ -28,6 +28,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           path: service
+          persist-credentials: false
 
       # ------------------------------------------------------------------------
       # 1. Java Services & Libraries
@@ -43,17 +44,20 @@ jobs:
       - name: Install Shared Java Foundations
         if: inputs.service_type == 'java'
         env:
-          AUTH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
           REPO_NAME="${{ github.event.repository.name }}"
           echo "Setting up Java dependencies for: ${REPO_NAME}"
+
+          # Clean any extraheader credentials injected by git helpers
+          git config --global --unset-all http.https://github.com/.extraheader 2>/dev/null || true
 
           # 1. alldare-parent-stateless
           if [ "$REPO_NAME" = "alldare-parent-stateless" ]; then
             ln -s service alldare-parent-stateless
             mvn -f service/pom.xml install -N -DskipTests
           else
-            git clone "https://x-access-token:${AUTH_TOKEN}@github.com/BeeHache/alldare-parent-stateless.git" alldare-parent-stateless
+            gh repo clone BeeHache/alldare-parent-stateless alldare-parent-stateless
             mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
           fi
 
@@ -62,7 +66,7 @@ jobs:
             ln -s service alldare-parent
             mvn -f service/pom.xml install -N -DskipTests
           elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-common" ]; then
-            git clone "https://x-access-token:${AUTH_TOKEN}@github.com/BeeHache/alldare-parent.git" alldare-parent
+            gh repo clone BeeHache/alldare-parent alldare-parent
             mvn -f alldare-parent/pom.xml install -N -DskipTests
           fi
 
@@ -71,7 +75,7 @@ jobs:
             ln -s service alldare-common
             mvn -f service/pom.xml install -DskipTests
           elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-parent" ]; then
-            git clone "https://x-access-token:${AUTH_TOKEN}@github.com/BeeHache/alldare-common.git" alldare-common
+            gh repo clone BeeHache/alldare-common alldare-common
             mvn -f alldare-common/pom.xml install -DskipTests
           fi
 
@@ -80,7 +84,7 @@ jobs:
             ln -s service alldare-common-stateful
             mvn -f service/pom.xml install -DskipTests
           elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-parent" ] && [ "$REPO_NAME" != "alldare-common" ]; then
-            git clone "https://x-access-token:${AUTH_TOKEN}@github.com/BeeHache/alldare-common-stateful.git" alldare-common-stateful
+            gh repo clone BeeHache/alldare-common-stateful alldare-common-stateful
             mvn -f alldare-common-stateful/pom.xml install -DskipTests
           fi
 
@@ -166,6 +170,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           path: ${{ github.event.repository.name }}
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -181,11 +186,12 @@ jobs:
       - name: Prepare Multi-Stage Java Build Context
         if: inputs.service_type == 'java'
         env:
-          AUTH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
+          git config --global --unset-all http.https://github.com/.extraheader 2>/dev/null || true
           for f in alldare-parent-stateless alldare-parent alldare-common alldare-common-stateful; do
             if [ "${{ github.event.repository.name }}" != "$f" ]; then
-              git clone "https://x-access-token:${AUTH_TOKEN}@github.com/BeeHache/${f}.git" "$f"
+              gh repo clone "BeeHache/${f}" "$f"
             fi
           done
 
