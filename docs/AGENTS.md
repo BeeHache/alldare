@@ -34,7 +34,7 @@ The Alldare documentation suite is organized into five specialized domain folder
 | **`[master_infrastructure_plan.md](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md)`** | **Master Infrastructure Plan.** Dual-Droplet Private VPC topology, Zero-Trust ingress, Cloud Firewall matrix, Managed Postgres/Spaces, $80/mo break-even budget, and phased scaling roadmap. |
 | **`[admin_droplet_infrastructure_design.md](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md)`** | **Dedicated Isolated Admin Droplet Architecture.** Air-gapped back-office node, Tailscale WireGuard mesh (`tailscale0`), zero open public ports, and VPC back-office orchestration. |
 | **`[deployment_design.md](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)`** | **Production Cloud & CI/CD Strategy.** Option C DigitalOcean single 8GB Droplet + DO Managed Postgres 16 + DO Spaces CDN, migrating to Option B DOKS Kubernetes. |
-| **`[production_cloud_provisioning_and_deployment_plan.md](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md)`** | **Production Cloud Provisioning & Deployment Runbook.** Step-by-step Phase 0 execution runbook: DigitalOcean Droplet A, Managed Postgres 16, Spaces CDN, Cloudflare Full Strict SSL, and Ephemeral Staging Snapshot & Destroy Runbook. |
+| **`[production_cloud_provisioning_and_deployment_plan.md](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md)`** | **Production Cloud Provisioning & Deployment Plan.** Option C architecture, sizing specifications, $79.48/mo budget breakdown, and 7-phase deployment topology. |
 
 ### Core Architecture & Performance (`docs/architecture/`)
 | Document File | Purpose & Domain Scope |
@@ -45,8 +45,12 @@ The Alldare documentation suite is organized into five specialized domain folder
 ### Operations, Security & Audits (`docs/operations/`)
 | Document File | Purpose & Domain Scope |
 | :--- | :--- |
+| **`[production_cloud_provisioning_runbook.md](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)`** | **Master Production Cloud Provisioning & Deployment Runbook.** Phase 0 step-by-step CLI execution: DigitalOcean Droplet A, Managed Postgres 16, Spaces CDN, Cloudflare Full Strict SSL, UFW hardening, and compose stack bringup. |
+| **`[ephemeral_staging_runbook.md](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md)`** | **Ephemeral Staging Environment Runbook.** Snapshot & Destroy lifecycle, ~98% staging cost reduction, < 2 min spin-up, and automated testing verification. |
+| **`[operational_verification_runbook.md](file:///home/ben/Projects/alldare/docs/operations/operational_verification_runbook.md)`** | **Operational Verification & Local Execution Runbook.** Local stack bootstrap, container mesh health, automated smoke test suite, and production deployment execution checklist. |
 | **`[pre_launch_checklist.md](file:///home/ben/Projects/alldare/docs/operations/pre_launch_checklist.md)`** | **Master Pre-Launch Security & Operational Checklist.** Edge spoof detection, JWT 4096-bit key rotation, CORS/CSP enforcement, rate limiting, and DAST scans. |
 | **`[platform_review_2026_10_01.md](file:///home/ben/Projects/alldare/docs/operations/platform_review_2026_10_01.md)`** | **Comprehensive Platform Audit Report (Oct 2026).** Detailed catalog of 61 security, architectural, and configuration findings across all repositories. |
+| **`[incident_alerting_and_notification_plan.md](file:///home/ben/Projects/alldare/docs/operations/incident_alerting_and_notification_plan.md)`** | **Master Incident Alerting & Notification Strategy Plan.** Slack Webhooks & Twilio SMS fan-out. |
 | **`[rollback_and_disaster_recovery_runbook.md](file:///home/ben/Projects/alldare/docs/operations/rollback_and_disaster_recovery_runbook.md)`** | **Master Rollback & Disaster Recovery Runbook.** 5-Tier recovery matrix, Unleash kill-switches, container rollbacks, database PITR, Archive-Before-Drop standards, selective table recovery (`restore-table.sh`), and postmortem protocol. |
 
 ---

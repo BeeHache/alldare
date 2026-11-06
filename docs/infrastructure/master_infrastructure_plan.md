@@ -283,7 +283,7 @@ DigitalOcean bills the full hourly/monthly rate for powered-off Droplets ($48/mo
 To eliminate non-production compute waste while maintaining strict 1:1 production parity:
 - **Inactive State:** The Staging Droplet is **destroyed** when not in active use. Its state, Docker images, and configurations are preserved in an immutable DigitalOcean Block Snapshot (`alldare-staging-golden-vX`) costing **$0.06/GB/mo (~$0.60–$1.20/mo)**.
 - **Active Testing State:** When pre-production validation is required, a Droplet is created from the snapshot in **< 2 minutes** at **$0.071/hr** (`s-4vcpu-8gb`) or **$0.036/hr** (`s-2vcpu-4gb`).
-- **Post-Test Teardown:** Once [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) passes and changes are promoted to production, the staging Droplet is destroyed, immediately stopping compute billing. Full operational procedures are detailed in [Phase 7 of the Cloud Provisioning Runbook](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md#phase-7-ephemeral-staging-environment-operations-snapshot--destroy-runbook).
+- **Post-Test Teardown:** Once [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) passes and changes are promoted to production, the staging Droplet is destroyed, immediately stopping compute billing. Full operational procedures are detailed in the [Ephemeral Staging Environment Runbook](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md).
 
 ---
 
@@ -315,28 +315,12 @@ flowchart LR
 
 ---
 
-## 8. Operational Verification Runbook
+## 8. Operational Verification & Execution Overview
 
-### Local Environment Verification
-* **Local Stack Initialization:** Run `./setup-workspace.sh` to initialize submodules, libraries, and Docker networks.
-* **Start Container Mesh:** Run `docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml up -d`.
-* **Automated End-to-End Smoke Test:** Run `./scripts/smoke-test-phase0.sh` to execute the full 34-step automated validation suite:
-  ```bash
-  ./scripts/smoke-test-phase0.sh
-  ```
-* **Verify Container Health & Logs:**
-  ```bash
-  # Check service health status
-  docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml ps
+Operational verification is split into local development testing and production deployment execution:
 
-  # Inspect gateway ingress logs
-  docker logs alldare-gateway --tail 50
-  ```
+- **Local Verification:** Environment bootstrap (`setup-workspace.sh`), container mesh bringup (`docker-compose.phase0.local.yml`), and automated 34-step end-to-end smoke testing (`smoke-test-phase0.sh`).
+- **Production Rollout:** VPC provisioning, Droplet A & Droplet B deployment, Cloudflare-only UFW rules, and Managed DB & Spaces setup.
 
-### Production Deployment Commands
-1. **Initialize Private VPC:** Provision `10.106.0.0/16` in DigitalOcean NYC3/SFO3.
-2. **Deploy Droplets:** Launch Droplet A (Public) and Droplet B (Admin) within the VPC.
-3. **Apply Cloud Firewall Rules:**
-   * Droplet A: Allow inbound `80`, `443` from Cloudflare IP ranges only; allow private VPC traffic from Droplet B.
-   * Droplet B: Drop all inbound `0.0.0.0/0`; allow outbound HTTPS/UDP only for `tailscaled` mesh connectivity.
-4. **Deploy Database & Storage:** Attach DO Managed PostgreSQL 16 and provision DO Spaces bucket with CDN enabled.
+> [!NOTE]
+> Detailed command-line execution instructions and test workflows are maintained in the dedicated **[`operational_verification_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/operational_verification_runbook.md)** and **[`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)**.
