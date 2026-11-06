@@ -27,8 +27,37 @@ flowchart TD
 
 ---
 
+## Automated Staging Lifecycle CLI (`scripts/staging.sh`)
+
+The platform provides a unified CLI helper script, [`scripts/staging.sh`](file:///home/ben/Projects/alldare/scripts/staging.sh), which automates all procedures in this runbook:
+
+```bash
+# Check status of staging droplet and snapshot inventory
+./scripts/staging.sh status
+
+# Spin up staging node from latest snapshot, update DNS, and deploy trunk
+./scripts/staging.sh up
+
+# Run automated smoke test suite against staging
+./scripts/staging.sh test
+
+# Destroy staging node to halt compute billing (optional --save-snapshot)
+./scripts/staging.sh down --save-snapshot --yes
+
+# Preview any action without executing cloud changes
+./scripts/staging.sh up --dry-run
+```
+
+---
+
 ## 1. Initial Staging Setup & Golden Snapshot Creation (One-Time)
 
+### Automated Setup
+```bash
+./scripts/staging.sh setup
+```
+
+### Manual Execution Procedures
 1. **Provision Staging Node:**
    - Create Droplet `alldare-staging` (`s-4vcpu-8gb` or `s-2vcpu-4gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
    - Mount staging `.env` configuration (pointing to staging database / test secrets).
@@ -49,6 +78,12 @@ flowchart TD
 
 When a major release or infrastructure change requires pre-production staging verification:
 
+### Automated Spin-Up
+```bash
+./scripts/staging.sh up
+```
+
+### Manual Execution Procedures
 1. **Launch from Snapshot:**
    - In DigitalOcean Console: **Images** $\rightarrow$ **Snapshots** $\rightarrow$ Find `alldare-staging-golden-vX` $\rightarrow$ **More** $\rightarrow$ **Create Droplet**.
    - Select size (`s-4vcpu-8gb` for load/perf testing or `s-2vcpu-4gb` for standard validation).
@@ -77,6 +112,16 @@ When a major release or infrastructure change requires pre-production staging ve
 
 Once staging tests pass and the release is promoted to production:
 
+### Automated Teardown
+```bash
+# Destroy Droplet immediately stopping compute billing
+./scripts/staging.sh down
+
+# Capture an updated snapshot and prune obsolete snapshots (keeping latest 2) before destroying
+./scripts/staging.sh down --save-snapshot --prune 2 --yes
+```
+
+### Manual Execution Procedures
 1. **(Optional) Capture New Golden Snapshot:**
    - If base system dependencies, OS packages, or base Docker configurations changed:
      ```bash
