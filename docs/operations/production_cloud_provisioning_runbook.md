@@ -242,3 +242,35 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](fil
      - S3 presigned URL authorization and tamper resistance
      - Incident alerting & 90-day audit trail configuration
      - Rollback, disaster recovery, and selective table restoration drills
+
+---
+
+### Phase 7: Production Node Shutdown & Teardown Lifecycle
+
+Operators can manage the compute lifecycle and cost profile of production droplets using [`scripts/production.sh`](file:///home/ben/Projects/alldare/scripts/production.sh):
+
+#### 1. Graceful Power-Off (`stop`)
+Shuts down Droplet operating systems via ACPI while keeping disks, configurations, and public IPs intact:
+```bash
+# Power off both Droplets (A & B)
+./scripts/production.sh stop
+
+# Power off Droplet A or B only
+./scripts/production.sh stop --target a
+./scripts/production.sh stop --target b
+```
+> [!NOTE]
+> DigitalOcean continues hourly billing for powered-off Droplets until destroyed. To turn them back on: `doctl compute droplet-action power-on <ID>`.
+
+#### 2. Compute Teardown & Billing Halt (`down`)
+Destroys production Droplets to halt compute billing, automatically taking a pre-flight database backup:
+```bash
+# Standard compute teardown (takes pre-flight DB backup, destroys Droplets, preserves Managed PG)
+./scripts/production.sh down -y
+
+# Teardown with updated golden snapshot
+./scripts/production.sh down --save-snapshot -y
+
+# Zero-cost complete teardown (destroys Droplets AND deletes Managed PostgreSQL cluster)
+./scripts/production.sh down --save-snapshot --destroy-db -y
+```

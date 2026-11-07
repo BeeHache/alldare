@@ -70,6 +70,9 @@ jobs:
           ./scripts/production.sh status --dry-run
           ./scripts/production.sh provision --phase 1 --dry-run -y
           ./scripts/production.sh deploy --dry-run -y
+          ./scripts/production.sh stop --dry-run -y
+          ./scripts/production.sh down --dry-run -y
+          ./scripts/production.sh down --save-snapshot --destroy-db --dry-run -y
           ./scripts/production.sh backup --dry-run
           ./scripts/production.sh rollback --service auth --tag v1.0.4 --dry-run -y
           ./scripts/production.sh verify --dry-run
