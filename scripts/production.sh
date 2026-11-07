@@ -11,6 +11,8 @@
 #   provision          Multi-phase cloud provisioning (VPC, DB, S3, Droplets, Cloudflare, UFW, Secrets).
 #   deploy             Zero-downtime rolling update (Pre-flight backup -> Pull -> Restart -> Health).
 #   status             Operational dashboard (Droplet A & B health, UFW, containers, disk, DNS).
+#   stop               Gracefully power off production Droplets (preserves IP and disks).
+#   down               Destroy production Droplets to halt compute billing (optional snapshot & DB teardown).
 #   backup             Execute full cluster or logical database snapshot.
 #   rollback           Revert stack to a Git commit SHA or roll back a single microservice container.
 #   verify             Run production perimeter security checks and automated smoke suite.
@@ -21,6 +23,9 @@
 #   --target <a|b|all>     Target droplet node(s) (default: all).
 #   --phase <1-5>          Execute a specific provisioning phase.
 #   --skip-backup          Skip automated pre-deployment database backup.
+#   --save-snapshot        Capture golden snapshot before droplet teardown (for down).
+#   --destroy-db           Also destroy the Managed PostgreSQL cluster (for down).
+#   --force-power-off      Force hard power-off instead of ACPI shutdown (for stop).
 #   --commit <sha>         Target Git commit SHA for stack rollback.
 #   --service <name>       Target service name for single-service rollback.
 #   --tag <tag>            Target image tag for single-service rollback.
@@ -87,6 +92,9 @@ STACK_TYPE="phase0" # phase0 or core
 TARGET_NODE="all"   # a, b, or all
 PHASE_NUM=""
 SKIP_BACKUP=false
+SAVE_SNAPSHOT=false
+DESTROY_DB=false
+FORCE_POWER_OFF=false
 ROLLBACK_COMMIT=""
 ROLLBACK_SERVICE=""
 ROLLBACK_TAG=""
@@ -165,6 +173,25 @@ get_droplet_ip() {
     return 0
   fi
   doctl compute droplet list --tag-name "$tag" --format PublicIPv4 --no-header 2>/dev/null | head -n 1 || true
+}
+
+get_droplet_info() {
+  local tag="$1"
+  local default_name="$2"
+  local mock_id="$3"
+  local mock_ip="$4"
+
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "${mock_id} ${default_name} ${mock_ip} active"
+    return 0
+  fi
+
+  local info
+  info=$(doctl compute droplet list --tag-name "$tag" --format ID,Name,PublicIPv4,Status --no-header 2>/dev/null | head -n 1 || true)
+  if [[ -z "$info" ]]; then
+    info=$(doctl compute droplet list --format ID,Name,PublicIPv4,Status --no-header 2>/dev/null | awk -v name="$default_name" '$2 == name {print $1, $2, $3, $4}' | head -n 1 || true)
+  fi
+  echo "$info"
 }
 
 get_vpc_uuid() {
@@ -658,6 +685,201 @@ cmd_verify() {
 }
 
 # ==============================================================================
+# SUBCOMMAND: stop
+# ==============================================================================
+cmd_stop() {
+  check_prerequisites
+  log_info "=================================================================="
+  log_info "🛑 Powering Off Production Droplet(s) (Target: ${BOLD}${TARGET_NODE}${NC})"
+  log_info "=================================================================="
+
+  local action_type="shutdown"
+  if [[ "$FORCE_POWER_OFF" == "true" ]]; then
+    action_type="power-off"
+  fi
+
+  local targets=()
+  if [[ "$TARGET_NODE" == "a" || "$TARGET_NODE" == "all" ]]; then
+    targets+=("a")
+  fi
+  if [[ "$TARGET_NODE" == "b" || "$TARGET_NODE" == "all" ]]; then
+    targets+=("b")
+  fi
+
+  prompt_confirm "Confirm ${action_type} for production node(s) [${TARGET_NODE}]? (Note: DigitalOcean continues hourly billing for powered-off Droplets until destroyed via 'down')"
+
+  for node in "${targets[@]}"; do
+    local d_tag d_name d_mock_id d_mock_ip
+    if [[ "$node" == "a" ]]; then
+      d_tag="$DROPLET_A_TAG"
+      d_name="$DROPLET_A_NAME"
+      d_mock_id="123456789"
+      d_mock_ip="198.51.100.10"
+    else
+      d_tag="$DROPLET_B_TAG"
+      d_name="$DROPLET_B_NAME"
+      d_mock_id="123456790"
+      d_mock_ip="198.51.100.20"
+    fi
+
+    local info
+    info=$(get_droplet_info "$d_tag" "$d_name" "$d_mock_id" "$d_mock_ip")
+
+    if [[ -z "$info" ]]; then
+      log_warn "Droplet ${d_name} not found or already deleted."
+      continue
+    fi
+
+    local d_id d_curr_name d_ip d_status
+    d_id=$(echo "$info" | awk '{print $1}')
+    d_curr_name=$(echo "$info" | awk '{print $2}')
+    d_ip=$(echo "$info" | awk '{print $3}')
+    d_status=$(echo "$info" | awk '{print $4}')
+
+    if [[ "$d_status" == "off" && "$DRY_RUN" != "true" ]]; then
+      log_info "Droplet ${d_curr_name} (ID: ${d_id}) is already powered off."
+      continue
+    fi
+
+    log_info "Initiating ${action_type} on Droplet ${d_curr_name} (ID: ${d_id}, IP: ${d_ip})..."
+    if [[ "$DRY_RUN" == "true" ]]; then
+      log_cmd "doctl compute droplet-action ${action_type} ${d_id}"
+    else
+      doctl compute droplet-action "$action_type" "$d_id"
+    fi
+    log_success "Shutdown initiated for Droplet ${d_curr_name}."
+  done
+
+  echo "----------------------------------------------------------------------"
+  log_info "Droplet(s) powered off. Storage, configuration, and IP addresses remain preserved."
+  log_warn "Notice: DigitalOcean continues hourly billing for powered-off Droplets until destroyed."
+  log_info "To boot Droplet(s) back up: doctl compute droplet-action power-on <ID>"
+  log_info "To halt compute billing:    ./scripts/production.sh down --target ${TARGET_NODE}"
+}
+
+# ==============================================================================
+# SUBCOMMAND: down
+# ==============================================================================
+cmd_down() {
+  check_prerequisites
+  log_warn "=================================================================="
+  log_warn "⚠️  Initiating Production Teardown & Compute Cost Halting"
+  log_warn "=================================================================="
+
+  local targets=()
+  if [[ "$TARGET_NODE" == "a" || "$TARGET_NODE" == "all" ]]; then
+    targets+=("a")
+  fi
+  if [[ "$TARGET_NODE" == "b" || "$TARGET_NODE" == "all" ]]; then
+    targets+=("b")
+  fi
+
+  log_warn "DANGER: You are about to DESTROY production Droplet(s): [${TARGET_NODE}]."
+  log_warn "All running containers, local caches, and host files will be deleted."
+  prompt_confirm "Are you sure you want to permanently delete these Droplet(s)?"
+
+  # 1. Pre-flight Database Backup
+  if [[ "$SKIP_BACKUP" == "true" ]]; then
+    log_warn "Pre-teardown database backup skipped (--skip-backup)."
+  else
+    log_info "1. Taking pre-teardown database cluster snapshot..."
+    local d_a_info
+    d_a_info=$(get_droplet_info "$DROPLET_A_TAG" "$DROPLET_A_NAME" "123456789" "198.51.100.10")
+    local d_a_status
+    d_a_status=$(echo "$d_a_info" | awk '{print $4}')
+    if [[ "$d_a_status" == "active" || "$DRY_RUN" == "true" ]]; then
+      cmd_backup || log_warn "Could not complete automated DB backup (proceeding with teardown)."
+    else
+      log_warn "Droplet A is not active; skipping SSH database dump."
+    fi
+  fi
+
+  # 2. Process each target droplet (Snapshot + Delete)
+  for node in "${targets[@]}"; do
+    local d_tag d_name d_mock_id d_mock_ip
+    if [[ "$node" == "a" ]]; then
+      d_tag="$DROPLET_A_TAG"
+      d_name="$DROPLET_A_NAME"
+      d_mock_id="123456789"
+      d_mock_ip="198.51.100.10"
+    else
+      d_tag="$DROPLET_B_TAG"
+      d_name="$DROPLET_B_NAME"
+      d_mock_id="123456790"
+      d_mock_ip="198.51.100.20"
+    fi
+
+    local info
+    info=$(get_droplet_info "$d_tag" "$d_name" "$d_mock_id" "$d_mock_ip")
+
+    if [[ -z "$info" ]]; then
+      log_info "Droplet ${d_name} not found or already deleted."
+      continue
+    fi
+
+    local d_id d_curr_name d_ip
+    d_id=$(echo "$info" | awk '{print $1}')
+    d_curr_name=$(echo "$info" | awk '{print $2}')
+    d_ip=$(echo "$info" | awk '{print $3}')
+
+    # Optional Golden Snapshot
+    if [[ "$SAVE_SNAPSHOT" == "true" ]]; then
+      local snap_name="${d_curr_name}-golden-$(date +%Y%m%d_%H%M%S)"
+      log_info "Capturing golden snapshot for ${d_curr_name} (${snap_name})..."
+      if [[ "$DRY_RUN" == "true" ]]; then
+        log_cmd "doctl compute droplet-action snapshot ${d_id} --snapshot-name ${snap_name} --wait"
+      else
+        doctl compute droplet-action snapshot "$d_id" --snapshot-name "$snap_name" --wait
+        log_success "Golden snapshot captured: ${snap_name}"
+      fi
+    fi
+
+    # Destroy Droplet
+    log_info "Destroying Droplet ${d_curr_name} (ID: ${d_id}, IP: ${d_ip})..."
+    if [[ "$DRY_RUN" == "true" ]]; then
+      log_cmd "doctl compute droplet delete ${d_id} --force"
+    else
+      doctl compute droplet delete "$d_id" --force
+    fi
+    log_success "Droplet ${d_curr_name} destroyed."
+  done
+
+  # 3. Optional Managed Database Teardown
+  if [[ "$DESTROY_DB" == "true" ]]; then
+    log_warn "=================================================================="
+    log_warn "⚠️  CRITICAL: --destroy-db specified!"
+    log_warn "=================================================================="
+    prompt_confirm "Confirm PERMANENT DELETION of Managed PostgreSQL 16 cluster?"
+
+    local db_id
+    if [[ "$DRY_RUN" == "true" ]]; then
+      db_id="mock-postgres-cluster-id"
+    else
+      db_id=$(doctl databases list --format ID,Name --no-header 2>/dev/null | awk '$2 ~ /alldare-postgres/ {print $1}' | head -n 1 || true)
+    fi
+
+    if [[ -n "$db_id" ]]; then
+      log_info "Deleting Managed PostgreSQL cluster (ID: ${db_id})..."
+      if [[ "$DRY_RUN" == "true" ]]; then
+        log_cmd "doctl databases delete ${db_id} --force"
+      else
+        doctl databases delete "$db_id" --force
+      fi
+      log_success "Managed PostgreSQL cluster deleted."
+    else
+      log_warn "No Managed PostgreSQL cluster found."
+    fi
+  else
+    log_info "Managed PostgreSQL 16 cluster was preserved (data remains safe in your account)."
+    log_info "To also destroy the DB cluster, pass --destroy-db."
+  fi
+
+  echo "----------------------------------------------------------------------"
+  log_success "Production compute teardown complete. Droplet billing halted."
+  log_info "To re-provision when ready: ./scripts/production.sh provision"
+}
+
+# ==============================================================================
 # Help & CLI Argument Parsing
 # ==============================================================================
 cmd_help() {
@@ -669,6 +891,8 @@ ${BOLD}Commands:${NC}
   provision          Execute cloud provisioning (Phases 1–5: VPC, DB, S3, Droplets, Cloudflare, UFW).
   deploy             Execute zero-downtime rolling update (Backup -> Pull -> Restart -> Health Check).
   status             Display production operational dashboard (Droplets, UFW, Docker containers, DNS).
+  stop               Gracefully power off production Droplets (preserves IP and disks).
+  down               Destroy production Droplets to halt compute billing (optional snapshot & DB teardown).
   backup             Execute database cluster snapshot (backup-db.sh cluster).
   rollback           Roll back full stack to a commit SHA or roll back a single container tag.
   verify             Run edge SSL tests, UFW direct-IP drop verification, and smoke suite.
@@ -679,6 +903,9 @@ ${BOLD}Options:${NC}
   --target <a|b|all>     Target droplet node(s) (default: all).
   --phase <1-5>          Execute a specific provisioning phase (1:DO, 2:CF, 3:UFW, 4:Keys, 5:Containers).
   --skip-backup          Skip automated pre-deployment database cluster backup.
+  --save-snapshot        Capture golden snapshot before droplet teardown (for down).
+  --destroy-db           Also destroy the Managed PostgreSQL cluster (for down).
+  --force-power-off      Force hard power-off instead of ACPI shutdown (for stop).
   --commit <sha>         Target Git commit SHA for stack rollback.
   --service <name>       Target service name for single-service rollback (e.g. auth, gateway).
   --tag <tag>            Target image tag for single-service rollback (e.g. sha-7f8e9a1).
@@ -701,6 +928,9 @@ ${BOLD}Examples:${NC}
   ./scripts/production.sh provision --phase 1 --dry-run
   ./scripts/production.sh deploy --stack phase0
   ./scripts/production.sh deploy --target a --skip-backup
+  ./scripts/production.sh stop
+  ./scripts/production.sh stop --target a
+  ./scripts/production.sh down --save-snapshot -y
   ./scripts/production.sh rollback --service auth --tag v1.0.4
   ./scripts/production.sh rollback --commit a1b2c3d
   ./scripts/production.sh verify
@@ -728,6 +958,18 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-backup)
       SKIP_BACKUP=true
+      shift
+      ;;
+    --save-snapshot)
+      SAVE_SNAPSHOT=true
+      shift
+      ;;
+    --destroy-db)
+      DESTROY_DB=true
+      shift
+      ;;
+    --force-power-off)
+      FORCE_POWER_OFF=true
       shift
       ;;
     --commit)
@@ -783,6 +1025,12 @@ case "$COMMAND" in
     ;;
   status)
     cmd_status
+    ;;
+  stop|poweroff|halt)
+    cmd_stop
+    ;;
+  down|teardown|destroy)
+    cmd_down
     ;;
   backup)
     cmd_backup
