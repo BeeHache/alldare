@@ -35,6 +35,15 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
 
+# Optional local operator configuration (.env.cloud or .env)
+if [[ -f "${ROOT_DIR}/.env.cloud" ]]; then
+  # shellcheck source=/dev/null
+  set -a && source "${ROOT_DIR}/.env.cloud" && set +a
+elif [[ -f "${ROOT_DIR}/.env" ]]; then
+  # shellcheck source=/dev/null
+  set -a && source "${ROOT_DIR}/.env" && set +a
+fi
+
 # Color codes
 if [[ -t 1 ]]; then
   RED=$'\033[0;31m'
@@ -67,8 +76,8 @@ CDN_DOMAIN="${CDN_DOMAIN:-cdn.alldare.online}"
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
 CLOUDFLARE_ZONE_ID="${CLOUDFLARE_ZONE_ID:-}"
 SSH_USER="${SSH_USER:-root}"
-DROPLET_A_HOST="${DROPLET_A_HOST:-}"
-DROPLET_B_HOST="${DROPLET_B_HOST:-}"
+DROPLET_A_HOST="${DROPLET_A_HOST:-${DROPLET_A_IP:-}}"
+DROPLET_B_HOST="${DROPLET_B_HOST:-${DROPLET_B_IP:-}}"
 HEALTH_TIMEOUT_SECS="${HEALTH_TIMEOUT_SECS:-180}"
 HEALTH_INTERVAL_SECS="${HEALTH_INTERVAL_SECS:-5}"
 
