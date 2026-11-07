@@ -38,6 +38,8 @@ alldare-design-system/
 # Local environment variables
 .env
 *.env
+.env.*
+!.env.example
 alldare-infrastructure/docker/.env
 .data/
 alldare-infrastructure/docker/.data/
