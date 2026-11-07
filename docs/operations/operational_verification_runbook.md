@@ -40,19 +40,28 @@ docker logs alldare-gateway --tail 50
 
 ## 2. Production Deployment Execution Checklist
 
-When executing a production deployment, follow this high-level sequence in conjunction with [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md):
+When executing a production deployment, follow this sequence using the automated CLI helper [`scripts/production.sh`](file:///home/ben/Projects/alldare/scripts/production.sh) in conjunction with [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md):
 
-1. **Initialize Private VPC:**
-   - Provision `10.106.0.0/16` in DigitalOcean `nyc3` via `doctl vpcs create --name alldare-vpc-nyc3 --region nyc3 --ip-range 10.106.0.0/16`.
-2. **Deploy Droplets:**
-   - Launch Droplet A (Public Core Node) and Droplet B (Isolated Admin Node) within the private VPC.
-3. **Apply Cloud Firewall Rules:**
-   - Droplet A: Allow inbound `80`, `443` from Cloudflare IP ranges only; allow private VPC traffic from Droplet B.
-   - Droplet B: Drop all inbound `0.0.0.0/0`; allow outbound HTTPS/UDP only for `tailscaled` mesh connectivity.
-4. **Deploy Database & Storage:**
-   - Attach DO Managed PostgreSQL 16 cluster and provision DO Spaces bucket (`alldare-media-prod`) with Spaces CDN enabled.
-5. **Run Production Smoke Verification:**
-   - Run `./scripts/smoke-test-phase0.sh` against the production domain to certify health across all microservices.
+1. **Automated Cloud Provisioning:**
+   - Execute multi-phase cloud provisioning:
+     ```bash
+     ./scripts/production.sh provision --stack phase0
+     ```
+2. **Deploy Application Containers:**
+   - Deploy Phase 0 with automated pre-flight database backup and rolling restart:
+     ```bash
+     ./scripts/production.sh deploy --stack phase0
+     ```
+3. **Perimeter Firewall Synchronization:**
+   - Enforce Cloudflare-only edge shielding on Droplet A:
+     ```bash
+     sudo ./scripts/sync-cloudflare-ufw.sh
+     ```
+4. **Deep Verification & Smoke Testing:**
+   - Execute live edge SSL verification, UFW bypass drop checks, and the automated 15-check smoke suite:
+     ```bash
+     ./scripts/production.sh verify
+     ```
 
 ---
 

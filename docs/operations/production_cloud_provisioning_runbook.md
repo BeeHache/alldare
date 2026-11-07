@@ -1,8 +1,43 @@
 # Master Production Cloud Provisioning & Deployment Runbook (Phase 0)
 
-This runbook provides the step-by-step terminal execution instructions for deploying the Alldare Platform to **DigitalOcean** under the **Option C (Containerized Droplet + Managed DB + Spaces CDN)** architecture defined in the architectural plan [`production_cloud_provisioning_and_deployment_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md) and [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md).
+This runbook provides the terminal execution instructions for deploying the Alldare Platform to **DigitalOcean** under the **Option C (Containerized Droplet + Managed DB + Spaces CDN)** architecture defined in the architectural plan [`production_cloud_provisioning_and_deployment_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md) and [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md).
 
 For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md). For operational smoke testing and verification, refer to [`operational_verification_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/operational_verification_runbook.md). For rollback and disaster recovery, refer to [`rollback_and_disaster_recovery_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/rollback_and_disaster_recovery_runbook.md).
+
+---
+
+## Automated Production Management CLI (`scripts/production.sh`)
+
+The platform provides a unified CLI helper script, [`scripts/production.sh`](file:///home/ben/Projects/alldare/scripts/production.sh), which automates all procedures in this runbook:
+
+```bash
+# Display live production operational dashboard
+./scripts/production.sh status
+
+# Run end-to-end cloud provisioning across all 5 phases (with confirmation checkpoints)
+./scripts/production.sh provision --stack phase0
+
+# Execute a single provisioning phase (e.g., Phase 1 DO resources or Phase 3 UFW hardening)
+./scripts/production.sh provision --phase 1
+./scripts/production.sh provision --phase 3
+
+# Deploy latest trunk to production with automated pre-flight database backup and health check
+./scripts/production.sh deploy --stack phase0
+
+# Deploy exclusively to Droplet A or Droplet B
+./scripts/production.sh deploy --target a
+./scripts/production.sh deploy --target b
+
+# Execute deep production verification (SSL check, UFW IP bypass drop, and 15-check smoke suite)
+./scripts/production.sh verify
+
+# Roll back the stack to a Git commit SHA or roll back a single microservice container
+./scripts/production.sh rollback --commit <SHA>
+./scripts/production.sh rollback --service auth --tag <IMAGE_TAG>
+
+# Trigger an immediate database cluster backup
+./scripts/production.sh backup
+```
 
 ---
 
@@ -10,6 +45,12 @@ For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](
 
 ### Phase 1: Cloud Resource Provisioning (DigitalOcean)
 
+#### Automated Execution
+```bash
+./scripts/production.sh provision --phase 1
+```
+
+#### Manual Execution Steps
 1. **Initialize DigitalOcean CLI (`doctl`):**
    ```bash
    doctl auth init --token <DO_API_TOKEN>
@@ -37,10 +78,22 @@ For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](
    - Tags: `alldare-core`, `production`
    - SSH Keys: Authorized administrator keys only.
 
+6. **Create Droplet B (Staff Operations Node):**
+   - Image: Ubuntu 24.04 LTS x64
+   - Size: `s-1vcpu-2gb` ($12/mo)
+   - Region: `nyc3` (attached to `alldare-vpc-nyc3`)
+   - Tags: `alldare-admin`, `production`, `admin`
+
 ---
 
 ### Phase 2: Cloudflare Edge & TLS Origin Setup
 
+#### Automated Execution
+```bash
+./scripts/production.sh provision --phase 2
+```
+
+#### Manual Execution Steps
 1. **Cloudflare DNS Configuration:**
    - `A` record: `alldare.online` $\rightarrow$ Droplet A Public IP (Proxied ☁️) — *Serves "Coming Soon" landing page*.
    - `CNAME`: `www.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *HTTP 301 Redirect to alldare.online*.
@@ -62,15 +115,31 @@ For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](
 
 ### Phase 3: Droplet OS Hardening & Perimeter Defense
 
+#### Automated Execution
+```bash
+./scripts/production.sh provision --phase 3
+```
+
+#### Manual Execution Steps
 1. **Install Base Packages & Docker Engine:**
    - Install `docker-ce`, `docker-compose-plugin`, `curl`, `jq`, `ufw`, `fail2ban`.
 
 2. **Enforce Cloudflare-Only Ingress via UFW:**
    - Transfer [`scripts/sync-cloudflare-ufw.sh`](file:///home/ben/Projects/alldare/scripts/sync-cloudflare-ufw.sh) to Droplet A.
-   - Execute script to fetch real-time Cloudflare IPv4/IPv6 CIDRs and restrict ports 80/443 exclusively to Cloudflare edge proxies.
+   - Execute script to fetch real-time Cloudflare IPv4/IPv6 CIDRs and restrict ports 80/443 exclusively to Cloudflare edge proxies:
+     ```bash
+     sudo ./scripts/sync-cloudflare-ufw.sh
+     ```
    - Restrict port 22 (SSH) to administrator IP or Tailscale.
 
-3. **Install Host Logrotate Policy:**
+3. **Configure Droplet B Perimeter (Zero Public Ports):**
+   - Apply DigitalOcean Cloud Firewall rule dropping all inbound `0.0.0.0/0`.
+   - Authenticate the Tailscale WireGuard daemon:
+     ```bash
+     tailscale up --ssh
+     ```
+
+4. **Install Host Logrotate Policy:**
    - Copy [`alldare-infrastructure/monitoring/logrotate/alldare-audit.conf`](file:///home/ben/Projects/alldare/alldare-infrastructure/monitoring/logrotate/alldare-audit.conf) to `/etc/logrotate.d/alldare-audit`.
    - Verify 90-day archive retention is active.
 
@@ -78,20 +147,37 @@ For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](
 
 ### Phase 4: Production Keys & Secret Management
 
+#### Automated Execution
+```bash
+./scripts/production.sh provision --phase 4
+```
+
+#### Manual Execution Steps
 1. **Generate Production RSA JWT Signing Key Pair:**
    - Run [`alldare-infrastructure/scripts/generate-prod-keys.sh`](file:///home/ben/Projects/alldare/alldare-infrastructure/scripts/generate-prod-keys.sh) to generate 2048-bit RSA keys (`private.pem`, `public.pem`).
    - Restrict file permissions: `chmod 400 private.pem`.
 
-2. **Prepare Production Environment File (`.env.prod`):**
+2. **Prepare Production Environment File (`.env.production`):**
    - Populate database connection strings using Managed Postgres VPC private hostnames (`private-db-...`).
    - Configure live Stripe webhook secrets (`STRIPE_WEBHOOK_SECRET`) and API keys.
    - Configure live Twilio production credentials (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`) with spending limits.
    - Configure internal secrets: `GATEWAY_INTERNAL_SECRET`, `ALLDARE_VAULT_SECRET`, `REDIS_PASSWORD`.
+   - For Droplet B, prepare `.env.admin.production` with staff configuration.
 
 ---
 
 ### Phase 5: Container Orchestration & Service Startup
 
+#### Automated Execution
+```bash
+# Deploy Phase 0 (Publisher & Open RSS)
+./scripts/production.sh deploy --stack phase0
+
+# Deploy Phase 1 Core (Full Platform)
+./scripts/production.sh deploy --stack core
+```
+
+#### Manual Execution Steps
 1. **Execute Pre-Migration Cluster Snapshot:**
    - Before launching or updating containers that execute Flyway database migrations:
      ```bash
@@ -100,10 +186,19 @@ For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](
      ```
 
 2. **Deploy Production Compose Stack:**
-   - Checkout repository code on Droplet A under `/opt/alldare/alldare-infrastructure`.
-   - Launch backing stores and core services:
+   - For Phase 0 (Publisher Studio & Open RSS):
+     ```bash
+     cd /opt/alldare/alldare-infrastructure/droplet-phase0
+     docker compose -f docker-compose.prod.yml up -d
+     ```
+   - For Core Platform (Full timelines & fanout):
      ```bash
      cd /opt/alldare/alldare-infrastructure/droplet-a-core
+     docker compose -f docker-compose.prod.yml up -d
+     ```
+   - For Droplet B (Staff Operations Node):
+     ```bash
+     cd /opt/alldare/alldare-infrastructure/droplet-b-admin
      docker compose -f docker-compose.prod.yml up -d
      ```
 
@@ -111,13 +206,19 @@ For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](
    - Microservices initialize Flyway migrations automatically upon startup.
    - Verify all service health endpoints report `UP`:
      ```bash
-     docker compose -f docker-compose.prod.yml ps
+     docker compose ps
      ```
 
 ---
 
 ### Phase 6: Post-Deployment Verification & Smoke Testing
 
+#### Automated Execution
+```bash
+./scripts/production.sh verify
+```
+
+#### Manual Execution Steps
 1. **Verify Ingress & SSL:**
    - `curl -I https://alldare.online/health` $\rightarrow$ `HTTP/2 200`.
    - Test non-Cloudflare direct IP bypass: `curl -I http://<DROPLET_IP>:80/` $\rightarrow$ Connection timeout / UFW dropped.
