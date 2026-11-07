@@ -11,6 +11,9 @@ on:
       - 'scripts/**'
       - '.githooks/**'
       - '.github/workflows/scripts-ci.yml'
+      - '.github/workflows/publish-containers.yml'
+      - '.github/workflows/staging-lifecycle.yml'
+      - '.github/workflows/security-scan.yml'
   workflow_dispatch:
 
 concurrency:

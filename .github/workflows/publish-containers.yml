@@ -3,6 +3,15 @@ name: Publish Containers to GHCR
 on:
   push:
     branches: [ master ]
+    paths-ignore:
+      - 'scripts/**'
+      - 'docs/**'
+      - '*.md'
+      - '.gitignore'
+      - '.githooks/**'
+      - '.github/workflows/scripts-ci.yml'
+      - '.github/workflows/staging-lifecycle.yml'
+      - '.github/workflows/security-scan.yml'
   workflow_dispatch:
     inputs:
       service:
