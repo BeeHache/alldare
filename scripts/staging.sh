@@ -32,6 +32,15 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
 
+# Optional local operator configuration (.env.cloud or .env)
+if [[ -f "${ROOT_DIR}/.env.cloud" ]]; then
+  # shellcheck source=/dev/null
+  set -a && source "${ROOT_DIR}/.env.cloud" && set +a
+elif [[ -f "${ROOT_DIR}/.env" ]]; then
+  # shellcheck source=/dev/null
+  set -a && source "${ROOT_DIR}/.env" && set +a
+fi
+
 # Color codes
 if [[ -t 1 ]]; then
   RED=$'\033[0;31m'
