@@ -39,12 +39,24 @@ jobs:
           shellcheck \
             scripts/staging.sh \
             scripts/production.sh \
-            scripts/sync-cloudflare-ufw.sh || true
+            scripts/sync-cloudflare-ufw.sh \
+            scripts/cloudflare.sh || true
 
       - name: Validate CLI Help & Dry-Run Modes
         run: |
           echo "Testing CLI --help and --dry-run execution..."
           chmod +x scripts/*.sh
+
+          # Cloudflare CLI validation
+          ./scripts/cloudflare.sh --help
+          ./scripts/cloudflare.sh status --dry-run
+          ./scripts/cloudflare.sh list --dry-run
+          ./scripts/cloudflare.sh set-record staging 159.203.184.22 --dry-run
+          ./scripts/cloudflare.sh set-record cdn alldare-media-prod.nyc3.digitaloceanspaces.com --type CNAME --dry-run
+          ./scripts/cloudflare.sh delete-record staging --dry-run -y
+          ./scripts/cloudflare.sh purge-cache --dry-run -y
+          ./scripts/cloudflare.sh ssl strict --dry-run
+          ./scripts/cloudflare.sh export --dry-run
 
           # Staging CLI validation
           ./scripts/staging.sh --help

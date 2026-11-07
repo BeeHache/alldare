@@ -90,7 +90,18 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](fil
 
 #### Automated Execution
 ```bash
+# Provision Cloudflare Phase 2 via master lifecycle script
 ./scripts/production.sh provision --phase 2
+
+# Or manage individual records and SSL settings via dedicated Cloudflare CLI
+./scripts/cloudflare.sh status
+./scripts/cloudflare.sh set-record @ <DROPLET_A_IP>
+./scripts/cloudflare.sh set-record publisher alldare.online --type CNAME
+./scripts/cloudflare.sh set-record api alldare.online --type CNAME
+./scripts/cloudflare.sh set-record podcasts alldare.online --type CNAME
+./scripts/cloudflare.sh set-record cdn <SPACES_ENDPOINT> --type CNAME
+./scripts/cloudflare.sh ssl strict
+./scripts/cloudflare.sh ssl origin-pull on
 ```
 
 #### Manual Execution Steps
