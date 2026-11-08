@@ -90,10 +90,13 @@ When a major release or infrastructure change requires pre-production staging ve
    - Ensure VPC is set to `alldare-vpc-nyc3`.
 
 2. **Update DNS (Cloudflare):**
-   - Point `staging.alldare.online` and `staging-api.alldare.online` DNS `A` records to the new Staging Droplet IP:
+   - Point `staging.alldare.online`, `api-staging.alldare.online`, `podcasts-staging.alldare.online`, `media-staging.alldare.online`, and `cdn-staging.alldare.online` DNS `A` records to the new Staging Droplet IP:
      ```bash
      ./scripts/cloudflare.sh set-record staging <STAGING_DROPLET_IP>
-     ./scripts/cloudflare.sh set-record staging-api <STAGING_DROPLET_IP>
+     ./scripts/cloudflare.sh set-record api-staging <STAGING_DROPLET_IP>
+     ./scripts/cloudflare.sh set-record podcasts-staging <STAGING_DROPLET_IP>
+     ./scripts/cloudflare.sh set-record media-staging <STAGING_DROPLET_IP>
+     ./scripts/cloudflare.sh set-record cdn-staging <STAGING_DROPLET_IP>
      ```
 
 3. **Deploy Latest Trunk (`master`):**
