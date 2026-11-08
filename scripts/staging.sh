@@ -62,7 +62,10 @@ DO_REGION="${DO_REGION:-nyc3}"
 DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
 STAGING_SIZE="${STAGING_SIZE:-s-4vcpu-8gb}"
 STAGING_DOMAIN="${STAGING_DOMAIN:-staging.alldare.online}"
-STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-staging-api.alldare.online}"
+STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.alldare.online}"
+STAGING_MEDIA_DOMAIN="${STAGING_MEDIA_DOMAIN:-media-staging.alldare.online}"
+STAGING_CDN_DOMAIN="${STAGING_CDN_DOMAIN:-cdn-staging.alldare.online}"
+STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.alldare.online}"
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
 CLOUDFLARE_ZONE_ID="${CLOUDFLARE_ZONE_ID:-}"
 HEALTH_TIMEOUT_SECS="${HEALTH_TIMEOUT_SECS:-180}"
@@ -319,9 +322,12 @@ cmd_up() {
 
   log_success "Staging Droplet created successfully! (ID: ${droplet_id}, IP: ${public_ip})"
 
-  # Update Cloudflare DNS
+  # Update Cloudflare DNS for all staging subdomains
   update_cloudflare_dns "$public_ip" "$STAGING_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_API_DOMAIN"
+  update_cloudflare_dns "$public_ip" "$STAGING_PODCASTS_DOMAIN"
+  update_cloudflare_dns "$public_ip" "$STAGING_MEDIA_DOMAIN"
+  update_cloudflare_dns "$public_ip" "$STAGING_CDN_DOMAIN"
 
   # Deploy latest trunk (master)
   log_info "Updating codebase and launching container mesh on staging node..."
@@ -365,9 +371,12 @@ cmd_up() {
 
     if [[ "$is_healthy" == "true" ]]; then
       log_success "Staging environment is HEALTHY and ready for testing!"
-      log_info "Staging Endpoint: https://${STAGING_DOMAIN}"
-      log_info "API Gateway:      https://${STAGING_API_DOMAIN}"
-      log_info "Direct Node IP:   http://${public_ip}:8080"
+      log_info "Staging Endpoint:  https://${STAGING_DOMAIN}"
+      log_info "API Gateway:       https://${STAGING_API_DOMAIN}"
+      log_info "Podcasts RSS:      https://${STAGING_PODCASTS_DOMAIN}"
+      log_info "Media Ingress:     https://${STAGING_MEDIA_DOMAIN}"
+      log_info "CDN Delivery:      https://${STAGING_CDN_DOMAIN}"
+      log_info "Direct Node IP:    http://${public_ip}:8080"
     else
       log_warn "Gateway health check did not report 200 within ${HEALTH_TIMEOUT_SECS}s."
       log_info "Containers may still be compiling or starting up. Inspect logs with: ssh ${SSH_USER}@${public_ip} 'docker ps'"
