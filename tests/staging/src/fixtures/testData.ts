@@ -1,7 +1,7 @@
 export function generateRunId(): string {
   const timestamp = Date.now();
   const randomSuffix = Math.floor(Math.random() * 10000);
-  return `${timestamp}_${randomSuffix}`;
+  return `${timestamp}-${randomSuffix}`;
 }
 
 export function buildShowPayload(runId: string) {
