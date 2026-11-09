@@ -36,8 +36,9 @@ Ensure the following tools and secrets are present in your local execution envir
     - `podcasts-staging.alldare.online` (RSS 2.0 / Atom 1.0 Feeds)
     - `media-staging.alldare.online` (Media upload ingress)
     - `cdn-staging.alldare.online` (Static assets delivery)
-- [ ] **Tailscale Auth Key** *(Required only if deploying Droplet B Staff Enclave)*:
-  - `TS_AUTHKEY` reusable ephemeral auth key generated from the Tailscale Admin Console.
+- [x] **Tailscale Auth Key Configured**:
+  - `TS_AUTHKEY` populated in `.env.cloud` (`tskey-auth-...`).
+  - Verified automated injection into `droplet-b-admin` container mesh during `staging.sh up`.
   - Operator device connected to Tailscale mesh to access `http://alldare-admin-staging:3000`.
 - [x] **Local Operator Tooling**:
   - `jq`, `curl`, `ssh`, and `node` (v20+) / `npm` verified on operator workstation.
