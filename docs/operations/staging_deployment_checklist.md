@@ -49,11 +49,21 @@ Ensure the following tools and secrets are present in your local execution envir
 
 Verify that shared backing cloud resources are provisioned and accessible:
 
-- [x] **Managed PostgreSQL 16 Cluster & VPC Verified**:
+- [x] **Managed PostgreSQL 16 Staging Databases Provisioned (Option 1 — $0 Extra Cost)**:
   - Cluster `alldare-postgres-prod` (`5cbe7c95-d2de-49dc-aa05-373c30114e5d`) online in `nyc3` (`PostgreSQL 16`).
-  - Required databases provisioned: `alldare_admin`, `alldare_auth`, `alldare_comments`, `alldare_feeds`, `alldare_financial`, `alldare_media`, `alldare_podcasts`, `alldare_posts`, `alldare_profiles`, `alldare_statistics`, `unleash`.
-  - VPC network `default-nyc3` (`084158e5-a1e0-44d9-bfd3-0c7af56cfc23`, `10.108.0.0/20`) confirmed active.
-  - Automated VPC fallback added to `scripts/staging.sh` to auto-resolve `default-nyc3`.
+  - Private VPC network `default-nyc3` (`084158e5-a1e0-44d9-bfd3-0c7af56cfc23`, `10.108.0.0/20`) confirmed active.
+  - **10/10 logical staging databases provisioned on cluster**:
+    - `alldare_auth_staging` (Auth microservice)
+    - `alldare_profiles_staging` (User profiles & social graph)
+    - `alldare_podcasts_staging` (Podcast RSS/Atom syndication & episodes)
+    - `alldare_media_staging` (Media Library & asset storage tracking)
+    - `alldare_financial_staging` (Stripe subscription tiers & billing)
+    - `alldare_posts_staging` (Posts & updates engine)
+    - `alldare_feeds_staging` (Fan-out timelines)
+    - `alldare_comments_staging` (Contextual interaction threads)
+    - `alldare_admin_staging` (Staff operations & audit log trail)
+    - `unleash_staging` (Unleash feature flag control plane)
+  - Fully automated in `scripts/staging.sh` (`ensure_staging_databases` executed on `up`, `setup`, or standalone via `./scripts/staging.sh databases`).
 - [ ] **DigitalOcean Spaces S3 Bucket**:
   - Dedicated staging media bucket created (e.g. `alldare-media-staging`) with DO Spaces CDN enabled.
   - S3 credentials populated in staging `.env`: `SPACES_KEY`, `SPACES_SECRET`, `SPACES_ENDPOINT`, `SPACES_REGION`.
