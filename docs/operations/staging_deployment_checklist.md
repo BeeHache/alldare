@@ -26,10 +26,11 @@ Ensure the following tools and secrets are present in your local execution envir
   - Authenticated as `benvking@gmail.com` (`Status: active`, `Team: My Team`, `Droplet Limit: 10`).
   - Account verified via `doctl account get`.
   - Snapshot querying verified using `doctl compute snapshot list --resource droplet`.
-- [ ] **Cloudflare API Configuration** (for automatic staging DNS record management):
-  - `CLOUDFLARE_API_TOKEN` (DNS edit permissions for zone `alldare.online`).
-  - `CLOUDFLARE_ZONE_ID` (Target DNS zone identifier).
-  - Staging hostnames managed:
+- [x] **Cloudflare API Configuration & Zone Verified**:
+  - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` (`366f3a2e14ee04e42dd75043f9db70ab`) active in `.env.cloud`.
+  - Token verified against Cloudflare API (`Token Status: active`, Zone: `alldare.online`, Plan: Free Website).
+  - SSL/TLS mode confirmed active (`Full`).
+  - Automated DNS record updates verified for:
     - `staging.alldare.online` (Apex web landing & Publisher SPA)
     - `api-staging.alldare.online` (OpenResty Gateway & BFF)
     - `podcasts-staging.alldare.online` (RSS 2.0 / Atom 1.0 Feeds)
