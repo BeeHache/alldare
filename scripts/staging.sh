@@ -197,7 +197,7 @@ get_latest_snapshot() {
   fi
 
   local snapshot_id
-  snapshot_id=$(doctl compute snapshot list --resource-type droplet --format ID,Name,CreatedAt --no-header 2>/dev/null \
+  snapshot_id=$(doctl compute snapshot list --resource droplet --format ID,Name,CreatedAt --no-header 2>/dev/null \
     | grep "$prefix" \
     | sort -k3,3r \
     | head -n 1 \
@@ -282,7 +282,7 @@ prune_snapshots() {
   fi
 
   local all_snapshots
-  all_snapshots=$(doctl compute snapshot list --resource-type droplet --format ID,Name,CreatedAt --no-header 2>/dev/null \
+  all_snapshots=$(doctl compute snapshot list --resource droplet --format ID,Name,CreatedAt --no-header 2>/dev/null \
     | grep "$prefix" \
     | sort -k3,3r || true)
 
@@ -366,7 +366,7 @@ cmd_status() {
     printf "  [DRY-RUN] ID: 100000001  Name: %sv1  Size: ~10 GB (~\$0.60/mo)\n" "$CORE_SNAPSHOT_PREFIX"
   else
     local core_snapshots
-    core_snapshots=$(doctl compute snapshot list --resource-type droplet --format ID,Name,SizeGigaBytes,CreatedAt --no-header 2>/dev/null \
+    core_snapshots=$(doctl compute snapshot list --resource droplet --format ID,Name,SizeGigaBytes,CreatedAt --no-header 2>/dev/null \
       | grep "$CORE_SNAPSHOT_PREFIX" || true)
     if [[ -z "$core_snapshots" ]]; then
       printf "  (None found matching prefix '%s')\n" "$CORE_SNAPSHOT_PREFIX"
@@ -382,7 +382,7 @@ cmd_status() {
     printf "  [DRY-RUN] ID: 200000001  Name: %sv1  Size: ~6 GB (~\$0.36/mo)\n" "$ADMIN_SNAPSHOT_PREFIX"
   else
     local admin_snapshots
-    admin_snapshots=$(doctl compute snapshot list --resource-type droplet --format ID,Name,SizeGigaBytes,CreatedAt --no-header 2>/dev/null \
+    admin_snapshots=$(doctl compute snapshot list --resource droplet --format ID,Name,SizeGigaBytes,CreatedAt --no-header 2>/dev/null \
       | grep "$ADMIN_SNAPSHOT_PREFIX" || true)
     if [[ -z "$admin_snapshots" ]]; then
       printf "  (None found matching prefix '%s')\n" "$ADMIN_SNAPSHOT_PREFIX"
