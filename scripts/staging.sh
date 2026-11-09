@@ -110,6 +110,14 @@ STAGING_DATABASES=(
   "unleash_staging"
 )
 
+# DigitalOcean Spaces S3 Object Storage & CDN (Staging)
+DO_SPACES_BUCKET="${DO_SPACES_BUCKET:-${SPACES_BUCKET:-alldare-media-staging}}"
+DO_SPACES_REGION="${DO_SPACES_REGION:-${SPACES_REGION:-nyc3}}"
+DO_SPACES_KEY="${DO_SPACES_KEY:-${SPACES_KEY:-}}"
+DO_SPACES_SECRET="${DO_SPACES_SECRET:-${SPACES_SECRET:-}}"
+DO_SPACES_ORIGIN="${DO_SPACES_BUCKET}.${DO_SPACES_REGION}.digitaloceanspaces.com"
+DO_SPACES_CDN_ORIGIN="${DO_SPACES_BUCKET}.${DO_SPACES_REGION}.cdn.digitaloceanspaces.com"
+
 # Runtime Flags
 TARGET_DROPLET="core"
 DRY_RUN=false
@@ -251,6 +259,112 @@ ensure_staging_databases() {
     log_success "Provisioned ${created_count} new logical staging database(s) on cluster ${cluster_id} (\$0 extra cost)."
   else
     log_success "All 10 logical staging databases verified on Managed PostgreSQL cluster."
+  fi
+}
+
+get_staging_spaces_cdn() {
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "mock-cdn-id-ccdc7b2e ${DO_SPACES_CDN_ORIGIN}"
+    return 0
+  fi
+  doctl compute cdn list --format ID,Origin,Endpoint --no-header 2>/dev/null \
+    | tr -d '│' \
+    | awk -v origin="$DO_SPACES_ORIGIN" '$2 == origin {print $1, $3}' \
+    | head -n 1 || true
+}
+
+ensure_spaces_credentials() {
+  if [[ -n "$DO_SPACES_KEY" && -n "$DO_SPACES_SECRET" ]]; then
+    return 0
+  fi
+
+  log_info "Spaces S3 credentials not found in environment."
+  if [[ "$DRY_RUN" == "true" ]]; then
+    DO_SPACES_KEY="DO00MOCKSPACESKEY"
+    DO_SPACES_SECRET="mock-spaces-secret"
+    return 0
+  fi
+
+  log_info "Creating DigitalOcean Spaces key 'alldare-spaces-staging'..."
+  local key_output
+  key_output=$(doctl spaces keys create "alldare-spaces-staging-$(date +%s)" --grants "bucket=;permission=fullaccess" 2>/dev/null || true)
+  if [[ -n "$key_output" ]]; then
+    DO_SPACES_KEY=$(echo "$key_output" | grep "Access Key" | tr -d '│' | awk '{print $3}')
+    DO_SPACES_SECRET=$(echo "$key_output" | grep "Secret Key" | tr -d '│' | awk '{print $3}')
+    if [[ -n "$DO_SPACES_KEY" && -n "$DO_SPACES_SECRET" ]]; then
+      log_success "Generated new Spaces Key: ${DO_SPACES_KEY}"
+      if [[ -f "${ROOT_DIR}/.env.cloud" ]]; then
+        cat <<EOF >> "${ROOT_DIR}/.env.cloud"
+
+# DigitalOcean Spaces S3 (Auto-generated)
+DO_SPACES_KEY=${DO_SPACES_KEY}
+DO_SPACES_SECRET=${DO_SPACES_SECRET}
+DO_SPACES_BUCKET=${DO_SPACES_BUCKET}
+DO_SPACES_REGION=${DO_SPACES_REGION}
+EOF
+        log_success "Persisted Spaces S3 credentials to .env.cloud"
+      fi
+    fi
+  fi
+}
+
+ensure_staging_spaces() {
+  log_info "Checking DigitalOcean Spaces S3 & CDN configuration for Staging..."
+  ensure_spaces_credentials
+
+  # 1. Manage Bucket & S3 Configurations via manage-spaces.py
+  if [[ -x "${ROOT_DIR}/scripts/manage-spaces.py" ]]; then
+    log_info "Configuring Spaces bucket '${BOLD}${DO_SPACES_BUCKET}${NC}' in ${DO_SPACES_REGION}..."
+    local py_args=(
+      "${ROOT_DIR}/scripts/manage-spaces.py"
+      --bucket "$DO_SPACES_BUCKET"
+      --region "$DO_SPACES_REGION"
+      --action "all"
+    )
+    if [[ -n "$DO_SPACES_KEY" && -n "$DO_SPACES_SECRET" ]]; then
+      py_args+=(--key "$DO_SPACES_KEY" --secret "$DO_SPACES_SECRET")
+    fi
+    if [[ "$DRY_RUN" == "true" ]]; then
+      py_args+=(--dry-run)
+    fi
+
+    python3 "${py_args[@]}" || log_warn "Spaces bucket configuration reported warnings."
+  else
+    log_warn "manage-spaces.py script not found at ${ROOT_DIR}/scripts/manage-spaces.py"
+  fi
+
+  # 2. DO Spaces CDN Endpoint
+  local cdn_info cdn_id cdn_endpoint
+  cdn_info=$(get_staging_spaces_cdn)
+  cdn_id=$(echo "$cdn_info" | awk '{print $1}')
+  cdn_endpoint=$(echo "$cdn_info" | awk '{print $2}')
+
+  if [[ -z "$cdn_id" ]]; then
+    log_info "Creating DigitalOcean Spaces CDN for origin '${DO_SPACES_ORIGIN}'..."
+    if [[ "$DRY_RUN" == "true" ]]; then
+      log_cmd "doctl compute cdn create ${DO_SPACES_ORIGIN} --ttl 3600"
+      cdn_endpoint="${DO_SPACES_CDN_ORIGIN}"
+    else
+      doctl compute cdn create "$DO_SPACES_ORIGIN" --ttl 3600 >/dev/null 2>&1 || true
+      cdn_info=$(get_staging_spaces_cdn)
+      cdn_id=$(echo "$cdn_info" | awk '{print $1}')
+      cdn_endpoint=$(echo "$cdn_info" | awk '{print $2}')
+      log_success "Created Spaces CDN endpoint: ${cdn_endpoint} (ID: ${cdn_id})"
+    fi
+  else
+    log_success "Spaces CDN endpoint verified: ${BOLD}${cdn_endpoint}${NC} (ID: ${cdn_id})"
+  fi
+
+  # 3. Cloudflare DNS for CDN & Media
+  if [[ -x "${ROOT_DIR}/scripts/cloudflare.sh" && -n "$CLOUDFLARE_API_TOKEN" ]]; then
+    log_info "Configuring Cloudflare DNS CNAME for Staging CDN..."
+    local cf_args=()
+    if [[ "$DRY_RUN" == "true" ]]; then
+      cf_args+=(--dry-run)
+    fi
+    "${ROOT_DIR}/scripts/cloudflare.sh" set-record "${STAGING_CDN_DOMAIN}" "${cdn_endpoint:-$DO_SPACES_CDN_ORIGIN}" --type CNAME --proxied "${cf_args[@]}" >/dev/null 2>&1 || log_warn "Failed to set cdn-staging CNAME in Cloudflare"
+    "${ROOT_DIR}/scripts/cloudflare.sh" set-record "${STAGING_MEDIA_DOMAIN}" "${STAGING_CDN_DOMAIN}" --type CNAME --proxied "${cf_args[@]}" >/dev/null 2>&1 || log_warn "Failed to set media-staging CNAME in Cloudflare"
+    log_success "Cloudflare DNS CNAME configured for ${STAGING_CDN_DOMAIN} and ${STAGING_MEDIA_DOMAIN}."
   fi
 }
 
@@ -456,6 +570,23 @@ cmd_status() {
     printf "${YELLOW}○ NO MANAGED DATABASE CLUSTER FOUND${NC}\n"
   fi
 
+  echo "----------------------------------------------------------------------"
+
+  # DigitalOcean Spaces S3 Bucket & CDN
+  printf "${GREEN}● DIGITALOCEAN SPACES S3 BUCKET & CDN:${NC} %s\n" "$DO_SPACES_BUCKET"
+  printf "  Region / Origin: %s (%s)\n" "$DO_SPACES_REGION" "$DO_SPACES_ORIGIN"
+  local cdn_info cdn_endpoint
+  cdn_info=$(get_staging_spaces_cdn)
+  cdn_endpoint=$(echo "$cdn_info" | awk '{print $2}')
+  if [[ -n "$cdn_endpoint" ]]; then
+    printf "  CDN Endpoint:   %s\n" "$cdn_endpoint"
+    printf "  CDN Domain:     %s -> %s (Proxied ☁️)\n" "$STAGING_CDN_DOMAIN" "$cdn_endpoint"
+    printf "  Media Domain:   %s -> %s (Proxied ☁️)\n" "$STAGING_MEDIA_DOMAIN" "$STAGING_CDN_DOMAIN"
+  else
+    printf "  CDN Endpoint:   ${YELLOW}○ Not Provisioned${NC} (Run: ./scripts/staging.sh spaces)\n"
+  fi
+  printf "  Access Policy:  Private root, public /public/* read, 1-day temp/ purge\n"
+
   echo "======================================================================"
   log_info "Available Golden Snapshots (Storage: \$0.06/GB/mo):"
   
@@ -548,12 +679,10 @@ up_core_droplet() {
 
   log_success "Droplet A created successfully! (ID: ${droplet_id}, Public IP: ${public_ip}, VPC IP: ${private_ip})"
 
-  # Update Cloudflare DNS
+  # Update Cloudflare DNS (Core Edge Services)
   update_cloudflare_dns "$public_ip" "$STAGING_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_API_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_PODCASTS_DOMAIN"
-  update_cloudflare_dns "$public_ip" "$STAGING_MEDIA_DOMAIN"
-  update_cloudflare_dns "$public_ip" "$STAGING_CDN_DOMAIN"
 
   # Deploy latest master trunk
   log_info "Deploying latest trunk on Droplet A..."
@@ -715,6 +844,7 @@ up_admin_droplet() {
 # ------------------------------------------------------------------------------
 cmd_up() {
   ensure_staging_databases
+  ensure_staging_spaces
 
   case "$TARGET_DROPLET" in
     core)
@@ -966,6 +1096,7 @@ setup_admin_base() {
 
 cmd_setup() {
   ensure_staging_databases
+  ensure_staging_spaces
 
   log_info "Executing Initial Setup & Golden Snapshot Creation for target: ${BOLD}${TARGET_DROPLET}${NC}..."
   if [[ "$AUTO_APPROVE" != "true" ]]; then
@@ -1007,6 +1138,7 @@ ${BOLD}Commands:${NC}
                      Use --save-snapshot to capture an updated snapshot first.
   status             Display current droplet states, IPs, DNS, and snapshots.
   databases, db      Verify and provision all 10 logical staging databases on Managed Postgres.
+  spaces, bucket     Verify and provision DigitalOcean Spaces S3 bucket and CDN endpoint.
   test               Execute automated functional test suite against staging node(s).
   setup              One-time initial base setup and golden snapshot creation.
   help               Display this help text.
@@ -1147,6 +1279,9 @@ case "$COMMAND" in
     ;;
   databases|db-setup|dbs|db)
     ensure_staging_databases
+    ;;
+  spaces|space|bucket|cdn)
+    ensure_staging_spaces
     ;;
   up|spin-up|start)
     cmd_up
