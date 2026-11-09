@@ -96,6 +96,20 @@ HEALTH_TIMEOUT_SECS="${HEALTH_TIMEOUT_SECS:-180}"
 HEALTH_INTERVAL_SECS="${HEALTH_INTERVAL_SECS:-5}"
 SSH_USER="${SSH_USER:-root}"
 
+# Staging Logical Databases (Option 1: Hosted on existing Managed Postgres cluster)
+STAGING_DATABASES=(
+  "alldare_auth_staging"
+  "alldare_profiles_staging"
+  "alldare_podcasts_staging"
+  "alldare_media_staging"
+  "alldare_financial_staging"
+  "alldare_posts_staging"
+  "alldare_feeds_staging"
+  "alldare_comments_staging"
+  "alldare_admin_staging"
+  "unleash_staging"
+)
+
 # Runtime Flags
 TARGET_DROPLET="core"
 DRY_RUN=false
@@ -184,6 +198,60 @@ get_vpc_uuid() {
     exit 1
   fi
   echo "$vpc_id"
+}
+
+get_managed_db_cluster_id() {
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "mock-cluster-id-alldare-postgres-prod"
+    return 0
+  fi
+  local cluster_id
+  cluster_id=$(doctl databases list --format ID,Name --no-header 2>/dev/null \
+    | awk '$2 ~ /alldare-postgres/ {print $1}' | head -n 1 || true)
+  if [[ -z "$cluster_id" ]]; then
+    cluster_id=$(doctl databases list --format ID --no-header 2>/dev/null | head -n 1 || true)
+  fi
+  echo "$cluster_id"
+}
+
+ensure_staging_databases() {
+  log_info "Checking Managed PostgreSQL 16 cluster for Staging databases (Option 1)..."
+  local cluster_id
+  cluster_id=$(get_managed_db_cluster_id)
+
+  if [[ -z "$cluster_id" ]]; then
+    log_warn "No Managed PostgreSQL cluster located in DigitalOcean account."
+    log_warn "If using containerized local postgres or external DB, ensure connection strings are configured."
+    return 0
+  fi
+
+  log_info "Located Managed PostgreSQL Cluster: ${BOLD}${cluster_id}${NC}"
+  local existing_dbs=""
+  if [[ "$DRY_RUN" != "true" ]]; then
+    existing_dbs=$(doctl databases db list "$cluster_id" --format Name --no-header 2>/dev/null | tr -d '│' | awk '{print $1}' || true)
+  fi
+
+  local created_count=0
+  for db_name in "${STAGING_DATABASES[@]}"; do
+    if echo "$existing_dbs" | grep -qx "$db_name"; then
+      printf "  ✓ Database %-28s ${GREEN}[EXISTS]${NC}\n" "'${db_name}'"
+    else
+      log_info "  Provisioning logical database '${BOLD}${db_name}${NC}' on cluster ${cluster_id}..."
+      if [[ "$DRY_RUN" == "true" ]]; then
+        log_cmd "doctl databases db create ${cluster_id} ${db_name}"
+      else
+        doctl databases db create "$cluster_id" "$db_name" >/dev/null
+        log_success "  Created logical database '${db_name}'."
+      fi
+      created_count=$((created_count + 1))
+    fi
+  done
+
+  if [[ "$created_count" -gt 0 ]]; then
+    log_success "Provisioned ${created_count} new logical staging database(s) on cluster ${cluster_id} (\$0 extra cost)."
+  else
+    log_success "All 10 logical staging databases verified on Managed PostgreSQL cluster."
+  fi
 }
 
 get_latest_snapshot() {
@@ -360,6 +428,32 @@ cmd_status() {
   else
     printf "${YELLOW}○ INACTIVE DROPLET B (Staff Admin Enclave):${NC} No active droplet found.\n"
     printf "  Compute Cost:   \$0.00/hr (Billing halted)\n"
+  fi
+
+  echo "----------------------------------------------------------------------"
+
+  # Managed PostgreSQL 16 Cluster (Option 1)
+  local cluster_id
+  cluster_id=$(get_managed_db_cluster_id)
+  if [[ -n "$cluster_id" ]]; then
+    printf "${GREEN}● MANAGED POSTGRESQL 16 CLUSTER (Option 1):${NC} %s\n" "$cluster_id"
+    printf "  Engine / Spec:  PostgreSQL 16 (1 vCPU / 1 GB RAM)\n"
+    printf "  Private VPC:    private-alldare-postgres-prod-do-user-1620860-0.a.db.ondigitalocean.com:25060\n"
+    if [[ "$DRY_RUN" == "true" ]]; then
+      printf "  Staging DBs:    10/10 logical databases provisioned (Option 1: \$0 extra cost)\n"
+    else
+      local existing_dbs staging_count
+      existing_dbs=$(doctl databases db list "$cluster_id" --format Name --no-header 2>/dev/null | tr -d '│' | awk '{print $1}' || true)
+      staging_count=0
+      for db_name in "${STAGING_DATABASES[@]}"; do
+        if echo "$existing_dbs" | grep -qx "$db_name"; then
+          staging_count=$((staging_count + 1))
+        fi
+      done
+      printf "  Staging DBs:    %s/10 logical databases provisioned (Option 1: \$0 extra cost)\n" "$staging_count"
+    fi
+  else
+    printf "${YELLOW}○ NO MANAGED DATABASE CLUSTER FOUND${NC}\n"
   fi
 
   echo "======================================================================"
@@ -620,6 +714,8 @@ up_admin_droplet() {
 # Command: up (Target dispatcher)
 # ------------------------------------------------------------------------------
 cmd_up() {
+  ensure_staging_databases
+
   case "$TARGET_DROPLET" in
     core)
       up_core_droplet
@@ -869,6 +965,8 @@ setup_admin_base() {
 }
 
 cmd_setup() {
+  ensure_staging_databases
+
   log_info "Executing Initial Setup & Golden Snapshot Creation for target: ${BOLD}${TARGET_DROPLET}${NC}..."
   if [[ "$AUTO_APPROVE" != "true" ]]; then
     printf "${YELLOW}Do you wish to proceed with initial golden snapshot setup for '%s'? (y/N): ${NC}" "$TARGET_DROPLET"
@@ -908,6 +1006,7 @@ ${BOLD}Commands:${NC}
   down, teardown     Destroy staging Droplet(s) to halt compute billing.
                      Use --save-snapshot to capture an updated snapshot first.
   status             Display current droplet states, IPs, DNS, and snapshots.
+  databases, db      Verify and provision all 10 logical staging databases on Managed Postgres.
   test               Execute automated functional test suite against staging node(s).
   setup              One-time initial base setup and golden snapshot creation.
   help               Display this help text.
@@ -1045,6 +1144,9 @@ check_prerequisites
 case "$COMMAND" in
   status)
     cmd_status
+    ;;
+  databases|db-setup|dbs|db)
+    ensure_staging_databases
     ;;
   up|spin-up|start)
     cmd_up
