@@ -64,9 +64,18 @@ Verify that shared backing cloud resources are provisioned and accessible:
     - `alldare_admin_staging` (Staff operations & audit log trail)
     - `unleash_staging` (Unleash feature flag control plane)
   - Fully automated in `scripts/staging.sh` (`ensure_staging_databases` executed on `up`, `setup`, or standalone via `./scripts/staging.sh databases`).
-- [ ] **DigitalOcean Spaces S3 Bucket**:
-  - Dedicated staging media bucket created (e.g. `alldare-media-staging`) with DO Spaces CDN enabled.
-  - S3 credentials populated in staging `.env`: `SPACES_KEY`, `SPACES_SECRET`, `SPACES_ENDPOINT`, `SPACES_REGION`.
+- [x] **DigitalOcean Spaces S3 Bucket & CDN Provisioned**:
+  - Dedicated staging media bucket `alldare-media-staging` created in `nyc3`.
+  - Security & lifecycle policies applied via [`scripts/manage-spaces.py`](file:///home/ben/Projects/alldare/scripts/manage-spaces.py):
+    - Bucket Policy: Default private root with public read under `/public/*`.
+    - Lifecycle Configuration: Automated 24h purge for `temp/` uploads and 7-day abort for incomplete multipart uploads.
+    - CORS Configuration: Cross-origin access enabled for `https://alldare.online`, `https://*.alldare.online`, and local development origins.
+  - DO Spaces CDN endpoint `alldare-media-staging.nyc3.cdn.digitaloceanspaces.com` provisioned (`ID: ccdc7b2e-0e45-469e-88a9-b7b4641949c2`).
+  - Cloudflare CNAME routing verified:
+    - `cdn-staging.alldare.online` $\rightarrow$ `alldare-media-staging.nyc3.cdn.digitaloceanspaces.com` (Proxied ☁️)
+    - `media-staging.alldare.online` $\rightarrow$ `cdn-staging.alldare.online` (Proxied ☁️)
+  - S3 credentials populated in `.env.cloud` (`DO_SPACES_KEY`, `DO_SPACES_SECRET`, `DO_SPACES_BUCKET`, `DO_SPACES_REGION`, `DO_SPACES_ENDPOINT`, `DO_SPACES_CDN_ENDPOINT`).
+  - Fully automated in `scripts/staging.sh` (`ensure_staging_spaces` executed on `up`, `setup`, or standalone via `./scripts/staging.sh spaces`).
 - [ ] **Stripe Test Mode Configuration**:
   - Stripe Sandbox credentials populated in staging `.env`:
     - `STRIPE_SECRET_KEY` (`sk_test_...`)
