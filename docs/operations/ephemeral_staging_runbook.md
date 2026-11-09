@@ -1,51 +1,62 @@
-# Ephemeral Staging Environment Runbook (Snapshot & Destroy)
+# Ephemeral Dual-Droplet Staging Environment Runbook (Snapshot & Destroy)
 
 This runbook defines the operational procedures for managing Alldare's on-demand staging environment using the **Ephemeral On-Demand Staging Strategy (Snapshot & Destroy)**.
 
-To maintain 100% production parity without incurring 24/7 compute costs ($48/mo) for an idle staging node, the platform operates staging on-demand:
-- **Cost Efficiency:** DigitalOcean charges the full hourly rate for powered-off Droplets ($48/mo), but charges only **$0.06/GB/month** for disk snapshots (~$0.60–$1.20/mo). Destroying the staging Droplet between testing sprints reduces non-production compute expenses by **~98%**.
-- **Speed to Test:** Spinning up a Droplet directly from a snapshot takes **< 2 minutes** with all Docker images, configs, and dependencies ready to execute.
+To maintain 100% production parity without incurring 24/7 compute costs ($48–$72/mo) for idle staging nodes, the platform operates staging on-demand:
+- **Cost Efficiency:** DigitalOcean charges the full hourly rate for powered-off Droplets ($48/mo for Core, $24/mo for Admin), but charges only **$0.06/GB/month** for disk snapshots (~$0.60–$1.20/mo). Destroying staging Droplets between testing sprints reduces non-production compute expenses by **~98%**.
+- **Dual-Droplet Parity:** Supports independent or concurrent lifecycle management of **Droplet A** (Core Public Edge, Gateway, BFF, Media, Podcasts) and **Droplet B** (Air-Gapped Staff Operations, Unleash Feature Flags, Tailscale WireGuard mesh).
+- **Speed to Test:** Spinning up Droplets directly from golden snapshots takes **< 2 minutes** with all Docker images, configs, and dependencies ready to execute.
 
 ```mermaid
 flowchart TD
-    subgraph IdleState ["Idle / Inactive State (~$0.60/mo)"]
-        SNAP["Golden Snapshot<br/>(alldare-staging-golden-vX)"]
+    subgraph IdleState ["Idle / Inactive State (~$0.60–$1.20/mo)"]
+        SNAP_A["Droplet A Snapshot<br/>(alldare-staging-golden-vX)"]
+        SNAP_B["Droplet B Snapshot<br/>(alldare-admin-staging-golden-vX)"]
     end
 
-    subgraph ActiveSprint ["Active Pre-Release Testing (~$0.071/hr)"]
-        SNAP -->|1. Create Droplet from Snapshot| BOOT["Boot Droplet Staging<br/>(s-4vcpu-8gb or s-2vcpu-4gb)"]
-        BOOT -->|2. Pull & Update Master| RUN["Run docker compose up -d<br/>Execute smoke-test-phase0.sh"]
-        RUN -->|3. Test Results Validated| VERIF["✅ Staging Passes All Checks"]
+    subgraph ActiveSprint ["Active Pre-Release Testing (~$0.107/hr total)"]
+        SNAP_A -->|1. Boot Core| BOOT_A["Droplet A: Core Platform<br/>(s-4vcpu-8gb, alldare-vpc-nyc3)"]
+        SNAP_B -->|2. Boot Admin| BOOT_B["Droplet B: Staff Enclave<br/>(s-2vcpu-4gb, Zero Public Ports)"]
+        BOOT_A <-->|VPC Link 10.x.x.x| BOOT_B
+        BOOT_B <-->|Tailscale Mesh| STAFF["Staff Operations<br/>Unleash, Dozzle, Audit Logs"]
+        BOOT_A -->|3. Run Test Suite| RUN["./scripts/staging.sh test --droplet both<br/>(8 Suites, 31 Tests)"]
+        RUN -->|4. Test Results Validated| VERIF["✅ Staging Passes All 31 Checks"]
     end
 
     subgraph TeardownState ["Teardown & Cost Elimination"]
-        VERIF -->|4. Capture Updated Snapshot| NEWSNAP["Save Snapshot<br/>(alldare-staging-golden-vX+1)"]
-        NEWSNAP -->|5. Destroy Droplet| DESTROY["Destroy Staging Droplet<br/>(Compute Billing Immediately Halts)"]
-        DESTROY --> SNAP
+        VERIF -->|5. Save Snapshots| NEWSNAP["Capture Updated Snapshots<br/>(alldare-staging-golden-... / admin-golden-...)"]
+        NEWSNAP -->|6. Destroy Droplets| DESTROY["Destroy Staging Droplets<br/>(Compute Billing Halts Immediately)"]
+        DESTROY --> IdleState
     end
 ```
 
 ---
 
-## Automated Staging Lifecycle CLI (`scripts/staging.sh`)
+## Ephemeral Staging Lifecycle CLI (`scripts/staging.sh`)
 
 The platform provides a unified CLI helper script, [`scripts/staging.sh`](file:///home/ben/Projects/alldare/scripts/staging.sh), which automates all procedures in this runbook:
 
 ```bash
-# Check status of staging droplet and snapshot inventory
+# Display active status, IPs, DNS, and snapshots for both Core and Admin droplets
 ./scripts/staging.sh status
 
-# Spin up staging node from latest snapshot, update DNS, and deploy trunk
-./scripts/staging.sh up
+# Spin up Droplet A (Core Public Platform) only
+./scripts/staging.sh up --droplet core
 
-# Run automated smoke test suite against staging
-./scripts/staging.sh test
+# Spin up Droplet B (Air-Gapped Staff Admin Enclave) only
+./scripts/staging.sh up --droplet admin
 
-# Destroy staging node to halt compute billing (optional --save-snapshot)
-./scripts/staging.sh down --save-snapshot --yes
+# Spin up both Droplets linked via VPC (alldare-vpc-nyc3)
+./scripts/staging.sh up --all
 
-# Preview any action without executing cloud changes
-./scripts/staging.sh up --dry-run
+# Run automated functional test suite against active staging environment
+./scripts/staging.sh test --droplet both
+
+# Destroy both staging nodes to halt compute billing (capturing snapshots and pruning older ones)
+./scripts/staging.sh down --all --save-snapshot --prune 2 --yes
+
+# Preview any action without modifying cloud resources
+./scripts/staging.sh up --all --dry-run
 ```
 
 ---
@@ -54,95 +65,102 @@ The platform provides a unified CLI helper script, [`scripts/staging.sh`](file:/
 
 ### Automated Setup
 ```bash
-./scripts/staging.sh setup
+# Capture initial golden snapshots for Core, Admin, or Both
+./scripts/staging.sh setup --droplet core
+./scripts/staging.sh setup --droplet admin
+./scripts/staging.sh setup --all
 ```
 
 ### Manual Execution Procedures
 1. **Provision Staging Node:**
-   - Create Droplet `alldare-staging` (`s-4vcpu-8gb` or `s-2vcpu-4gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
-   - Mount staging `.env` configuration (pointing to staging database / test secrets).
-   - Configure UFW firewall allowing Cloudflare and admin SSH.
-
+   - **Droplet A:** Create Droplet `alldare-staging` (`s-4vcpu-8gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
+   - **Droplet B:** Create Droplet `alldare-admin-staging` (`s-2vcpu-4gb`) in `nyc3` attached to `alldare-vpc-nyc3` with **0 open public ports** (Tailscale WireGuard only).
 2. **Pre-Cache Docker Images & Dependencies:**
    - Clone platform repositories and build/pull all service containers.
-   - Run [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) to confirm 100% test pass rate.
-
+   - Run [`scripts/run-staging-tests.sh`](file:///home/ben/Projects/alldare/scripts/run-staging-tests.sh) to confirm 100% test pass rate.
 3. **Capture Initial Golden Snapshot:**
    - Power off the Droplet: `poweroff`.
-   - In DigitalOcean Console $\rightarrow$ **Images** $\rightarrow$ **Snapshots** (or via `doctl compute droplet-action snapshot <DROPLET_ID> --snapshot-name alldare-staging-golden-v1`).
-   - Destroy the Droplet: Click **Destroy** (select "Destroy Droplet").
+   - In DigitalOcean Console $\rightarrow$ **Images** $\rightarrow$ **Snapshots** (or via `doctl compute droplet-action snapshot <ID> --snapshot-name <prefix>v1`).
+   - Destroy the setup Droplet to eliminate compute costs immediately.
 
 ---
 
 ## 2. On-Demand Spin-Up from Snapshot (When Testing is Needed)
 
-When a major release or infrastructure change requires pre-production staging verification:
+When a release or infrastructure change requires pre-production staging verification:
 
 ### Automated Spin-Up
 ```bash
-./scripts/staging.sh up
+# Target Core, Admin, or Both
+./scripts/staging.sh up --droplet core
+./scripts/staging.sh up --droplet admin
+./scripts/staging.sh up --all
 ```
 
-### Manual Execution Procedures
-1. **Launch from Snapshot:**
-   - In DigitalOcean Console: **Images** $\rightarrow$ **Snapshots** $\rightarrow$ Find `alldare-staging-golden-vX` $\rightarrow$ **More** $\rightarrow$ **Create Droplet**.
-   - Select size (`s-4vcpu-8gb` for load/perf testing or `s-2vcpu-4gb` for standard validation).
-   - Ensure VPC is set to `alldare-vpc-nyc3`.
+### Cloudflare DNS Configuration
+When Droplet A boots, [`scripts/staging.sh`](file:///home/ben/Projects/alldare/scripts/staging.sh) automatically points Cloudflare DNS `A` records to the new Core Droplet public IP:
+- `staging.alldare.online` $\rightarrow$ Web Landing & Angular SPA Shell
+- `api-staging.alldare.online` $\rightarrow$ OpenResty Gateway & BFF
+- `podcasts-staging.alldare.online` $\rightarrow$ RSS 2.0 / Atom 1.0 Syndication Feeds
+- `media-staging.alldare.online` $\rightarrow$ Asset Upload Presigned Ingress
+- `cdn-staging.alldare.online` $\rightarrow$ Static Media Delivery
 
-2. **Update DNS (Cloudflare):**
-   - Point `staging.alldare.online`, `api-staging.alldare.online`, `podcasts-staging.alldare.online`, `media-staging.alldare.online`, and `cdn-staging.alldare.online` DNS `A` records to the new Staging Droplet IP:
-     ```bash
-     ./scripts/cloudflare.sh set-record staging <STAGING_DROPLET_IP>
-     ./scripts/cloudflare.sh set-record api-staging <STAGING_DROPLET_IP>
-     ./scripts/cloudflare.sh set-record podcasts-staging <STAGING_DROPLET_IP>
-     ./scripts/cloudflare.sh set-record media-staging <STAGING_DROPLET_IP>
-     ./scripts/cloudflare.sh set-record cdn-staging <STAGING_DROPLET_IP>
-     ```
-
-3. **Deploy Latest Trunk (`master`):**
-   - SSH into the staging node:
-     ```bash
-     ssh root@<STAGING_DROPLET_IP>
-     cd /opt/alldare
-     git pull origin master
-     cd alldare-infrastructure/droplet-a-core
-     docker compose -f docker-compose.prod.yml pull
-     docker compose -f docker-compose.prod.yml up -d
-     ```
-
-4. **Run Automated Smoke Suite:**
-   - Execute [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) to certify operational health.
+### Staff Admin Access (Droplet B)
+Droplet B maintains **Zero Open Public Ports**. Access is restricted strictly to authorized staff over the **Tailscale WireGuard Mesh**:
+- `http://alldare-admin-staging:3000/` $\rightarrow$ Staff Angular SPA
+- `http://alldare-admin-staging:3000/api/v1/admin/` $\rightarrow$ Staff Admin API & BFF
+- `http://alldare-admin-staging:3000/flags/` $\rightarrow$ Unleash Feature Flag Control Plane
+- `http://alldare-admin-staging:3000/logs/` $\rightarrow$ Dozzle Real-Time Container Streamer
 
 ---
 
-## 3. Staging Teardown & Cost Halting (When Testing Concludes)
+## 3. Automated Functional & Multi-Tenant Test Suite
 
-Once staging tests pass and the release is promoted to production:
+The staging test suite located in [`tests/staging`](file:///home/ben/Projects/alldare/tests/staging) validates 8 functional suites covering 31 end-to-end assertions:
+
+```bash
+# Run against staging API gateway
+./scripts/run-staging-tests.sh --url https://api-staging.alldare.online
+
+# Run against both public API and Tailscale Admin gateway
+./scripts/run-staging-tests.sh --url https://api-staging.alldare.online --admin-url http://alldare-admin-staging:3000
+
+# Run targeted suite (e.g., isolation or admin staff)
+./scripts/run-staging-tests.sh isolation
+./scripts/run-staging-tests.sh --admin-url http://alldare-admin-staging:3000 08_admin_staff
+```
+
+### Test Suite Inventory
+1. **`01_health.test.ts`**: Gateway ping (`/health`), RSA JWKS discovery (`/oauth2/jwks`), Spring Boot Actuator status (`/actuator/health`).
+2. **`02_isolation.test.ts`**: Multi-tenant isolation ensuring Tenant B cannot mutate, publish, or delete Tenant A's draft episodes or shows (enforcing 403 Forbidden).
+3. **`03_subscription.test.ts`**: Stripe Checkout session creation, Customer Portal links, and webhook-driven `checkout.session.completed` tier promotion.
+4. **`04_podcasts_syndication.test.ts`**: Open RSS 2.0 XML with iTunes tags, Atom 1.0 XML feeds, and live chunked audio proxy streaming with `Accept-Ranges: bytes`.
+5. **`05_media_storage.test.ts`**: Presigned S3 upload URLs, Media Library queries, and storage path tenant isolation.
+6. **`06_analytics_telemetry.test.ts`**: Summary platform analytics, trending hashtags and creator leaderboards, unauthenticated protection.
+7. **`07_web_ui.test.ts`**: Web landing page, Publisher SPA shell, HTTP security headers (`DENY`, `nosniff`), and distributed tracing (`X-Request-ID`).
+8. **`08_admin_staff.test.ts`**: Droplet B Staff Admin Gateway health, Unleash Feature Flag control plane access control, and staff audit log inspection.
+
+---
+
+## 4. Staging Teardown & Cost Halting (When Testing Concludes)
+
+Once staging tests pass and the release is promoted:
 
 ### Automated Teardown
 ```bash
-# Destroy Droplet immediately stopping compute billing
-./scripts/staging.sh down
+# Destroy Droplet(s) immediately stopping compute billing
+./scripts/staging.sh down --droplet core
+./scripts/staging.sh down --droplet admin
+./scripts/staging.sh down --all
 
-# Capture an updated snapshot and prune obsolete snapshots (keeping latest 2) before destroying
-./scripts/staging.sh down --save-snapshot --prune 2 --yes
+# Capture updated golden snapshots and prune obsolete versions (retaining latest 2) before destroying
+./scripts/staging.sh down --all --save-snapshot --prune 2 --yes
 ```
-
-### Manual Execution Procedures
-1. **(Optional) Capture New Golden Snapshot:**
-   - If base system dependencies, OS packages, or base Docker configurations changed:
-     ```bash
-     doctl compute droplet-action snapshot <STAGING_DROPLET_ID> --snapshot-name alldare-staging-golden-$(date +%Y%m%d)
-     ```
-   - Delete obsolete prior snapshots to conserve storage space.
-
-2. **Destroy Staging Droplet:**
-   - In DO Console: **Droplets** $\rightarrow$ `alldare-staging` $\rightarrow$ **Destroy** $\rightarrow$ Confirm.
-   - DigitalOcean compute billing stops immediately. Snapshot storage remains at ~$0.60–$1.20/month.
 
 ---
 
 ## Related References
 - Production Provisioning Runbook: [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)
+- Admin Droplet Architecture: [`admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md)
 - Master Infrastructure Plan: [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md)
 - Deployment Strategy Design: [`deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)
