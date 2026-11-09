@@ -176,7 +176,11 @@ get_vpc_uuid() {
   local vpc_id
   vpc_id=$(doctl vpcs list --format ID,Name --no-header 2>/dev/null | awk -v vpc="$DO_VPC_NAME" '$2 == vpc {print $1}' | head -n 1 || true)
   if [[ -z "$vpc_id" ]]; then
-    log_error "Could not locate VPC with name '${DO_VPC_NAME}' in region '${DO_REGION}'."
+    # Fallback to default VPC in region
+    vpc_id=$(doctl vpcs list --format ID,Region,Default --no-header 2>/dev/null | awk -v r="$DO_REGION" '$2 == r && $3 == "true" {print $1}' | head -n 1 || true)
+  fi
+  if [[ -z "$vpc_id" ]]; then
+    log_error "Could not locate VPC with name '${DO_VPC_NAME}' or default VPC in region '${DO_REGION}'."
     exit 1
   fi
   echo "$vpc_id"
