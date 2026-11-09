@@ -1,0 +1,197 @@
+# Staging Deployment Checklist (Dual-Droplet Ephemeral Cloud)
+
+This operational checklist defines the required verification steps, configuration requirements, and execution procedures to deploy and validate the Alldare Platform in the **DigitalOcean Ephemeral Staging Environment**.
+
+The staging environment implements the **Snapshot & Destroy** pattern documented in [`ephemeral_staging_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md). It supports independent or joint provisioning of:
+- **Droplet A (Core Platform: `alldare-staging`)**: Edge OpenResty Gateway, Public BFF (`alldare-api`), Auth, Media Library, Podcasts Syndication, Financial/Billing, and backing datastores.
+- **Droplet B (Staff Enclave: `alldare-admin-staging`)**: Air-gapped back-office node with **0 open public ports**, Staff Admin Gateway, Unleash Feature Flag control plane, Dozzle log streamer, and Staff BFF (`alldare-admin-api`) accessible strictly over Tailscale WireGuard.
+
+```mermaid
+flowchart LR
+    A["1. Credentials & Auth"] --> B["2. Shared Cloud Resources"]
+    B --> C["3. Snapshot Selection"]
+    C --> D["4. On-Demand Spin-Up"]
+    D --> E["5. Remote Automated Tests"]
+    E --> F["6. Teardown & Cost Halting"]
+```
+
+---
+
+## 1. Credentials & Operator Tooling Pre-Flight
+
+Ensure the following tools and secrets are present in your local execution environment (or configured in `.env.cloud` / `.env` in the repository root):
+
+- [ ] **DigitalOcean CLI (`doctl`) Authenticated**:
+  - `doctl` installed and authenticated with account token:
+    ```bash
+    doctl auth init
+    doctl account get
+    ```
+- [ ] **Cloudflare API Configuration** (for automatic staging DNS record management):
+  - `CLOUDFLARE_API_TOKEN` (DNS edit permissions for zone `alldare.online`).
+  - `CLOUDFLARE_ZONE_ID` (Target DNS zone identifier).
+  - Staging hostnames managed:
+    - `staging.alldare.online` (Apex web landing & Publisher SPA)
+    - `api-staging.alldare.online` (OpenResty Gateway & BFF)
+    - `podcasts-staging.alldare.online` (RSS 2.0 / Atom 1.0 Feeds)
+    - `media-staging.alldare.online` (Media upload ingress)
+    - `cdn-staging.alldare.online` (Static assets delivery)
+- [ ] **Tailscale Auth Key** *(Required only if deploying Droplet B Staff Enclave)*:
+  - `TS_AUTHKEY` reusable ephemeral auth key generated from the Tailscale Admin Console.
+  - Operator device connected to Tailscale mesh to access `http://alldare-admin-staging:3000`.
+- [ ] **Local Operator Tooling**:
+  - `jq`, `curl`, `ssh`, and `node` / `npm` (v20+) installed on operator workstation.
+
+---
+
+## 2. Standing Shared Cloud Infrastructure
+
+Verify that shared backing cloud resources are provisioned and accessible:
+
+- [ ] **Managed PostgreSQL 16 Cluster**:
+  - Staging databases created: `alldare_staging` and `alldare_admin_staging`.
+  - Accessible via VPC `alldare-vpc-nyc3` (or direct SSL connection string).
+  - Credentials populated in staging `.env`: `DATABASE_URL`, `ADMIN_DB_URL`, `ADMIN_DB_USER`, `ADMIN_DB_PASSWORD`.
+- [ ] **DigitalOcean Spaces S3 Bucket**:
+  - Dedicated staging media bucket created (e.g. `alldare-media-staging`) with DO Spaces CDN enabled.
+  - S3 credentials populated in staging `.env`: `SPACES_KEY`, `SPACES_SECRET`, `SPACES_ENDPOINT`, `SPACES_REGION`.
+- [ ] **Stripe Test Mode Configuration**:
+  - Stripe Sandbox credentials populated in staging `.env`:
+    - `STRIPE_SECRET_KEY` (`sk_test_...`)
+    - `STRIPE_PUBLISHABLE_KEY` (`pk_test_...`)
+    - `STRIPE_WEBHOOK_SECRET` (`whsec_...`)
+
+---
+
+## 3. Golden Snapshot Inventory Check
+
+Before launching droplets, inspect available golden snapshots in DigitalOcean:
+
+- [ ] **Run Status Check**:
+  ```bash
+  ./scripts/staging.sh status
+  ```
+- [ ] **Confirm Snapshots Exist**:
+  - **Core Platform**: At least one snapshot matching prefix `alldare-staging-golden-*`.
+    *(If missing, run one-time base setup: `./scripts/staging.sh setup --droplet core`)*.
+  - **Staff Admin**: At least one snapshot matching prefix `alldare-admin-staging-golden-*`.
+    *(If missing, run one-time base setup: `./scripts/staging.sh setup --droplet admin`)*.
+
+---
+
+## 4. Spin-Up Execution (`scripts/staging.sh up`)
+
+Choose the target scope matching your testing objectives:
+
+### Option A: Public Platform Only (Droplet A)
+- [ ] Execute:
+  ```bash
+  ./scripts/staging.sh up --droplet core
+  ```
+  - Provisions `alldare-staging` (`s-4vcpu-8gb`) attached to `alldare-vpc-nyc3`.
+  - Updates Cloudflare DNS A records pointing to the newly assigned public IP.
+  - Pulls latest `master` trunk and launches `droplet-a-core` Docker Compose stack.
+  - Polling loop verifies `https://staging.alldare.online/health` reports `200 OK`.
+
+### Option B: Staff Admin Enclave Only (Droplet B)
+- [ ] Execute:
+  ```bash
+  ./scripts/staging.sh up --droplet admin
+  ```
+  - Provisions `alldare-admin-staging` (`s-2vcpu-4gb`) attached to `alldare-vpc-nyc3`.
+  - Enforces **0 open public ports** (firewall blocks all direct internet ingress).
+  - Joins Tailscale WireGuard mesh using `TS_AUTHKEY`.
+  - Launches `droplet-b-admin` Docker Compose stack linked to `DROPLET_A_VPC_IP`.
+
+### Option C: Coordinated Dual-Droplet Cluster (Both)
+- [ ] Execute:
+  ```bash
+  ./scripts/staging.sh up --all
+  ```
+  - Provisions Droplet A first, updates DNS, and queries its private VPC IP (`10.x.x.x`).
+  - Provisions Droplet B, passing `DROPLET_A_VPC_IP` into its environment.
+  - Verifies health across both public edge and internal Tailscale endpoints.
+
+---
+
+## 5. Verification & Automated Remote Functional Testing
+
+Execute the remote functional test suite in [`tests/staging`](file:///home/ben/Projects/alldare/tests/staging) using [`scripts/staging.sh test`](file:///home/ben/Projects/alldare/scripts/staging.sh) or [`scripts/run-staging-tests.sh`](file:///home/ben/Projects/alldare/scripts/run-staging-tests.sh):
+
+```bash
+# Test Core Public Platform only (Suites 01-07: 27 tests)
+./scripts/staging.sh test --droplet core
+
+# Test Staff Admin Enclave only (Suite 08 over Tailscale)
+./scripts/staging.sh test --droplet admin
+
+# Test Full Platform (8 Suites: 31 tests)
+./scripts/staging.sh test --droplet both
+```
+
+### Verification Criteria (31 Assertions across 8 Suites)
+- [ ] **Suite 01: Health & Edge Routing**
+  - Gateway ping (`GET /health`) returns `200 OK` with `X-Request-ID`.
+  - Auth JWKS discovery (`GET /oauth2/jwks`) returns active RSA public keys.
+  - Spring Boot BFF Actuator (`GET /actuator/health`) returns `UP` status.
+- [ ] **Suite 02: Multi-Tenant Isolation**
+  - Creator A successfully creates podcast show and draft episode.
+  - Creator B receives `403 Forbidden` attempting to update, publish, or delete Creator A's draft episode.
+  - Creator B receives `403 Forbidden` attempting to delete Creator A's show.
+- [ ] **Suite 03: Subscription & Billing Lifecycle**
+  - Stripe Checkout Session creation returns signed checkout URL.
+  - Stripe Customer Portal returns valid billing session URL.
+  - Simulated `checkout.session.completed` webhook triggers entitlement promotion to `CREATOR_PRO`.
+- [ ] **Suite 04: Podcasts Syndication & Streaming Proxy**
+  - Public RSS 2.0 XML feed validates with Apple Podcasts iTunes XML extensions.
+  - Public Atom 1.0 XML syndication feed validates.
+  - Strategy B live chunked MP3 streaming proxy responds with `Accept-Ranges: bytes`.
+- [ ] **Suite 05: Media Library & Asset Storage**
+  - Presigned S3 upload URL generation for asset ingestion.
+  - Creator Media Library listing and asset filtering.
+  - Storage path tenant isolation (Creator B blocked from mutating Creator A assets).
+- [ ] **Suite 06: Analytics & ClickHouse Telemetry**
+  - Platform summary analytics retrieval.
+  - Trending hashtag aggregations and creator leaderboards.
+  - Unauthenticated access blocks on protected metrics.
+- [ ] **Suite 07: Web UI & SPA Shell Delivery**
+  - Apex landing page HTML rendering and branding.
+  - Defense-in-depth HTTP security headers (`DENY`, `nosniff`, `Permissions-Policy`).
+  - Publisher Angular SPA shell delivery.
+  - End-to-end distributed tracing propagation (`X-Request-ID`).
+- [ ] **Suite 08: Staff Admin & Feature Flags** *(Over Tailscale Mesh)*
+  - Staff Admin Gateway health check (`GET /health`).
+  - Unleash Feature Flag control plane access control (`GET /flags/`).
+  - Staff Admin API audit log inspection (`GET /api/v1/admin/audit-logs`).
+  - Fleet system status probe (`GET /api/v1/admin/system/status`).
+
+---
+
+## 6. Teardown & Cost Halting (`scripts/staging.sh down`)
+
+Once testing is complete, destroy active Droplets to eliminate running compute charges:
+
+- [ ] **Teardown Command**:
+  ```bash
+  # Destroy target node(s) and halt compute billing immediately:
+  ./scripts/staging.sh down --droplet core
+  ./scripts/staging.sh down --droplet admin
+  ./scripts/staging.sh down --all
+  ```
+- [ ] **Capture Updated Golden Snapshot** *(Recommended if software or dependencies were updated)*:
+  ```bash
+  ./scripts/staging.sh down --all --save-snapshot --prune 2 --yes
+  ```
+  - Automatically powers down nodes cleanly before capturing snapshots.
+  - Tags snapshot with current timestamp (`alldare-staging-golden-YYYYMMDD-HHMMSS`).
+  - Prunes obsolete snapshots to retain only the 2 most recent versions.
+  - Destroys active Droplets immediately, reducing ongoing cost to ~$0.60–$1.20/month for snapshot storage.
+
+---
+
+## Related References
+- Ephemeral Staging Runbook: [`ephemeral_staging_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md)
+- Operational Verification Runbook: [`operational_verification_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/operational_verification_runbook.md)
+- Production Provisioning Runbook: [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)
+- Master Infrastructure Plan: [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md)
+- Admin Droplet Architecture: [`admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md)

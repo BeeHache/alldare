@@ -72,6 +72,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
   - **`./docs/architecture/valkey_chronicle_glide_messaging_architecture.md`**: Next-Generation Messaging System Architecture & Migration Plan (Tiered Hybrid Messaging: Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver).
   - **`./docs/architecture/request_id_distributed_tracing_plan.md`**: End-to-End Request IDs (`X-Request-ID`) & Distributed Tracing Implementation Plan.
 - **Operations, Security & Audits (`./docs/operations/`)**:
+  - **`./docs/operations/staging_deployment_checklist.md`**: Staging Deployment Checklist (Dual-Droplet Ephemeral Cloud, credentials pre-flight, snapshot selection, automated 31-test functional verification, and cost-halting teardown).
   - **`./docs/operations/production_cloud_provisioning_runbook.md`**: Master Production Cloud Provisioning & Deployment Runbook (Phase 0 step-by-step CLI execution: DigitalOcean Droplet A, Managed Postgres 16, Spaces CDN, Cloudflare Full Strict SSL, UFW hardening, and compose stack bringup).
   - **`./docs/operations/ephemeral_staging_runbook.md`**: Ephemeral Staging Environment Runbook (Snapshot & Destroy lifecycle, ~98% staging cost reduction, < 2 min spin-up, and automated testing verification).
   - **`./docs/operations/operational_verification_runbook.md`**: Operational Verification & Local Execution Runbook (local stack bootstrap, container mesh health, automated smoke test suite, and production deployment execution checklist).
