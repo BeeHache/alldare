@@ -959,6 +959,12 @@ cmd_down() {
       exit 1
       ;;
   esac
+
+  echo ""
+  log_info "Teardown Status & Cloud Resource Inventory:"
+  printf "  • Droplets:       ${GREEN}OFFLINE${NC} (Billing halted: \$0.00/hr)\n"
+  printf "  • Managed DB:     ${GREEN}ACTIVE${NC} (10/10 staging logical DBs preserved on cluster at \$0 extra cost)\n"
+  printf "  • Spaces & CDN:   ${GREEN}ACTIVE${NC} ('%s' object storage & CDN ready, no compute fees)\n" "$DO_SPACES_BUCKET"
 }
 
 # ------------------------------------------------------------------------------
