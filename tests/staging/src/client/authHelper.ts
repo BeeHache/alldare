@@ -96,11 +96,29 @@ export async function resolveAuthClients(config: StagingEnvironmentConfig): Prom
   // Resolve Token A
   if (!tokenA && config.userAEmail && config.userAPassword) {
     tokenA = await loginWithRetry(anonymousClient, config.userAEmail, config.userAPassword);
+    const res = await anonymousClient.post('/api/v1/auth/login', {
+      login: config.userAEmail,
+      password: config.userAPassword,
+    });
+    if (res.status === 200 && res.data?.accessToken) {
+      tokenA = res.data.accessToken;
+    } else {
+      throw new Error(`Failed to authenticate User A: HTTP ${res.status} ${res.rawText}`);
+    }
   }
 
   // Resolve Token B
   if (!tokenB && config.userBEmail && config.userBPassword) {
     tokenB = await loginWithRetry(anonymousClient, config.userBEmail, config.userBPassword);
+    const res = await anonymousClient.post('/api/v1/auth/login', {
+      login: config.userBEmail,
+      password: config.userBPassword,
+    });
+    if (res.status === 200 && res.data?.accessToken) {
+      tokenB = res.data.accessToken;
+    } else {
+      throw new Error(`Failed to authenticate User B: HTTP ${res.status} ${res.rawText}`);
+    }
   }
 
   if (!tokenA) {
