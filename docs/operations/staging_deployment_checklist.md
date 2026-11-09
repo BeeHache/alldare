@@ -21,12 +21,11 @@ flowchart LR
 
 Ensure the following tools and secrets are present in your local execution environment (or configured in `.env.cloud` / `.env` in the repository root):
 
-- [ ] **DigitalOcean CLI (`doctl`) Authenticated**:
-  - `doctl` installed and authenticated with account token:
-    ```bash
-    doctl auth init
-    doctl account get
-    ```
+- [x] **DigitalOcean CLI (`doctl`) Authenticated & Verified**:
+  - `doctl` version `v2.3.0-release` installed at `/usr/local/bin/doctl`.
+  - Authenticated as `benvking@gmail.com` (`Status: active`, `Team: My Team`, `Droplet Limit: 10`).
+  - Account verified via `doctl account get`.
+  - Snapshot querying verified using `doctl compute snapshot list --resource droplet`.
 - [ ] **Cloudflare API Configuration** (for automatic staging DNS record management):
   - `CLOUDFLARE_API_TOKEN` (DNS edit permissions for zone `alldare.online`).
   - `CLOUDFLARE_ZONE_ID` (Target DNS zone identifier).
@@ -39,8 +38,8 @@ Ensure the following tools and secrets are present in your local execution envir
 - [ ] **Tailscale Auth Key** *(Required only if deploying Droplet B Staff Enclave)*:
   - `TS_AUTHKEY` reusable ephemeral auth key generated from the Tailscale Admin Console.
   - Operator device connected to Tailscale mesh to access `http://alldare-admin-staging:3000`.
-- [ ] **Local Operator Tooling**:
-  - `jq`, `curl`, `ssh`, and `node` / `npm` (v20+) installed on operator workstation.
+- [x] **Local Operator Tooling**:
+  - `jq`, `curl`, `ssh`, and `node` (v20+) / `npm` verified on operator workstation.
 
 ---
 
@@ -63,19 +62,25 @@ Verify that shared backing cloud resources are provisioned and accessible:
 
 ---
 
-## 3. Golden Snapshot Inventory Check
+## 3. Golden Snapshot Inventory & Initial Setup
 
-Before launching droplets, inspect available golden snapshots in DigitalOcean:
+Before launching on-demand staging nodes, inspect golden snapshot availability in DigitalOcean:
 
-- [ ] **Run Status Check**:
-  ```bash
-  ./scripts/staging.sh status
-  ```
-- [ ] **Confirm Snapshots Exist**:
-  - **Core Platform**: At least one snapshot matching prefix `alldare-staging-golden-*`.
-    *(If missing, run one-time base setup: `./scripts/staging.sh setup --droplet core`)*.
-  - **Staff Admin**: At least one snapshot matching prefix `alldare-admin-staging-golden-*`.
-    *(If missing, run one-time base setup: `./scripts/staging.sh setup --droplet admin`)*.
+- [x] **Status & Inventory Query (`./scripts/staging.sh status`)**:
+  - Verified live: No active staging droplets found (compute billing halted at `$0.00/hr`).
+  - Snapshot inventory check: No snapshots currently exist matching `alldare-staging-golden-*` or `alldare-admin-staging-golden-*`.
+- [ ] **Initial Golden Snapshot Provisioning (One-Time Prerequisite)**:
+  - Because no snapshots exist in the DigitalOcean account yet, run the initial automated setup before `up`:
+    ```bash
+    # Provision base droplet, cache platform images/repos, capture snapshot 'v1', and destroy base droplet:
+    ./scripts/staging.sh setup --all
+    # Or individually:
+    ./scripts/staging.sh setup --droplet core
+    ./scripts/staging.sh setup --droplet admin
+    ```
+  - This captures:
+    - Droplet A: `alldare-staging-golden-v1` (~10 GB, ~$0.60/mo)
+    - Droplet B: `alldare-admin-staging-golden-v1` (~6 GB, ~$0.36/mo)
 
 ---
 
