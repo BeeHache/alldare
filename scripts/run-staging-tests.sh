@@ -10,6 +10,7 @@
 #
 # Environment Variables:
 #   STAGING_API_URL          Base URL of staging API (default: https://api-staging.alldare.online)
+#   STAGING_ADMIN_URL        Base URL of staging Admin Gateway on Tailscale (e.g. http://alldare-admin-staging:3000)
 #   STAGING_AUTH_TOKEN_A     Pre-minted JWT bearer token for Creator A
 #   STAGING_AUTH_TOKEN_B     Pre-minted JWT bearer token for Creator B
 #   STAGING_USER_A_EMAIL     User A login email (fallback if token not provided)
@@ -20,6 +21,7 @@
 #
 # Options:
 #   --url <url>              Override STAGING_API_URL
+#   --admin-url <url>        Target Droplet B Admin Gateway URL (sets STAGING_ADMIN_URL)
 #   --watch                  Run tests in Vitest watch mode
 #   --help, -h               Show this help message
 # ==============================================================================
@@ -75,11 +77,13 @@ Usage: ./scripts/run-staging-tests.sh [options] [vitest-filter]
 
 ${BOLD}Options:${NC}
   --url <url>              Target API gateway URL (default: \${STAGING_API_URL:-https://api-staging.alldare.online})
+  --admin-url <url>        Target Droplet B Admin gateway URL (e.g. http://alldare-admin-staging:3000)
   --watch                  Run Vitest in watch mode
   --help, -h               Show this help message
 
 ${BOLD}Environment Variables:${NC}
   STAGING_API_URL          Target API base URL (e.g. https://api-staging.alldare.online or https://api.alldare.local:8443)
+  STAGING_ADMIN_URL        Target Admin API base URL (e.g. http://alldare-admin-staging:3000)
   STAGING_AUTH_TOKEN_A     Bearer token for Tenant A
   STAGING_AUTH_TOKEN_B     Bearer token for Tenant B
   STAGING_USER_A_EMAIL     Tenant A login email (fallback)
@@ -90,6 +94,7 @@ ${BOLD}Environment Variables:${NC}
 ${BOLD}Examples:${NC}
   ./scripts/run-staging-tests.sh
   ./scripts/run-staging-tests.sh --url https://api-staging.alldare.online
+  ./scripts/run-staging-tests.sh --admin-url http://alldare-admin-staging:3000
   ./scripts/run-staging-tests.sh isolation
 EOF
 }
@@ -102,6 +107,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --url)
       export STAGING_API_URL="$2"
+      shift 2
+      ;;
+    --admin-url)
+      export STAGING_ADMIN_URL="$2"
       shift 2
       ;;
     --watch)
@@ -125,6 +134,9 @@ echo "==========================================================================
 printf "${BOLD}🚀 Running Alldare Staging Remote Functional Tests${NC}\n"
 echo "=============================================================================="
 log_info "Target Host: ${BOLD}${STAGING_API_URL}${NC}"
+if [[ -n "${STAGING_ADMIN_URL:-}" ]]; then
+  log_info "Target Admin Host: ${BOLD}${STAGING_ADMIN_URL}${NC}"
+fi
 
 # Check Prerequisites
 if ! command -v node >/dev/null 2>&1; then

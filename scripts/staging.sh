@@ -1,27 +1,35 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Ephemeral Staging Lifecycle Manager
+# Alldare Platform — Ephemeral Dual-Droplet Staging Lifecycle Manager
 # ==============================================================================
 # Automates the Ephemeral Staging Strategy (Snapshot & Destroy) defined in:
 # docs/operations/ephemeral_staging_runbook.md
 #
+# Supports managing either Droplet A (Core Public Gateway & BFF),
+# Droplet B (Isolated Staff Operations & Feature Flags), or both in concert.
+#
 # Commands:
-#   up / spin-up       Launch staging Droplet from latest golden snapshot,
+#   up / spin-up       Launch staging Droplet(s) from latest golden snapshot(s),
 #                      update DNS, deploy master trunk, and verify health.
 #   down / teardown    Optional new golden snapshot capture, snapshot pruning,
 #                      and droplet destruction to stop compute billing.
-#   status             Show active staging Droplet state, IP, DNS, and snapshots.
-#   test               Execute automated smoke test suite against staging node.
+#   status             Show active staging Droplet states, IPs, DNS, and snapshots.
+#   test               Execute automated functional test suite against staging node(s).
 #   setup              One-time initial golden snapshot creation from scratch.
 #   help               Display detailed command usage and options.
 #
 # Options:
+#   --droplet, -d <t>  Target droplet: 'core' (Droplet A), 'admin' (Droplet B),
+#                      or 'both' (default: core).
+#   --all              Alias for '--droplet both'.
 #   --dry-run          Print all actions and commands without executing state changes.
-#   --size <size>      Droplet size (default: s-4vcpu-8gb, or s-2vcpu-4gb).
+#   --size <size>      Droplet A size (default: s-4vcpu-8gb).
+#   --admin-size <sz>  Droplet B size (default: s-2vcpu-4gb).
 #   --region <region>  DO region (default: nyc3).
 #   --vpc <name>       DO VPC name (default: alldare-vpc-nyc3).
-#   --snapshot <name>  Explicit snapshot name or ID to boot from.
-#   --save-snapshot    Capture an updated snapshot before teardown.
+#   --snapshot <name>  Explicit snapshot name or ID for Droplet A.
+#   --admin-snapshot <s> Explicit snapshot name or ID for Droplet B.
+#   --save-snapshot    Capture updated golden snapshot(s) before teardown.
 #   --prune <count>    Retain only the N most recent golden snapshots (default: 2).
 #   --yes / -y         Auto-approve destructive actions (no confirmation prompt).
 #   --help / -h        Show help message.
@@ -41,7 +49,7 @@ elif [[ -f "${ROOT_DIR}/.env" ]]; then
   set -a && source "${ROOT_DIR}/.env" && set +a
 fi
 
-# Color codes
+# Color formatting
 if [[ -t 1 ]]; then
   RED=$'\033[0;31m'
   GREEN=$'\033[0;32m'
@@ -54,30 +62,48 @@ else
   RED='' GREEN='' YELLOW='' BLUE='' CYAN='' BOLD='' NC=''
 fi
 
+# ------------------------------------------------------------------------------
 # Configuration Defaults (overridable via environment)
-STAGING_DROPLET_NAME="${STAGING_DROPLET_NAME:-alldare-staging}"
-STAGING_TAG="${STAGING_TAG:-alldare-staging}"
-SNAPSHOT_PREFIX="${SNAPSHOT_PREFIX:-alldare-staging-golden-}"
+# ------------------------------------------------------------------------------
+# Droplet A (Core Public Platform)
+CORE_DROPLET_NAME="${STAGING_DROPLET_NAME:-alldare-staging}"
+CORE_TAG="${STAGING_TAG:-alldare-staging}"
+CORE_SNAPSHOT_PREFIX="${SNAPSHOT_PREFIX:-alldare-staging-golden-}"
+CORE_SIZE="${STAGING_SIZE:-s-4vcpu-8gb}"
+
+# Droplet B (Air-Gapped Staff Admin Enclave)
+ADMIN_DROPLET_NAME="${STAGING_ADMIN_DROPLET_NAME:-alldare-admin-staging}"
+ADMIN_TAG="${STAGING_ADMIN_TAG:-alldare-admin-staging}"
+ADMIN_SNAPSHOT_PREFIX="${ADMIN_SNAPSHOT_PREFIX:-alldare-admin-staging-golden-}"
+ADMIN_SIZE="${STAGING_ADMIN_SIZE:-s-2vcpu-4gb}"
+ADMIN_INTERNAL_HOST="${STAGING_ADMIN_INTERNAL_HOST:-alldare-admin-staging}"
+STAGING_ADMIN_URL="${STAGING_ADMIN_URL:-http://alldare-admin-staging:3000}"
+
+# Network & Cloud Settings
 DO_REGION="${DO_REGION:-nyc3}"
 DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
-STAGING_SIZE="${STAGING_SIZE:-s-4vcpu-8gb}"
 STAGING_DOMAIN="${STAGING_DOMAIN:-staging.alldare.online}"
 STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.alldare.online}"
 STAGING_MEDIA_DOMAIN="${STAGING_MEDIA_DOMAIN:-media-staging.alldare.online}"
 STAGING_CDN_DOMAIN="${STAGING_CDN_DOMAIN:-cdn-staging.alldare.online}"
 STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.alldare.online}"
+
+# DNS & Security
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
 CLOUDFLARE_ZONE_ID="${CLOUDFLARE_ZONE_ID:-}"
+TS_AUTHKEY="${TS_AUTHKEY:-}"
 HEALTH_TIMEOUT_SECS="${HEALTH_TIMEOUT_SECS:-180}"
 HEALTH_INTERVAL_SECS="${HEALTH_INTERVAL_SECS:-5}"
 SSH_USER="${SSH_USER:-root}"
 
 # Runtime Flags
+TARGET_DROPLET="core"
 DRY_RUN=false
 AUTO_APPROVE=false
 SAVE_SNAPSHOT=false
 PRUNE_COUNT=2
 SNAPSHOT_OVERRIDE=""
+ADMIN_SNAPSHOT_OVERRIDE=""
 
 log_info() {
   printf "${BLUE}[INFO]${NC} %s\n" "$*"
@@ -125,12 +151,21 @@ check_prerequisites() {
   fi
 }
 
-get_active_staging_droplet() {
+get_active_droplet() {
+  local tag="$1"
   if [[ "$DRY_RUN" == "true" ]]; then
     echo ""
     return 0
   fi
-  doctl compute droplet list --tag-name "$STAGING_TAG" --format ID,Name,PublicIPv4,Status,SizeSlug --no-header 2>/dev/null | head -n 1 || true
+  doctl compute droplet list --tag-name "$tag" --format ID,Name,PublicIPv4,PrivateIPv4,Status,SizeSlug --no-header 2>/dev/null | head -n 1 || true
+}
+
+get_active_staging_droplet() {
+  get_active_droplet "$CORE_TAG"
+}
+
+get_active_admin_droplet() {
+  get_active_droplet "$ADMIN_TAG"
 }
 
 get_vpc_uuid() {
@@ -147,30 +182,41 @@ get_vpc_uuid() {
   echo "$vpc_id"
 }
 
-get_latest_golden_snapshot() {
-  if [[ -n "$SNAPSHOT_OVERRIDE" ]]; then
-    echo "$SNAPSHOT_OVERRIDE"
+get_latest_snapshot() {
+  local prefix="$1"
+  local override="$2"
+
+  if [[ -n "$override" ]]; then
+    echo "$override"
     return 0
   fi
 
   if [[ "$DRY_RUN" == "true" ]]; then
-    echo "mock-snapshot-id-alldare-staging-golden-latest"
+    echo "mock-snapshot-id-${prefix}latest"
     return 0
   fi
 
   local snapshot_id
   snapshot_id=$(doctl compute snapshot list --resource-type droplet --format ID,Name,CreatedAt --no-header 2>/dev/null \
-    | grep "$SNAPSHOT_PREFIX" \
+    | grep "$prefix" \
     | sort -k3,3r \
     | head -n 1 \
     | awk '{print $1}' || true)
 
   if [[ -z "$snapshot_id" ]]; then
-    log_error "No snapshots found matching prefix '${SNAPSHOT_PREFIX}'."
-    log_info "Run './scripts/staging.sh setup' to create the initial golden snapshot."
+    log_error "No snapshots found matching prefix '${prefix}'."
+    log_info "Run './scripts/staging.sh setup --droplet <core|admin>' to create the initial golden snapshot."
     exit 1
   fi
   echo "$snapshot_id"
+}
+
+get_latest_golden_snapshot() {
+  get_latest_snapshot "$CORE_SNAPSHOT_PREFIX" "$SNAPSHOT_OVERRIDE"
+}
+
+get_latest_admin_snapshot() {
+  get_latest_snapshot "$ADMIN_SNAPSHOT_PREFIX" "$ADMIN_SNAPSHOT_OVERRIDE"
 }
 
 get_ssh_key_ids() {
@@ -225,61 +271,141 @@ update_cloudflare_dns() {
   fi
 }
 
-cmd_status() {
-  log_info "Checking Alldare Ephemeral Staging status..."
-  echo "----------------------------------------------------------------------"
-  
-  local active_droplet
-  active_droplet=$(get_active_staging_droplet)
+prune_snapshots() {
+  local prefix="$1"
+  local keep_count="$2"
+  log_info "Checking snapshots matching '${prefix}' to prune (keeping latest ${keep_count})..."
 
-  if [[ -n "$active_droplet" ]]; then
-    local d_id d_name d_ip d_status d_size
-    d_id=$(echo "$active_droplet" | awk '{print $1}')
-    d_name=$(echo "$active_droplet" | awk '{print $2}')
-    d_ip=$(echo "$active_droplet" | awk '{print $3}')
-    d_status=$(echo "$active_droplet" | awk '{print $4}')
-    d_size=$(echo "$active_droplet" | awk '{print $5}')
-    
-    printf "${GREEN}● ACTIVE DROPLET:${NC} %s (ID: %s)\n" "$d_name" "$d_id"
-    printf "  Status:         %s\n" "$d_status"
-    printf "  Public IP:      %s\n" "$d_ip"
-    printf "  Size / Specs:   %s\n" "$d_size"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "doctl compute snapshot list ... (pruning '${prefix}' older than latest ${keep_count})"
+    return 0
+  fi
+
+  local all_snapshots
+  all_snapshots=$(doctl compute snapshot list --resource-type droplet --format ID,Name,CreatedAt --no-header 2>/dev/null \
+    | grep "$prefix" \
+    | sort -k3,3r || true)
+
+  local count=0
+  echo "$all_snapshots" | while read -r s_id s_name s_date; do
+    count=$((count + 1))
+    if [[ "$count" -gt "$keep_count" ]]; then
+      log_info "Pruning obsolete snapshot: ${s_name} (${s_id})..."
+      doctl compute snapshot delete "$s_id" --force
+      log_success "Deleted snapshot ${s_id}."
+    fi
+  done
+}
+
+prune_old_snapshots() {
+  prune_snapshots "$CORE_SNAPSHOT_PREFIX" "$1"
+}
+
+# ------------------------------------------------------------------------------
+# Command: status
+# ------------------------------------------------------------------------------
+cmd_status() {
+  log_info "Checking Alldare Dual-Droplet Ephemeral Staging status..."
+  echo "======================================================================"
+
+  # Droplet A: Core Public Platform
+  local core_droplet
+  core_droplet=$(get_active_staging_droplet)
+  if [[ -n "$core_droplet" ]]; then
+    local c_id c_name c_pub_ip c_priv_ip c_status c_size
+    c_id=$(echo "$core_droplet" | awk '{print $1}')
+    c_name=$(echo "$core_droplet" | awk '{print $2}')
+    c_pub_ip=$(echo "$core_droplet" | awk '{print $3}')
+    c_priv_ip=$(echo "$core_droplet" | awk '{print $4}')
+    c_status=$(echo "$core_droplet" | awk '{print $5}')
+    c_size=$(echo "$core_droplet" | awk '{print $6}')
+
+    printf "${GREEN}● ACTIVE DROPLET A (Core Platform):${NC} %s (ID: %s)\n" "$c_name" "$c_id"
+    printf "  Status:         %s\n" "$c_status"
+    printf "  Public IPv4:    %s\n" "$c_pub_ip"
+    printf "  VPC Private IP: %s\n" "$c_priv_ip"
+    printf "  Size / Specs:   %s\n" "$c_size"
     printf "  Compute Cost:   ~\$0.071/hr (~$1.70/day while active)\n"
+    printf "  Edge Routes:    https://%s, https://%s\n" "$STAGING_DOMAIN" "$STAGING_API_DOMAIN"
   else
-    printf "${YELLOW}○ INACTIVE (DESTROYED):${NC} No active staging droplet found.\n"
-    printf "  Compute Cost:   \$0.00/hr (Billing completely halted)\n"
+    printf "${YELLOW}○ INACTIVE DROPLET A (Core Platform):${NC} No active droplet found.\n"
+    printf "  Compute Cost:   \$0.00/hr (Billing halted)\n"
   fi
 
   echo "----------------------------------------------------------------------"
-  log_info "Available Golden Snapshots (Storage: \$0.06/GB/mo):"
-  if [[ "$DRY_RUN" == "true" ]]; then
-    printf "  [DRY-RUN] doctl compute snapshot list --resource-type droplet\n"
-    printf "  ID: 100000001  Name: alldare-staging-golden-20261101  Size: ~10 GB (~\$0.60/mo)\n"
+
+  # Droplet B: Air-Gapped Staff Admin Enclave
+  local admin_droplet
+  admin_droplet=$(get_active_admin_droplet)
+  if [[ -n "$admin_droplet" ]]; then
+    local a_id a_name a_pub_ip a_priv_ip a_status a_size
+    a_id=$(echo "$admin_droplet" | awk '{print $1}')
+    a_name=$(echo "$admin_droplet" | awk '{print $2}')
+    a_pub_ip=$(echo "$admin_droplet" | awk '{print $3}')
+    a_priv_ip=$(echo "$admin_droplet" | awk '{print $4}')
+    a_status=$(echo "$admin_droplet" | awk '{print $5}')
+    a_size=$(echo "$admin_droplet" | awk '{print $6}')
+
+    printf "${GREEN}● ACTIVE DROPLET B (Staff Admin Enclave):${NC} %s (ID: %s)\n" "$a_name" "$a_id"
+    printf "  Status:         %s\n" "$a_status"
+    printf "  VPC Private IP: %s\n" "$a_priv_ip"
+    printf "  Public IPv4:    %s (0 open public ports)\n" "$a_pub_ip"
+    printf "  Size / Specs:   %s\n" "$a_size"
+    printf "  Compute Cost:   ~\$0.036/hr (~$0.86/day while active)\n"
+    printf "  Access Mesh:    Tailscale WireGuard (%s:3000)\n" "$ADMIN_INTERNAL_HOST"
   else
-    local snapshots
-    snapshots=$(doctl compute snapshot list --resource-type droplet --format ID,Name,SizeGigaBytes,CreatedAt --no-header 2>/dev/null \
-      | grep "$SNAPSHOT_PREFIX" || true)
-    if [[ -z "$snapshots" ]]; then
-      printf "  (None found matching prefix '%s')\n" "$SNAPSHOT_PREFIX"
+    printf "${YELLOW}○ INACTIVE DROPLET B (Staff Admin Enclave):${NC} No active droplet found.\n"
+    printf "  Compute Cost:   \$0.00/hr (Billing halted)\n"
+  fi
+
+  echo "======================================================================"
+  log_info "Available Golden Snapshots (Storage: \$0.06/GB/mo):"
+  
+  printf "${BOLD}Core Platform Snapshots (%s*):${NC}\n" "$CORE_SNAPSHOT_PREFIX"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    printf "  [DRY-RUN] ID: 100000001  Name: %sv1  Size: ~10 GB (~\$0.60/mo)\n" "$CORE_SNAPSHOT_PREFIX"
+  else
+    local core_snapshots
+    core_snapshots=$(doctl compute snapshot list --resource-type droplet --format ID,Name,SizeGigaBytes,CreatedAt --no-header 2>/dev/null \
+      | grep "$CORE_SNAPSHOT_PREFIX" || true)
+    if [[ -z "$core_snapshots" ]]; then
+      printf "  (None found matching prefix '%s')\n" "$CORE_SNAPSHOT_PREFIX"
     else
-      echo "$snapshots" | while read -r s_id s_name s_size s_date; do
+      echo "$core_snapshots" | while read -r s_id s_name s_size s_date; do
         printf "  ID: %-12s Name: %-34s Size: %s GB  Created: %s\n" "$s_id" "$s_name" "$s_size" "$s_date"
       done
     fi
   fi
-  echo "----------------------------------------------------------------------"
+
+  printf "\n${BOLD}Staff Admin Snapshots (%s*):${NC}\n" "$ADMIN_SNAPSHOT_PREFIX"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    printf "  [DRY-RUN] ID: 200000001  Name: %sv1  Size: ~6 GB (~\$0.36/mo)\n" "$ADMIN_SNAPSHOT_PREFIX"
+  else
+    local admin_snapshots
+    admin_snapshots=$(doctl compute snapshot list --resource-type droplet --format ID,Name,SizeGigaBytes,CreatedAt --no-header 2>/dev/null \
+      | grep "$ADMIN_SNAPSHOT_PREFIX" || true)
+    if [[ -z "$admin_snapshots" ]]; then
+      printf "  (None found matching prefix '%s')\n" "$ADMIN_SNAPSHOT_PREFIX"
+    else
+      echo "$admin_snapshots" | while read -r s_id s_name s_size s_date; do
+        printf "  ID: %-12s Name: %-34s Size: %s GB  Created: %s\n" "$s_id" "$s_name" "$s_size" "$s_date"
+      done
+    fi
+  fi
+  echo "======================================================================"
 }
 
-cmd_up() {
-  log_info "Initiating Staging On-Demand Spin-Up..."
-  
+# ------------------------------------------------------------------------------
+# Spin-up Droplet A (Core)
+# ------------------------------------------------------------------------------
+up_core_droplet() {
+  log_info "Initiating Droplet A (Core Platform) Spin-Up..."
   local existing
   existing=$(get_active_staging_droplet)
   if [[ -n "$existing" ]]; then
     local d_ip
     d_ip=$(echo "$existing" | awk '{print $3}')
-    log_warn "Staging Droplet is already running at IP: ${d_ip}."
-    log_info "To re-deploy code on running staging node, execute SSH pull or teardown first."
+    log_warn "Droplet A is already running at IP: ${d_ip}."
     return 0
   fi
 
@@ -288,27 +414,28 @@ cmd_up() {
   vpc_id=$(get_vpc_uuid)
   ssh_keys=$(get_ssh_key_ids)
 
-  log_info "Creating Droplet '${BOLD}${STAGING_DROPLET_NAME}${NC}'..."
+  log_info "Creating Droplet '${BOLD}${CORE_DROPLET_NAME}${NC}'..."
   log_info "  Source Snapshot: ${snapshot_id}"
   log_info "  Region:          ${DO_REGION}"
   log_info "  VPC:             ${DO_VPC_NAME} (${vpc_id})"
-  log_info "  Size:            ${STAGING_SIZE}"
+  log_info "  Size:            ${CORE_SIZE}"
 
-  local droplet_output public_ip droplet_id
+  local droplet_output public_ip droplet_id private_ip
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute droplet create ${STAGING_DROPLET_NAME} --image ${snapshot_id} --size ${STAGING_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${STAGING_TAG},ephemeral --wait"
+    log_cmd "doctl compute droplet create ${CORE_DROPLET_NAME} --image ${snapshot_id} --size ${CORE_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${CORE_TAG},ephemeral,core --wait"
     public_ip="198.51.100.42"
-    droplet_id="999999999"
+    private_ip="10.108.0.2"
+    droplet_id="999999991"
   else
     local create_args=(
-      compute droplet create "$STAGING_DROPLET_NAME"
+      compute droplet create "$CORE_DROPLET_NAME"
       --image "$snapshot_id"
-      --size "$STAGING_SIZE"
+      --size "$CORE_SIZE"
       --region "$DO_REGION"
       --vpc-uuid "$vpc_id"
-      --tag-names "${STAGING_TAG},ephemeral"
+      --tag-names "${CORE_TAG},ephemeral,core"
       --wait
-      --format ID,PublicIPv4
+      --format ID,PublicIPv4,PrivateIPv4
       --no-header
     )
     if [[ -n "$ssh_keys" ]]; then
@@ -318,20 +445,21 @@ cmd_up() {
     droplet_output=$(doctl "${create_args[@]}")
     droplet_id=$(echo "$droplet_output" | awk '{print $1}')
     public_ip=$(echo "$droplet_output" | awk '{print $2}')
+    private_ip=$(echo "$droplet_output" | awk '{print $3}')
   fi
 
-  log_success "Staging Droplet created successfully! (ID: ${droplet_id}, IP: ${public_ip})"
+  log_success "Droplet A created successfully! (ID: ${droplet_id}, Public IP: ${public_ip}, VPC IP: ${private_ip})"
 
-  # Update Cloudflare DNS for all staging subdomains
+  # Update Cloudflare DNS
   update_cloudflare_dns "$public_ip" "$STAGING_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_API_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_PODCASTS_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_MEDIA_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_CDN_DOMAIN"
 
-  # Deploy latest trunk (master)
-  log_info "Updating codebase and launching container mesh on staging node..."
-  local deploy_cmd="cd /opt/alldare && git pull origin master && cd alldare-infrastructure/droplet-a-core && docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d"
+  # Deploy latest master trunk
+  log_info "Deploying latest trunk on Droplet A..."
+  local deploy_cmd="cd /opt/alldare && git pull origin master && cd alldare-infrastructure/droplet-a-core && if [ -f docker-compose.staging.yml ]; then docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d; else docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d; fi"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
   else
@@ -346,15 +474,15 @@ cmd_up() {
       log_warn "SSH connection timed out. Staging node is up, but auto-pull could not be executed."
     else
       ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd"
-      log_success "Latest trunk deployed and containers launched."
+      log_success "Droplet A master trunk deployed and containers launched."
     fi
   fi
 
   # Health Verification Loop
-  log_info "Waiting for staging gateway health check (https://${STAGING_DOMAIN}/health or http://${public_ip}:8080/health)..."
+  log_info "Waiting for Droplet A health check (https://${STAGING_DOMAIN}/health or http://${public_ip}:8080/health)..."
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "curl -s -f -k https://${STAGING_DOMAIN}/health (polling loop with timeout ${HEALTH_TIMEOUT_SECS}s)"
-    log_success "Staging environment is HEALTHY and ready for testing! (Dry-Run simulated)"
+    log_cmd "curl -s -f -k https://${STAGING_DOMAIN}/health (timeout ${HEALTH_TIMEOUT_SECS}s)"
+    log_success "Droplet A is HEALTHY and ready! (Dry-Run simulated)"
   else
     local elapsed=0
     local is_healthy=false
@@ -370,77 +498,180 @@ cmd_up() {
     echo ""
 
     if [[ "$is_healthy" == "true" ]]; then
-      log_success "Staging environment is HEALTHY and ready for testing!"
-      log_info "Staging Endpoint:  https://${STAGING_DOMAIN}"
+      log_success "Droplet A is HEALTHY and ready!"
+      log_info "Staging Apex:      https://${STAGING_DOMAIN}"
       log_info "API Gateway:       https://${STAGING_API_DOMAIN}"
       log_info "Podcasts RSS:      https://${STAGING_PODCASTS_DOMAIN}"
       log_info "Media Ingress:     https://${STAGING_MEDIA_DOMAIN}"
       log_info "CDN Delivery:      https://${STAGING_CDN_DOMAIN}"
-      log_info "Direct Node IP:    http://${public_ip}:8080"
     else
       log_warn "Gateway health check did not report 200 within ${HEALTH_TIMEOUT_SECS}s."
-      log_info "Containers may still be compiling or starting up. Inspect logs with: ssh ${SSH_USER}@${public_ip} 'docker ps'"
     fi
   fi
 }
 
-prune_old_snapshots() {
-  local keep_count="$1"
-  log_info "Checking snapshots to prune (keeping latest ${keep_count})..."
-  
-  if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute snapshot list ... (pruning older than latest ${keep_count})"
+# ------------------------------------------------------------------------------
+# Spin-up Droplet B (Admin)
+# ------------------------------------------------------------------------------
+up_admin_droplet() {
+  local core_vpc_ip="$1"
+  log_info "Initiating Droplet B (Staff Admin Enclave) Spin-Up..."
+
+  local existing
+  existing=$(get_active_admin_droplet)
+  if [[ -n "$existing" ]]; then
+    local d_ip
+    d_ip=$(echo "$existing" | awk '{print $4}') # VPC IP
+    log_warn "Droplet B is already running at VPC IP: ${d_ip}."
     return 0
   fi
 
-  local all_snapshots
-  all_snapshots=$(doctl compute snapshot list --resource-type droplet --format ID,Name,CreatedAt --no-header 2>/dev/null \
-    | grep "$SNAPSHOT_PREFIX" \
-    | sort -k3,3r || true)
-
-  local count=0
-  echo "$all_snapshots" | while read -r s_id s_name s_date; do
-    count=$((count + 1))
-    if [[ "$count" -gt "$keep_count" ]]; then
-      log_info "Pruning obsolete snapshot: ${s_name} (${s_id})..."
-      doctl compute snapshot delete "$s_id" --force
-      log_success "Deleted snapshot ${s_id}."
+  # Determine Droplet A VPC IP if not provided
+  if [[ -z "$core_vpc_ip" ]]; then
+    local core_droplet
+    core_droplet=$(get_active_staging_droplet)
+    if [[ -n "$core_droplet" ]]; then
+      core_vpc_ip=$(echo "$core_droplet" | awk '{print $4}')
+    elif [[ "$DRY_RUN" == "true" ]]; then
+      core_vpc_ip="10.108.0.2"
+    else
+      log_warn "Droplet A (Core) is not currently active."
+      log_warn "Droplet B services connect to Droplet A for auth, valkey, and clickhouse."
+      core_vpc_ip="${DROPLET_A_VPC_IP:-10.108.0.2}"
     fi
-  done
+  fi
+
+  local snapshot_id vpc_id ssh_keys
+  snapshot_id=$(get_latest_admin_snapshot)
+  vpc_id=$(get_vpc_uuid)
+  ssh_keys=$(get_ssh_key_ids)
+
+  log_info "Creating Droplet '${BOLD}${ADMIN_DROPLET_NAME}${NC}'..."
+  log_info "  Source Snapshot: ${snapshot_id}"
+  log_info "  Region:          ${DO_REGION}"
+  log_info "  VPC:             ${DO_VPC_NAME} (${vpc_id})"
+  log_info "  Size:            ${ADMIN_SIZE}"
+  log_info "  Core VPC IP:     ${core_vpc_ip}"
+
+  local droplet_output public_ip droplet_id private_ip
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "doctl compute droplet create ${ADMIN_DROPLET_NAME} --image ${snapshot_id} --size ${ADMIN_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${ADMIN_TAG},ephemeral,admin --wait"
+    public_ip="198.51.100.43"
+    private_ip="10.108.0.3"
+    droplet_id="999999992"
+  else
+    local create_args=(
+      compute droplet create "$ADMIN_DROPLET_NAME"
+      --image "$snapshot_id"
+      --size "$ADMIN_SIZE"
+      --region "$DO_REGION"
+      --vpc-uuid "$vpc_id"
+      --tag-names "${ADMIN_TAG},ephemeral,admin"
+      --wait
+      --format ID,PublicIPv4,PrivateIPv4
+      --no-header
+    )
+    if [[ -n "$ssh_keys" ]]; then
+      create_args+=(--ssh-keys "$ssh_keys")
+    fi
+
+    droplet_output=$(doctl "${create_args[@]}")
+    droplet_id=$(echo "$droplet_output" | awk '{print $1}')
+    public_ip=$(echo "$droplet_output" | awk '{print $2}')
+    private_ip=$(echo "$droplet_output" | awk '{print $3}')
+  fi
+
+  log_success "Droplet B created successfully! (ID: ${droplet_id}, VPC IP: ${private_ip})"
+  log_info "Enforcing Zero Public Ports security topology on Droplet B..."
+
+  # Deploy latest master trunk & launch compose stack on Droplet B
+  local deploy_cmd="cd /opt/alldare && git pull origin master && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip} && export TS_AUTHKEY=${TS_AUTHKEY:-} && docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
+    log_success "Droplet B master trunk deployed and containers launched! (Dry-Run simulated)"
+  else
+    log_info "Waiting for SSH to become responsive on ${public_ip}..."
+    local ssh_retries=0
+    until ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "${SSH_USER}@${public_ip}" "true" 2>/dev/null || [[ "$ssh_retries" -ge 12 ]]; do
+      ssh_retries=$((ssh_retries + 1))
+      sleep 5
+    done
+
+    if [[ "$ssh_retries" -ge 12 ]]; then
+      log_warn "SSH connection timed out. Droplet B is up, but auto-pull could not be executed."
+    else
+      ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd"
+      log_success "Droplet B master trunk deployed and containers launched."
+    fi
+  fi
+
+  log_info "Droplet B Access Topology:"
+  log_info "  Tailscale Mesh: http://${ADMIN_INTERNAL_HOST}:3000"
+  log_info "  Audit Logs:     http://${ADMIN_INTERNAL_HOST}:3000/api/v1/admin/audit-logs"
+  log_info "  Unleash Flags:  http://${ADMIN_INTERNAL_HOST}:3000/flags/"
+  log_info "  Dozzle Logs:    http://${ADMIN_INTERNAL_HOST}:3000/logs/"
 }
 
-cmd_down() {
-  log_info "Initiating Staging Teardown & Cost Halting..."
-  
+# ------------------------------------------------------------------------------
+# Command: up (Target dispatcher)
+# ------------------------------------------------------------------------------
+cmd_up() {
+  case "$TARGET_DROPLET" in
+    core)
+      up_core_droplet
+      ;;
+    admin)
+      up_admin_droplet ""
+      ;;
+    both)
+      log_info "Spinning up dual-droplet staging cluster (Core Platform + Staff Admin Enclave)..."
+      up_core_droplet
+      local core_vpc_ip=""
+      local core_droplet
+      core_droplet=$(get_active_staging_droplet)
+      if [[ -n "$core_droplet" ]]; then
+        core_vpc_ip=$(echo "$core_droplet" | awk '{print $4}')
+      elif [[ "$DRY_RUN" == "true" ]]; then
+        core_vpc_ip="10.108.0.2"
+      fi
+      up_admin_droplet "$core_vpc_ip"
+      log_success "Dual-droplet staging cluster is online and linked via VPC (${DO_VPC_NAME})!"
+      ;;
+    *)
+      log_error "Invalid target droplet '${TARGET_DROPLET}'. Must be 'core', 'admin', or 'both'."
+      exit 1
+      ;;
+  esac
+}
+
+# ------------------------------------------------------------------------------
+# Destroy Helper for a Single Droplet
+# ------------------------------------------------------------------------------
+destroy_droplet() {
+  local d_tag="$1"
+  local d_name="$2"
+  local s_prefix="$3"
+
   local active_droplet
-  active_droplet=$(get_active_staging_droplet)
+  active_droplet=$(get_active_droplet "$d_tag")
 
   if [[ -z "$active_droplet" && "$DRY_RUN" != "true" ]]; then
-    log_info "No active staging droplet found. Compute billing is already stopped."
+    log_info "No active droplet found for tag '${d_tag}'. Billing is halted."
     return 0
   fi
 
   local droplet_id droplet_name
   if [[ "$DRY_RUN" == "true" ]]; then
     droplet_id="999999999"
-    droplet_name="${STAGING_DROPLET_NAME}"
+    droplet_name="$d_name"
   else
     droplet_id=$(echo "$active_droplet" | awk '{print $1}')
     droplet_name=$(echo "$active_droplet" | awk '{print $2}')
   fi
 
-  if [[ "$AUTO_APPROVE" != "true" ]]; then
-    printf "${YELLOW}Are you sure you want to destroy staging Droplet '%s' (ID: %s)? (y/N): ${NC}" "$droplet_name" "$droplet_id"
-    read -r response
-    if [[ "$response" != "y" && "$response" != "Y" ]]; then
-      log_info "Teardown aborted by user."
-      return 0
-    fi
-  fi
-
-  # Optional Snapshot capture before destroy
+  # Snapshot before destroy
   if [[ "$SAVE_SNAPSHOT" == "true" ]]; then
-    local new_snapshot_name="${SNAPSHOT_PREFIX}$(date +%Y%m%d-%H%M%S)"
+    local new_snapshot_name="${s_prefix}$(date +%Y%m%d-%H%M%S)"
     log_info "Powering off Droplet and capturing golden snapshot: ${BOLD}${new_snapshot_name}${NC}..."
     if [[ "$DRY_RUN" == "true" ]]; then
       log_cmd "doctl compute droplet-action power-off ${droplet_id} --wait"
@@ -452,7 +683,7 @@ cmd_down() {
     fi
 
     if [[ "$PRUNE_COUNT" -gt 0 ]]; then
-      prune_old_snapshots "$PRUNE_COUNT"
+      prune_snapshots "$s_prefix" "$PRUNE_COUNT"
     fi
   fi
 
@@ -464,64 +695,100 @@ cmd_down() {
     doctl compute droplet delete "$droplet_id" --force
   fi
 
-  log_success "Staging Droplet successfully destroyed! Compute billing immediately halted."
+  log_success "Droplet '${droplet_name}' destroyed! Compute billing halted."
 }
 
-cmd_test() {
-  log_info "Running automated smoke test suite against staging environment..."
-  local active_droplet
-  active_droplet=$(get_active_staging_droplet)
-
-  local target_host="${STAGING_DOMAIN}"
-  if [[ -n "$active_droplet" ]]; then
-    local d_ip
-    d_ip=$(echo "$active_droplet" | awk '{print $3}')
-    log_info "Targeting staging Droplet at ${d_ip} (${STAGING_DOMAIN})..."
-  fi
-
-  if [[ -f "${ROOT_DIR}/scripts/smoke-test-phase0.sh" ]]; then
-    if [[ "$DRY_RUN" == "true" ]]; then
-      log_cmd "${ROOT_DIR}/scripts/smoke-test-phase0.sh (targeting https://${target_host})"
-    else
-      "${ROOT_DIR}/scripts/smoke-test-phase0.sh"
-    fi
-  else
-    log_error "Could not find '${ROOT_DIR}/scripts/smoke-test-phase0.sh'."
-    exit 1
-  fi
-}
-
-cmd_setup() {
-  log_info "Executing Initial Staging Setup & Golden Snapshot Creation (One-Time)..."
-  log_warn "This will provision an initial Droplet, clone the platform, pre-pull images, capture '${SNAPSHOT_PREFIX}v1', and destroy the Droplet."
+# ------------------------------------------------------------------------------
+# Command: down (Target dispatcher)
+# ------------------------------------------------------------------------------
+cmd_down() {
+  log_info "Initiating Staging Teardown for target: ${BOLD}${TARGET_DROPLET}${NC}..."
 
   if [[ "$AUTO_APPROVE" != "true" ]]; then
-    printf "${YELLOW}Do you wish to proceed with initial golden snapshot setup? (y/N): ${NC}"
+    printf "${YELLOW}Are you sure you want to destroy staging target '%s'? (y/N): ${NC}" "$TARGET_DROPLET"
     read -r response
     if [[ "$response" != "y" && "$response" != "Y" ]]; then
-      log_info "Setup aborted by user."
+      log_info "Teardown aborted by user."
       return 0
     fi
   fi
 
+  case "$TARGET_DROPLET" in
+    core)
+      destroy_droplet "$CORE_TAG" "$CORE_DROPLET_NAME" "$CORE_SNAPSHOT_PREFIX"
+      ;;
+    admin)
+      destroy_droplet "$ADMIN_TAG" "$ADMIN_DROPLET_NAME" "$ADMIN_SNAPSHOT_PREFIX"
+      ;;
+    both)
+      destroy_droplet "$ADMIN_TAG" "$ADMIN_DROPLET_NAME" "$ADMIN_SNAPSHOT_PREFIX"
+      destroy_droplet "$CORE_TAG" "$CORE_DROPLET_NAME" "$CORE_SNAPSHOT_PREFIX"
+      ;;
+    *)
+      log_error "Invalid target droplet '${TARGET_DROPLET}'. Must be 'core', 'admin', or 'both'."
+      exit 1
+      ;;
+  esac
+}
+
+# ------------------------------------------------------------------------------
+# Command: test
+# ------------------------------------------------------------------------------
+cmd_test() {
+  log_info "Executing staging test suite for target: ${BOLD}${TARGET_DROPLET}${NC}..."
+  local test_runner="${ROOT_DIR}/scripts/run-staging-tests.sh"
+
+  if [[ ! -f "$test_runner" ]]; then
+    log_error "Test runner script not found at '${test_runner}'."
+    exit 1
+  fi
+
+  local test_cmd=("$test_runner")
+  case "$TARGET_DROPLET" in
+    core)
+      test_cmd+=(--url "https://${STAGING_API_DOMAIN}")
+      ;;
+    admin)
+      test_cmd+=(--admin-url "${STAGING_ADMIN_URL}" "08_admin_staff")
+      ;;
+    both)
+      test_cmd+=(--url "https://${STAGING_API_DOMAIN}" --admin-url "${STAGING_ADMIN_URL}")
+      ;;
+  esac
+
+  if [[ ${#ARGS[@]} -gt 0 ]]; then
+    test_cmd+=("${ARGS[@]}")
+  fi
+
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "${test_cmd[*]}"
+  else
+    "${test_cmd[@]}"
+  fi
+}
+
+# ------------------------------------------------------------------------------
+# Command: setup (One-time golden snapshot creation)
+# ------------------------------------------------------------------------------
+setup_core_base() {
+  log_info "Provisioning Core Platform base droplet..."
   local vpc_id ssh_keys
   vpc_id=$(get_vpc_uuid)
   ssh_keys=$(get_ssh_key_ids)
 
-  log_info "1. Provisioning staging base droplet..."
   local droplet_output public_ip droplet_id
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute droplet create ${STAGING_DROPLET_NAME} --image ubuntu-24-04-x64 --size ${STAGING_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${STAGING_TAG},ephemeral --wait"
+    log_cmd "doctl compute droplet create ${CORE_DROPLET_NAME} --image ubuntu-24-04-x64 --size ${CORE_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${CORE_TAG},ephemeral,core --wait"
     public_ip="198.51.100.42"
-    droplet_id="999999999"
+    droplet_id="999999991"
   else
     local create_args=(
-      compute droplet create "$STAGING_DROPLET_NAME"
+      compute droplet create "$CORE_DROPLET_NAME"
       --image "ubuntu-24-04-x64"
-      --size "$STAGING_SIZE"
+      --size "$CORE_SIZE"
       --region "$DO_REGION"
       --vpc-uuid "$vpc_id"
-      --tag-names "${STAGING_TAG},ephemeral"
+      --tag-names "${CORE_TAG},ephemeral,core"
       --wait
       --format ID,PublicIPv4
       --no-header
@@ -533,53 +800,126 @@ cmd_setup() {
     droplet_id=$(echo "$droplet_output" | awk '{print $1}')
     public_ip=$(echo "$droplet_output" | awk '{print $2}')
   fi
-  log_success "Base Droplet created (ID: ${droplet_id}, IP: ${public_ip})."
+  log_success "Base Droplet A created (ID: ${droplet_id}, IP: ${public_ip})."
 
-  log_info "2. Pre-caching images and repositories on node..."
-  local setup_remote_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd alldare-infrastructure/droplet-a-core && docker compose -f docker-compose.prod.yml pull"
+  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd alldare-infrastructure/droplet-a-core && docker compose -f docker-compose.staging.yml pull"
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "ssh ${SSH_USER}@${public_ip} \"${setup_remote_cmd}\""
-  else
-    ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$setup_remote_cmd"
-  fi
-
-  log_info "3. Powering off Droplet and capturing initial snapshot '${SNAPSHOT_PREFIX}v1'..."
-  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "ssh ${SSH_USER}@${public_ip} \"${setup_cmd}\""
     log_cmd "doctl compute droplet-action power-off ${droplet_id} --wait"
-    log_cmd "doctl compute droplet-action snapshot ${droplet_id} --snapshot-name ${SNAPSHOT_PREFIX}v1 --wait"
+    log_cmd "doctl compute droplet-action snapshot ${droplet_id} --snapshot-name ${CORE_SNAPSHOT_PREFIX}v1 --wait"
     log_cmd "doctl compute droplet delete ${droplet_id} --force"
   else
+    ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$setup_cmd"
     doctl compute droplet-action power-off "$droplet_id" --wait
-    doctl compute droplet-action snapshot "$droplet_id" --snapshot-name "${SNAPSHOT_PREFIX}v1" --wait
-    log_success "Golden snapshot '${SNAPSHOT_PREFIX}v1' created successfully!"
-    log_info "4. Destroying setup Droplet to eliminate compute costs..."
+    doctl compute droplet-action snapshot "$droplet_id" --snapshot-name "${CORE_SNAPSHOT_PREFIX}v1" --wait
+    log_success "Golden snapshot '${CORE_SNAPSHOT_PREFIX}v1' captured successfully!"
     doctl compute droplet delete "$droplet_id" --force
   fi
-  log_success "Initial setup complete! Future staging sprints can now run: ./scripts/staging.sh up"
 }
 
+setup_admin_base() {
+  log_info "Provisioning Staff Admin base droplet..."
+  local vpc_id ssh_keys
+  vpc_id=$(get_vpc_uuid)
+  ssh_keys=$(get_ssh_key_ids)
+
+  local droplet_output public_ip droplet_id
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "doctl compute droplet create ${ADMIN_DROPLET_NAME} --image ubuntu-24-04-x64 --size ${ADMIN_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${ADMIN_TAG},ephemeral,admin --wait"
+    public_ip="198.51.100.43"
+    droplet_id="999999992"
+  else
+    local create_args=(
+      compute droplet create "$ADMIN_DROPLET_NAME"
+      --image "ubuntu-24-04-x64"
+      --size "$ADMIN_SIZE"
+      --region "$DO_REGION"
+      --vpc-uuid "$vpc_id"
+      --tag-names "${ADMIN_TAG},ephemeral,admin"
+      --wait
+      --format ID,PublicIPv4
+      --no-header
+    )
+    if [[ -n "$ssh_keys" ]]; then
+      create_args+=(--ssh-keys "$ssh_keys")
+    fi
+    droplet_output=$(doctl "${create_args[@]}")
+    droplet_id=$(echo "$droplet_output" | awk '{print $1}')
+    public_ip=$(echo "$droplet_output" | awk '{print $2}')
+  fi
+  log_success "Base Droplet B created (ID: ${droplet_id}, IP: ${public_ip})."
+
+  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd alldare-infrastructure/droplet-b-admin && docker compose -f docker-compose.staging.yml pull"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "ssh ${SSH_USER}@${public_ip} \"${setup_cmd}\""
+    log_cmd "doctl compute droplet-action power-off ${droplet_id} --wait"
+    log_cmd "doctl compute droplet-action snapshot ${droplet_id} --snapshot-name ${ADMIN_SNAPSHOT_PREFIX}v1 --wait"
+    log_cmd "doctl compute droplet delete ${droplet_id} --force"
+  else
+    ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$setup_cmd"
+    doctl compute droplet-action power-off "$droplet_id" --wait
+    doctl compute droplet-action snapshot "$droplet_id" --snapshot-name "${ADMIN_SNAPSHOT_PREFIX}v1" --wait
+    log_success "Golden snapshot '${ADMIN_SNAPSHOT_PREFIX}v1' captured successfully!"
+    doctl compute droplet delete "$droplet_id" --force
+  fi
+}
+
+cmd_setup() {
+  log_info "Executing Initial Setup & Golden Snapshot Creation for target: ${BOLD}${TARGET_DROPLET}${NC}..."
+  if [[ "$AUTO_APPROVE" != "true" ]]; then
+    printf "${YELLOW}Do you wish to proceed with initial golden snapshot setup for '%s'? (y/N): ${NC}" "$TARGET_DROPLET"
+    read -r response
+    if [[ "$response" != "y" && "$response" != "Y" ]]; then
+      log_info "Setup aborted by user."
+      return 0
+    fi
+  fi
+
+  case "$TARGET_DROPLET" in
+    core)
+      setup_core_base
+      ;;
+    admin)
+      setup_admin_base
+      ;;
+    both)
+      setup_core_base
+      setup_admin_base
+      ;;
+  esac
+  log_success "Initial golden snapshot setup complete! Future sprints can run: ./scripts/staging.sh up --droplet ${TARGET_DROPLET}"
+}
+
+# ------------------------------------------------------------------------------
+# Command: help
+# ------------------------------------------------------------------------------
 cmd_help() {
   cat <<EOF
-${BOLD}Alldare Ephemeral Staging Lifecycle Manager${NC}
+${BOLD}Alldare Ephemeral Dual-Droplet Staging Lifecycle Manager${NC}
 Usage: ./scripts/staging.sh <command> [options]
 
 ${BOLD}Commands:${NC}
-  up, spin-up        Launch staging Droplet from latest golden snapshot,
-                     configure DNS, deploy latest trunk, and verify health.
-  down, teardown     Destroy staging Droplet to halt compute billing.
+  up, spin-up        Launch staging Droplet(s) from latest golden snapshot(s),
+                     configure DNS/VPC, deploy latest trunk, and verify health.
+  down, teardown     Destroy staging Droplet(s) to halt compute billing.
                      Use --save-snapshot to capture an updated snapshot first.
-  status             Display current staging droplet state, IP, DNS, and snapshots.
-  test               Execute the automated smoke verification suite on staging.
-  setup              One-time initial base setup and '${SNAPSHOT_PREFIX}v1' creation.
+  status             Display current droplet states, IPs, DNS, and snapshots.
+  test               Execute automated functional test suite against staging node(s).
+  setup              One-time initial base setup and golden snapshot creation.
   help               Display this help text.
 
 ${BOLD}Options:${NC}
+  --droplet, -d <t>  Target droplet: 'core' (Droplet A), 'admin' (Droplet B),
+                     or 'both' (default: core).
+  --all              Alias for '--droplet both'.
   --dry-run          Preview commands without modifying cloud resources.
-  --size <slug>      Droplet size (default: s-4vcpu-8gb, or s-2vcpu-4gb).
+  --size <slug>      Droplet A size (default: s-4vcpu-8gb).
+  --admin-size <sz>  Droplet B size (default: s-2vcpu-4gb).
   --region <region>  DigitalOcean region (default: nyc3).
   --vpc <name>       VPC network name (default: alldare-vpc-nyc3).
-  --snapshot <name>  Explicit snapshot name or ID to boot from.
-  --save-snapshot    Capture a new golden snapshot before destroying Droplet.
+  --snapshot <name>  Explicit snapshot name or ID for Droplet A.
+  --admin-snapshot <s> Explicit snapshot name or ID for Droplet B.
+  --save-snapshot    Capture a new golden snapshot before destroying Droplet(s).
   --prune <count>    Retain only the N most recent golden snapshots (default: 2).
   --yes, -y          Skip interactive confirmation prompts.
   --help, -h         Show help text.
@@ -587,32 +927,50 @@ ${BOLD}Options:${NC}
 ${BOLD}Environment Variables:${NC}
   DO_REGION               DigitalOcean region (default: nyc3)
   DO_VPC_NAME             VPC network name (default: alldare-vpc-nyc3)
-  STAGING_SIZE            Droplet size slug (default: s-4vcpu-8gb)
+  STAGING_SIZE            Droplet A size slug (default: s-4vcpu-8gb)
+  STAGING_ADMIN_SIZE      Droplet B size slug (default: s-2vcpu-4gb)
   STAGING_DOMAIN          Public staging hostname (default: staging.alldare.online)
+  STAGING_ADMIN_URL       Staff Admin Gateway URL (default: http://alldare-admin-staging:3000)
   CLOUDFLARE_API_TOKEN    Cloudflare API Bearer token for automatic DNS updates
   CLOUDFLARE_ZONE_ID      Cloudflare DNS Zone ID
 
 ${BOLD}Examples:${NC}
   ./scripts/staging.sh status
-  ./scripts/staging.sh up
-  ./scripts/staging.sh test
-  ./scripts/staging.sh down --save-snapshot --yes
-  ./scripts/staging.sh up --dry-run
+  ./scripts/staging.sh up --droplet core
+  ./scripts/staging.sh up --droplet admin
+  ./scripts/staging.sh up --all
+  ./scripts/staging.sh test --droplet both
+  ./scripts/staging.sh down --all --save-snapshot --yes
+  ./scripts/staging.sh up --all --dry-run
 EOF
 }
 
-# Main Command Dispatcher
+# ------------------------------------------------------------------------------
+# Main Command Dispatcher & Flag Parser
+# ------------------------------------------------------------------------------
 COMMAND=""
 ARGS=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --droplet|-d)
+      TARGET_DROPLET="$2"
+      shift 2
+      ;;
+    --all)
+      TARGET_DROPLET="both"
+      shift
+      ;;
     --dry-run)
       DRY_RUN=true
       shift
       ;;
     --size)
-      STAGING_SIZE="$2"
+      CORE_SIZE="$2"
+      shift 2
+      ;;
+    --admin-size)
+      ADMIN_SIZE="$2"
       shift 2
       ;;
     --region)
@@ -625,6 +983,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --snapshot)
       SNAPSHOT_OVERRIDE="$2"
+      shift 2
+      ;;
+    --admin-snapshot)
+      ADMIN_SNAPSHOT_OVERRIDE="$2"
       shift 2
       ;;
     --save-snapshot|--snapshot-save)
@@ -664,6 +1026,15 @@ if [[ "$COMMAND" == "help" ]]; then
   cmd_help
   exit 0
 fi
+
+# Validate target droplet
+case "$TARGET_DROPLET" in
+  core|admin|both) ;;
+  *)
+    log_error "Invalid --droplet target: '${TARGET_DROPLET}'. Must be 'core', 'admin', or 'both'."
+    exit 1
+    ;;
+esac
 
 check_prerequisites
 

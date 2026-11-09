@@ -7,5 +7,6 @@ export default defineConfig({
     hookTimeout: 30000,
     reporters: ['default'],
     globals: true,
+    fileParallelism: false,
   },
 });
