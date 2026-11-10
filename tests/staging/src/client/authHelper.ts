@@ -24,8 +24,8 @@ function readCachedTokens(baseUrl: string): { tokenA?: string; tokenB?: string }
   try {
     if (fs.existsSync(TOKEN_CACHE_FILE)) {
       const data: TokenCache = JSON.parse(fs.readFileSync(TOKEN_CACHE_FILE, 'utf-8'));
-      // Invalidate if over 30 minutes old or different baseUrl
-      if (data.baseUrl === baseUrl && Date.now() - data.timestamp < 30 * 60 * 1000) {
+      // Invalidate if over 10 minutes old (tokens expire in 15m) or different baseUrl
+      if (data.baseUrl === baseUrl && Date.now() - data.timestamp < 10 * 60 * 1000) {
         return { tokenA: data.tokenA, tokenB: data.tokenB };
       }
     }
@@ -79,6 +79,30 @@ async function loginWithRetry(
   throw new Error(`Authentication timed out for ${login} after ${maxRetries} attempts`);
 }
 
+async function loginOrRegister(
+  client: ApiClient,
+  login: string,
+  pass: string
+): Promise<string> {
+  try {
+    return await loginWithRetry(client, login, pass, 2);
+  } catch (err: any) {
+    // If login failed, attempt to register tenant account
+    const email = login.includes('@') ? login : `${login}@staging.alldare.online`;
+    const regRes = await client.post('/api/v1/auth/register', {
+      login,
+      password: pass,
+      email,
+      displayName: login,
+    });
+
+    if (regRes.status === 201 || regRes.status === 200 || regRes.status === 409) {
+      return await loginWithRetry(client, login, pass, 3);
+    }
+    throw err;
+  }
+}
+
 export async function resolveAuthClients(config: StagingEnvironmentConfig): Promise<ResolvedAuth> {
   let tokenA = config.authTokenA;
   let tokenB = config.authTokenB;
@@ -93,32 +117,20 @@ export async function resolveAuthClients(config: StagingEnvironmentConfig): Prom
 
   const anonymousClient = new ApiClient(config.baseUrl);
 
+  // Fallback test credentials if not explicitly passed in environment
+  const userA = config.userAEmail || 'staging_tenant_a';
+  const passA = config.userAPassword || 'StagingPass123!#';
+  const userB = config.userBEmail || 'staging_tenant_b';
+  const passB = config.userBPassword || 'StagingPass123!#';
+
   // Resolve Token A
-  if (!tokenA && config.userAEmail && config.userAPassword) {
-    tokenA = await loginWithRetry(anonymousClient, config.userAEmail, config.userAPassword);
-    const res = await anonymousClient.post('/api/v1/auth/login', {
-      login: config.userAEmail,
-      password: config.userAPassword,
-    });
-    if (res.status === 200 && res.data?.accessToken) {
-      tokenA = res.data.accessToken;
-    } else {
-      throw new Error(`Failed to authenticate User A: HTTP ${res.status} ${res.rawText}`);
-    }
+  if (!tokenA) {
+    tokenA = await loginOrRegister(anonymousClient, userA, passA);
   }
 
   // Resolve Token B
-  if (!tokenB && config.userBEmail && config.userBPassword) {
-    tokenB = await loginWithRetry(anonymousClient, config.userBEmail, config.userBPassword);
-    const res = await anonymousClient.post('/api/v1/auth/login', {
-      login: config.userBEmail,
-      password: config.userBPassword,
-    });
-    if (res.status === 200 && res.data?.accessToken) {
-      tokenB = res.data.accessToken;
-    } else {
-      throw new Error(`Failed to authenticate User B: HTTP ${res.status} ${res.rawText}`);
-    }
+  if (!tokenB) {
+    tokenB = await loginOrRegister(anonymousClient, userB, passB);
   }
 
   if (!tokenA) {

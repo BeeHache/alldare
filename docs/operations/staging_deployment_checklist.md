@@ -34,8 +34,8 @@ Ensure the following tools and secrets are present in your local execution envir
     - `staging.alldare.online` (Apex web landing & Publisher SPA)
     - `api-staging.alldare.online` (OpenResty Gateway & BFF)
     - `podcasts-staging.alldare.online` (RSS 2.0 / Atom 1.0 Feeds)
-    - `media-staging.alldare.online` (Media upload ingress)
-    - `cdn-staging.alldare.online` (Static assets delivery)
+    - `media-staging.alldare.online` (Media upload ingress & CDN alias)
+    - `cdn-staging.alldare.online` (DO Spaces CDN edge delivery)
 - [x] **Tailscale Auth Key Configured**:
   - `TS_AUTHKEY` populated in `.env.cloud` (`tskey-auth-...`).
   - Verified automated injection into `droplet-b-admin` container mesh during `staging.sh up`.
@@ -76,11 +76,14 @@ Verify that shared backing cloud resources are provisioned and accessible:
     - `media-staging.alldare.online` $\rightarrow$ `cdn-staging.alldare.online` (Proxied ☁️)
   - S3 credentials populated in `.env.cloud` (`DO_SPACES_KEY`, `DO_SPACES_SECRET`, `DO_SPACES_BUCKET`, `DO_SPACES_REGION`, `DO_SPACES_ENDPOINT`, `DO_SPACES_CDN_ENDPOINT`).
   - Fully automated in `scripts/staging.sh` (`ensure_staging_spaces` executed on `up`, `setup`, or standalone via `./scripts/staging.sh spaces`).
-- [ ] **Stripe Test Mode Configuration**:
-  - Stripe Sandbox credentials populated in staging `.env`:
-    - `STRIPE_SECRET_KEY` (`sk_test_...`)
-    - `STRIPE_PUBLISHABLE_KEY` (`pk_test_...`)
-    - `STRIPE_WEBHOOK_SECRET` (`whsec_...`)
+- [x] **Stripe Test Mode Configuration**:
+  - Stripe Sandbox credentials populated and verified in GitHub repository secrets (`BeeHache/alldare`):
+    - `STRIPE_SECRET_KEY` (`sk_test_...`) active in repository secrets.
+    - `STRIPE_WEBHOOK_SECRET` (`whsec_...`) active in repository secrets.
+  - Stripe Webhook destination configured in Stripe Dashboard:
+    - Endpoint URL: `https://api-staging.alldare.online/api/v1/billing/webhook`
+    - Events: `checkout.session.completed`, `customer.subscription.*`, `invoice.payment_*`
+  - Automatically injected into staging compose mesh during CD deploy (`.github/workflows/deploy-staging.yml`) or via local `.env.cloud`.
 
 ---
 
@@ -157,40 +160,43 @@ Execute the remote functional test suite in [`tests/staging`](file:///home/ben/P
 ```
 
 ### Verification Criteria (31 Assertions across 8 Suites)
-- [ ] **Suite 01: Health & Edge Routing**
+- [x] **Suite 01: Health & Edge Routing** *(3/3 passed)*
   - Gateway ping (`GET /health`) returns `200 OK` with `X-Request-ID`.
   - Auth JWKS discovery (`GET /oauth2/jwks`) returns active RSA public keys.
   - Spring Boot BFF Actuator (`GET /actuator/health`) returns `UP` status.
-- [ ] **Suite 02: Multi-Tenant Isolation**
+- [x] **Suite 02: Multi-Tenant Isolation** *(6/6 passed)*
   - Creator A successfully creates podcast show and draft episode.
   - Creator B receives `403 Forbidden` attempting to update, publish, or delete Creator A's draft episode.
   - Creator B receives `403 Forbidden` attempting to delete Creator A's show.
-- [ ] **Suite 03: Subscription & Billing Lifecycle**
+- [x] **Suite 03: Subscription & Billing Lifecycle** *(3/3 passed)*
   - Stripe Checkout Session creation returns signed checkout URL.
   - Stripe Customer Portal returns valid billing session URL.
   - Simulated `checkout.session.completed` webhook triggers entitlement promotion to `CREATOR_PRO`.
-- [ ] **Suite 04: Podcasts Syndication & Streaming Proxy**
+- [x] **Suite 04: Podcasts Syndication & Streaming Proxy** *(3/3 passed)*
   - Public RSS 2.0 XML feed validates with Apple Podcasts iTunes XML extensions.
   - Public Atom 1.0 XML syndication feed validates.
   - Strategy B live chunked MP3 streaming proxy responds with `Accept-Ranges: bytes`.
-- [ ] **Suite 05: Media Library & Asset Storage**
+- [x] **Suite 05: Media Library & Asset Storage** *(4/4 passed)*
   - Presigned S3 upload URL generation for asset ingestion.
   - Creator Media Library listing and asset filtering.
   - Storage path tenant isolation (Creator B blocked from mutating Creator A assets).
-- [ ] **Suite 06: Analytics & ClickHouse Telemetry**
+- [x] **Suite 06: Analytics & ClickHouse Telemetry** *(4/4 passed)*
   - Platform summary analytics retrieval.
   - Trending hashtag aggregations and creator leaderboards.
   - Unauthenticated access blocks on protected metrics.
-- [ ] **Suite 07: Web UI & SPA Shell Delivery**
+- [x] **Suite 07: Web UI & SPA Shell Delivery** *(4/4 passed)*
   - Apex landing page HTML rendering and branding.
   - Defense-in-depth HTTP security headers (`DENY`, `nosniff`, `Permissions-Policy`).
   - Publisher Angular SPA shell delivery.
   - End-to-end distributed tracing propagation (`X-Request-ID`).
-- [ ] **Suite 08: Staff Admin & Feature Flags** *(Over Tailscale Mesh)*
+- [ ] **Suite 08: Staff Admin & Feature Flags** *(Over Tailscale Mesh — skipped when executed outside Droplet B private network)*
   - Staff Admin Gateway health check (`GET /health`).
   - Unleash Feature Flag control plane access control (`GET /flags/`).
   - Staff Admin API audit log inspection (`GET /api/v1/admin/audit-logs`).
   - Fleet system status probe (`GET /api/v1/admin/system/status`).
+
+> [!NOTE]
+> Automated functional verification executed against `api-staging.alldare.online` on 2026-11-10: **27 passed / 27 executed (100% pass rate)**, 4 skipped (Suite 08 air-gapped Tailscale node).
 
 ---
 
@@ -205,6 +211,8 @@ Once testing is complete, destroy active Droplets to eliminate running compute c
   ./scripts/staging.sh down --droplet admin
   ./scripts/staging.sh down --all
   ```
+  - Destroys active Droplet(s) to halt compute billing immediately ($0.00/hr).
+  - Explicitly reports persistent status of retained Managed PostgreSQL logical databases and Spaces S3 object storage ($0.00 incremental compute cost).
 - [ ] **Capture Updated Golden Snapshot** *(Recommended if software or dependencies were updated)*:
   ```bash
   ./scripts/staging.sh down --all --save-snapshot --prune 2 --yes

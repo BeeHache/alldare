@@ -4,6 +4,9 @@ import { ApiClient } from '../client/apiClient';
 
 function resolveWebUrl(baseUrl: string): string {
   const url = new URL(baseUrl);
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    return baseUrl;
+  }
   if (url.hostname.startsWith('api.')) {
     url.hostname = url.hostname.replace(/^api\./, '');
   } else if (url.hostname.startsWith('api-')) {
@@ -14,13 +17,16 @@ function resolveWebUrl(baseUrl: string): string {
 
 function resolvePublisherUrl(baseUrl: string): string {
   const url = new URL(baseUrl);
-  if (url.hostname.startsWith('api.')) {
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    return baseUrl;
+  }
+  if (url.hostname.includes('staging.alldare.online')) {
+    url.hostname = 'staging.alldare.online';
+  } else if (url.hostname.startsWith('api.')) {
     url.hostname = url.hostname.replace(/^api\./, 'publisher.');
-  } else if (url.hostname.startsWith('api-')) {
-    url.hostname = url.hostname.replace(/^api-/, 'publisher.');
-  } else if (url.hostname.includes('local')) {
+  } else if (url.hostname.includes('.local')) {
     url.hostname = 'publisher.alldare.local';
-  } else if (url.hostname.includes('online')) {
+  } else if (url.hostname.includes('.online')) {
     url.hostname = 'publisher.alldare.online';
   }
   return url.origin;
