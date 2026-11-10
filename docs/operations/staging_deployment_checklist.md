@@ -76,11 +76,11 @@ Verify that shared backing cloud resources are provisioned and accessible:
     - `media-staging.alldare.online` $\rightarrow$ `cdn-staging.alldare.online` (Proxied ☁️)
   - S3 credentials populated in `.env.cloud` (`DO_SPACES_KEY`, `DO_SPACES_SECRET`, `DO_SPACES_BUCKET`, `DO_SPACES_REGION`, `DO_SPACES_ENDPOINT`, `DO_SPACES_CDN_ENDPOINT`).
   - Fully automated in `scripts/staging.sh` (`ensure_staging_spaces` executed on `up`, `setup`, or standalone via `./scripts/staging.sh spaces`).
-- [ ] **Stripe Test Mode Configuration**:
-  - Stripe Sandbox credentials populated in staging `.env`:
-    - `STRIPE_SECRET_KEY` (`sk_test_...`)
-    - `STRIPE_PUBLISHABLE_KEY` (`pk_test_...`)
-    - `STRIPE_WEBHOOK_SECRET` (`whsec_...`)
+- [x] **Stripe Test Mode Configuration**:
+  - Stripe Sandbox credentials populated and verified in GitHub repository secrets (`BeeHache/alldare`):
+    - `STRIPE_SECRET_KEY` (`sk_test_...`) active in repository secrets.
+    - `STRIPE_WEBHOOK_SECRET` (`whsec_...`) active in repository secrets.
+  - Automatically injected into staging compose mesh during CD deploy (`.github/workflows/deploy-staging.yml`) or via local `.env.cloud`.
 
 ---
 
