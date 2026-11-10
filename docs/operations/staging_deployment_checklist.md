@@ -34,8 +34,8 @@ Ensure the following tools and secrets are present in your local execution envir
     - `staging.alldare.online` (Apex web landing & Publisher SPA)
     - `api-staging.alldare.online` (OpenResty Gateway & BFF)
     - `podcasts-staging.alldare.online` (RSS 2.0 / Atom 1.0 Feeds)
-    - `media-staging.alldare.online` (Media upload ingress)
-    - `cdn-staging.alldare.online` (Static assets delivery)
+    - `media-staging.alldare.online` (Media upload ingress & CDN alias)
+    - `cdn-staging.alldare.online` (DO Spaces CDN edge delivery)
 - [x] **Tailscale Auth Key Configured**:
   - `TS_AUTHKEY` populated in `.env.cloud` (`tskey-auth-...`).
   - Verified automated injection into `droplet-b-admin` container mesh during `staging.sh up`.
@@ -80,6 +80,9 @@ Verify that shared backing cloud resources are provisioned and accessible:
   - Stripe Sandbox credentials populated and verified in GitHub repository secrets (`BeeHache/alldare`):
     - `STRIPE_SECRET_KEY` (`sk_test_...`) active in repository secrets.
     - `STRIPE_WEBHOOK_SECRET` (`whsec_...`) active in repository secrets.
+  - Stripe Webhook destination configured in Stripe Dashboard:
+    - Endpoint URL: `https://api-staging.alldare.online/api/v1/billing/webhook`
+    - Events: `checkout.session.completed`, `customer.subscription.*`, `invoice.payment_*`
   - Automatically injected into staging compose mesh during CD deploy (`.github/workflows/deploy-staging.yml`) or via local `.env.cloud`.
 
 ---
@@ -205,6 +208,8 @@ Once testing is complete, destroy active Droplets to eliminate running compute c
   ./scripts/staging.sh down --droplet admin
   ./scripts/staging.sh down --all
   ```
+  - Destroys active Droplet(s) to halt compute billing immediately ($0.00/hr).
+  - Explicitly reports persistent status of retained Managed PostgreSQL logical databases and Spaces S3 object storage ($0.00 incremental compute cost).
 - [ ] **Capture Updated Golden Snapshot** *(Recommended if software or dependencies were updated)*:
   ```bash
   ./scripts/staging.sh down --all --save-snapshot --prune 2 --yes
