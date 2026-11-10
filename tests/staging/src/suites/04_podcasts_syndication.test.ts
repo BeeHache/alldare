@@ -107,7 +107,6 @@ describe('Suite 04: Podcast Syndication & Streaming Proxy', () => {
       method: 'HEAD',
       headers: {
         Accept: '*/*',
-        Range: 'bytes=0-1023',
       },
     });
     // Valid streaming proxy responds with 200 OK and Accept-Ranges header

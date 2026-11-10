@@ -24,8 +24,8 @@ function readCachedTokens(baseUrl: string): { tokenA?: string; tokenB?: string }
   try {
     if (fs.existsSync(TOKEN_CACHE_FILE)) {
       const data: TokenCache = JSON.parse(fs.readFileSync(TOKEN_CACHE_FILE, 'utf-8'));
-      // Invalidate if over 30 minutes old or different baseUrl
-      if (data.baseUrl === baseUrl && Date.now() - data.timestamp < 30 * 60 * 1000) {
+      // Invalidate if over 10 minutes old (tokens expire in 15m) or different baseUrl
+      if (data.baseUrl === baseUrl && Date.now() - data.timestamp < 10 * 60 * 1000) {
         return { tokenA: data.tokenA, tokenB: data.tokenB };
       }
     }

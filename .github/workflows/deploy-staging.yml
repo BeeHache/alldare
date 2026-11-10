@@ -169,6 +169,10 @@ jobs:
           TWILIO_ACCOUNT_SID=${{ secrets.TWILIO_ACCOUNT_SID }}
           TWILIO_AUTH_TOKEN=${{ secrets.TWILIO_AUTH_TOKEN }}
           TWILIO_FROM_NUMBER=${{ secrets.TWILIO_FROM_NUMBER }}
+          GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID || 'staging-google-client-id' }}
+          GOOGLE_SECRET=${{ secrets.GOOGLE_SECRET || 'staging-google-secret' }}
+          GITHUB_CLIENT_ID=${{ secrets.GITHUB_CLIENT_ID || 'staging-github-client-id' }}
+          GITHUB_SECRET=${{ secrets.GITHUB_SECRET || 'staging-github-secret' }}
           EOF"
 
       - name: Generate Host Keys & Certificates (If Missing)
