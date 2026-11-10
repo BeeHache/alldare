@@ -30,6 +30,9 @@ jobs:
   deploy_staging:
     name: Deploy to Ephemeral Staging Droplet
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Checkout Coordinator Repository
         uses: actions/checkout@v5
@@ -151,10 +154,10 @@ jobs:
           # DigitalOcean Spaces S3 & CDN
           DO_SPACES_KEY=${{ secrets.DO_SPACES_KEY }}
           DO_SPACES_SECRET=${{ secrets.DO_SPACES_SECRET }}
-          DO_SPACES_BUCKET=alldare-media-prod
+          DO_SPACES_BUCKET=alldare-media-staging
           DO_SPACES_REGION=nyc3
           DO_SPACES_ENDPOINT=https://nyc3.digitaloceanspaces.com
-          CDN_BASE_URL=https://media.alldare.online
+          CDN_BASE_URL=https://media-staging.alldare.online
 
           REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
           GATEWAY_INTERNAL_SECRET=${{ secrets.GATEWAY_INTERNAL_SECRET }}

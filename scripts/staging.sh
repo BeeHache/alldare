@@ -511,7 +511,7 @@ cmd_status() {
     printf "  Public IPv4:    %s\n" "$c_pub_ip"
     printf "  VPC Private IP: %s\n" "$c_priv_ip"
     printf "  Size / Specs:   %s\n" "$c_size"
-    printf "  Compute Cost:   ~\$0.071/hr (~$1.70/day while active)\n"
+    printf "  Compute Cost:   ~\$0.071/hr (~\$1.70/day while active)\n"
     printf "  Edge Routes:    https://%s, https://%s\n" "$STAGING_DOMAIN" "$STAGING_API_DOMAIN"
   else
     printf "${YELLOW}○ INACTIVE DROPLET A (Core Platform):${NC} No active droplet found.\n"
@@ -537,7 +537,7 @@ cmd_status() {
     printf "  VPC Private IP: %s\n" "$a_priv_ip"
     printf "  Public IPv4:    %s (0 open public ports)\n" "$a_pub_ip"
     printf "  Size / Specs:   %s\n" "$a_size"
-    printf "  Compute Cost:   ~\$0.036/hr (~$0.86/day while active)\n"
+    printf "  Compute Cost:   ~\$0.036/hr (~\$0.86/day while active)\n"
     printf "  Access Mesh:    Tailscale WireGuard (%s:3000)\n" "$ADMIN_INTERNAL_HOST"
   else
     printf "${YELLOW}○ INACTIVE DROPLET B (Staff Admin Enclave):${NC} No active droplet found.\n"
