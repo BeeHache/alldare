@@ -21,6 +21,8 @@
 # Options:
 #   --droplet, -d <t>  Target droplet: 'core' (Droplet A), 'admin' (Droplet B),
 #                      or 'both' (default: core).
+#   --stack, -s <t>    Target stack for Droplet A: 'core' (Full Platform)
+#                      or 'phase0' (Publisher Studio & RSS) (default: core).
 #   --all              Alias for '--droplet both'.
 #   --dry-run          Print all actions and commands without executing state changes.
 #   --size <size>      Droplet A size (default: s-4vcpu-8gb).
@@ -120,6 +122,7 @@ DO_SPACES_CDN_ORIGIN="${DO_SPACES_BUCKET}.${DO_SPACES_REGION}.cdn.digitaloceansp
 
 # Runtime Flags
 TARGET_DROPLET="core"
+STACK_TYPE="${STAGING_STACK:-core}"
 DRY_RUN=false
 AUTO_APPROVE=false
 SAVE_SNAPSHOT=false
@@ -506,7 +509,8 @@ cmd_status() {
     c_status=$(echo "$core_droplet" | awk '{print $5}')
     c_size=$(echo "$core_droplet" | awk '{print $6}')
 
-    printf "${GREEN}● ACTIVE DROPLET A (Core Platform):${NC} %s (ID: %s)\n" "$c_name" "$c_id"
+    printf "${GREEN}● ACTIVE DROPLET A (Platform Node):${NC} %s (ID: %s)\n" "$c_name" "$c_id"
+    printf "  Active Stack:   %s\n" "$STACK_TYPE"
     printf "  Status:         %s\n" "$c_status"
     printf "  Public IPv4:    %s\n" "$c_pub_ip"
     printf "  VPC Private IP: %s\n" "$c_priv_ip"
@@ -685,8 +689,22 @@ up_core_droplet() {
   update_cloudflare_dns "$public_ip" "$STAGING_PODCASTS_DOMAIN"
 
   # Deploy latest master trunk
-  log_info "Deploying latest trunk on Droplet A..."
-  local deploy_cmd="cd /opt/alldare && git pull origin master && cd alldare-infrastructure/droplet-a-core && if [ -f docker-compose.staging.yml ]; then docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d; else docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d; fi"
+  local stack_dir="alldare-infrastructure/droplet-a-core"
+  if [[ "$STACK_TYPE" == "phase0" ]]; then
+    stack_dir="alldare-infrastructure/droplet-phase0"
+  fi
+
+  log_info "Deploying latest trunk on Droplet A (Stack: ${BOLD}${STACK_TYPE}${NC})..."
+  local deploy_cmd="cd /opt/alldare && git pull origin master && cd ${stack_dir}"
+  if [[ "$STACK_TYPE" == "phase0" ]]; then
+    deploy_cmd+=" && if [ -d ../droplet-a-core/certs ] && [ ! -d certs ]; then cp -r ../droplet-a-core/certs certs; fi"
+    deploy_cmd+=" && if [ -d ../droplet-a-core/keys ] && [ ! -d keys ]; then cp -r ../droplet-a-core/keys keys; fi"
+    deploy_cmd+=" && if [ -f keys/private.pem ] && [ ! -f keys/rsa_private.pem ]; then cp keys/private.pem keys/rsa_private.pem; fi"
+    deploy_cmd+=" && if [ -f keys/public.pem ] && [ ! -f keys/rsa_public.pem ]; then cp keys/public.pem keys/rsa_public.pem; fi"
+    deploy_cmd+=" && if [ -f ../droplet-a-core/.env ] && [ ! -f .env ]; then cp ../droplet-a-core/.env .env; fi"
+    deploy_cmd+=" && export DROPLET_PHASE0_VPC_IP=${private_ip}"
+  fi
+  deploy_cmd+=" && if [ -f docker-compose.staging.yml ]; then docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d; else docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d; fi"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
   else
@@ -1038,7 +1056,11 @@ setup_core_base() {
   fi
   log_success "Base Droplet A created (ID: ${droplet_id}, IP: ${public_ip})."
 
-  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd alldare-infrastructure/droplet-a-core && docker compose -f docker-compose.staging.yml pull"
+  local stack_dir="alldare-infrastructure/droplet-a-core"
+  if [[ "$STACK_TYPE" == "phase0" ]]; then
+    stack_dir="alldare-infrastructure/droplet-phase0"
+  fi
+  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd ${stack_dir} && docker compose -f docker-compose.staging.yml pull"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh ${SSH_USER}@${public_ip} \"${setup_cmd}\""
     log_cmd "doctl compute droplet-action power-off ${droplet_id} --wait"
@@ -1152,6 +1174,8 @@ ${BOLD}Commands:${NC}
 ${BOLD}Options:${NC}
   --droplet, -d <t>  Target droplet: 'core' (Droplet A), 'admin' (Droplet B),
                      or 'both' (default: core).
+  --stack, -s <t>    Target stack for Droplet A: 'core' (Full Platform)
+                     or 'phase0' (Publisher Studio & RSS) (default: core).
   --all              Alias for '--droplet both'.
   --dry-run          Preview commands without modifying cloud resources.
   --size <slug>      Droplet A size (default: s-4vcpu-8gb).
@@ -1168,6 +1192,7 @@ ${BOLD}Options:${NC}
 ${BOLD}Environment Variables:${NC}
   DO_REGION               DigitalOcean region (default: nyc3)
   DO_VPC_NAME             VPC network name (default: alldare-vpc-nyc3)
+  STAGING_STACK           Target stack for Droplet A: 'core' or 'phase0' (default: core)
   STAGING_SIZE            Droplet A size slug (default: s-4vcpu-8gb)
   STAGING_ADMIN_SIZE      Droplet B size slug (default: s-2vcpu-4gb)
   STAGING_DOMAIN          Public staging hostname (default: staging.alldare.online)
@@ -1178,6 +1203,7 @@ ${BOLD}Environment Variables:${NC}
 ${BOLD}Examples:${NC}
   ./scripts/staging.sh status
   ./scripts/staging.sh up --droplet core
+  ./scripts/staging.sh up --droplet core --stack phase0
   ./scripts/staging.sh up --droplet admin
   ./scripts/staging.sh up --all
   ./scripts/staging.sh test --droplet both
@@ -1196,6 +1222,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --droplet|-d)
       TARGET_DROPLET="$2"
+      shift 2
+      ;;
+    --stack|-s)
+      STACK_TYPE="$2"
       shift 2
       ;;
     --all)
@@ -1273,6 +1303,15 @@ case "$TARGET_DROPLET" in
   core|admin|both) ;;
   *)
     log_error "Invalid --droplet target: '${TARGET_DROPLET}'. Must be 'core', 'admin', or 'both'."
+    exit 1
+    ;;
+esac
+
+# Validate target stack
+case "$STACK_TYPE" in
+  core|phase0) ;;
+  *)
+    log_error "Invalid --stack target: '${STACK_TYPE}'. Must be 'core' or 'phase0'."
     exit 1
     ;;
 esac

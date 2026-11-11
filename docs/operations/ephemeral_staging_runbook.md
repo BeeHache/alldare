@@ -43,6 +43,9 @@ The platform provides a unified CLI helper script, [`scripts/staging.sh`](file:/
 # Spin up Droplet A (Core Public Platform) only
 ./scripts/staging.sh up --droplet core
 
+# Spin up Droplet A with Phase 0 stack (Publisher Studio & RSS syndication only)
+./scripts/staging.sh up --droplet core --stack phase0
+
 # Spin up Droplet B (Air-Gapped Staff Admin Enclave) only
 ./scripts/staging.sh up --droplet admin
 
