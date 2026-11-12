@@ -688,6 +688,16 @@ up_core_droplet() {
   update_cloudflare_dns "$public_ip" "$STAGING_API_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_PODCASTS_DOMAIN"
 
+  # Sync infrastructure configuration if deploying Phase 0
+  if [[ "$STACK_TYPE" == "phase0" ]]; then
+    log_info "Synchronizing Phase 0 infrastructure manifests to Droplet A..."
+    if [[ "$DRY_RUN" == "true" ]]; then
+      log_cmd "scp -r ${ROOT_DIR}/alldare-infrastructure/droplet-phase0 ${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/"
+    else
+      scp -o StrictHostKeyChecking=accept-new -r "${ROOT_DIR}/alldare-infrastructure/droplet-phase0" "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/" >/dev/null 2>&1 || true
+    fi
+  fi
+
   # Deploy latest master trunk
   local stack_dir="alldare-infrastructure/droplet-a-core"
   if [[ "$STACK_TYPE" == "phase0" ]]; then
@@ -695,7 +705,7 @@ up_core_droplet() {
   fi
 
   log_info "Deploying latest trunk on Droplet A (Stack: ${BOLD}${STACK_TYPE}${NC})..."
-  local deploy_cmd="cd /opt/alldare && git pull origin master"
+  local deploy_cmd="cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && docker network create alldare-network 2>/dev/null || true"
   if [[ "$STACK_TYPE" == "phase0" ]]; then
     deploy_cmd+=" && (cd alldare-infrastructure/droplet-a-core && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
     deploy_cmd+=" && cd alldare-infrastructure/droplet-phase0"
