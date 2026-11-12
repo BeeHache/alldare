@@ -695,16 +695,21 @@ up_core_droplet() {
   fi
 
   log_info "Deploying latest trunk on Droplet A (Stack: ${BOLD}${STACK_TYPE}${NC})..."
-  local deploy_cmd="cd /opt/alldare && git pull origin master && cd ${stack_dir}"
+  local deploy_cmd="cd /opt/alldare && git pull origin master"
   if [[ "$STACK_TYPE" == "phase0" ]]; then
+    deploy_cmd+=" && (cd alldare-infrastructure/droplet-a-core && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
+    deploy_cmd+=" && cd alldare-infrastructure/droplet-phase0"
     deploy_cmd+=" && if [ -d ../droplet-a-core/certs ] && [ ! -d certs ]; then cp -r ../droplet-a-core/certs certs; fi"
     deploy_cmd+=" && if [ -d ../droplet-a-core/keys ] && [ ! -d keys ]; then cp -r ../droplet-a-core/keys keys; fi"
     deploy_cmd+=" && if [ -f keys/private.pem ] && [ ! -f keys/rsa_private.pem ]; then cp keys/private.pem keys/rsa_private.pem; fi"
     deploy_cmd+=" && if [ -f keys/public.pem ] && [ ! -f keys/rsa_public.pem ]; then cp keys/public.pem keys/rsa_public.pem; fi"
     deploy_cmd+=" && if [ -f ../droplet-a-core/.env ] && [ ! -f .env ]; then cp ../droplet-a-core/.env .env; fi"
     deploy_cmd+=" && export DROPLET_PHASE0_VPC_IP=${private_ip}"
+  else
+    deploy_cmd+=" && (cd alldare-infrastructure/droplet-phase0 && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
+    deploy_cmd+=" && cd alldare-infrastructure/droplet-a-core"
   fi
-  deploy_cmd+=" && if [ -f docker-compose.staging.yml ]; then docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d; else docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d; fi"
+  deploy_cmd+=" && if [ -f docker-compose.staging.yml ]; then (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d; else (docker compose -f docker-compose.prod.yml pull || true) && docker compose -f docker-compose.prod.yml up -d; fi"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
   else
