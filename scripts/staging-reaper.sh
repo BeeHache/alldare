@@ -83,13 +83,19 @@ while [[ $# -gt 0 ]]; do
 done
 
 if ! command -v doctl &>/dev/null; then
-  log_error "Required tool 'doctl' not found in PATH."
-  exit 1
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_warn "Missing tools for live execution (allowed in dry-run): doctl"
+  else
+    log_error "Required tool 'doctl' not found in PATH."
+    exit 1
+  fi
 fi
 
-if ! doctl account get &>/dev/null; then
-  log_error "DigitalOcean authentication failure: run 'doctl auth init' or set DIGITALOCEAN_ACCESS_TOKEN."
-  exit 1
+if [[ "$DRY_RUN" != "true" ]]; then
+  if ! doctl account get &>/dev/null; then
+    log_error "DigitalOcean authentication failure: run 'doctl auth init' or set DIGITALOCEAN_ACCESS_TOKEN."
+    exit 1
+  fi
 fi
 
 log_info "Scanning for ephemeral staging droplets with TTL > ${MAX_AGE_HOURS} hour(s)..."
@@ -99,7 +105,12 @@ REAPED_COUNT=0
 ACTIVE_COUNT=0
 
 # Query droplets tagged staging or named alldare-*-staging
-DROPLETS_RAW=$(doctl compute droplet list --format ID,Name,CreatedAt,Status --no-header 2>/dev/null || true)
+DROPLETS_RAW=""
+if command -v doctl &>/dev/null && doctl account get &>/dev/null; then
+  DROPLETS_RAW=$(doctl compute droplet list --format ID,Name,CreatedAt,Status --no-header 2>/dev/null || true)
+elif [[ "$DRY_RUN" == "true" ]]; then
+  log_info "[DRY-RUN] Simulated cloud scan: doctl not authenticated or installed."
+fi
 
 if [[ -z "$DROPLETS_RAW" ]]; then
   log_success "No droplets found in DigitalOcean account. Compute billing halted: \$0.00/hr."
