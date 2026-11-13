@@ -162,6 +162,33 @@ Once staging tests pass and the release is promoted:
 
 ---
 
+## 5. Automated TTL Reaper (`scripts/staging-reaper.sh`)
+
+To protect the infrastructure budget against forgotten or orphaned staging Droplets (which incur $0.071/hr for Core and $0.036/hr for Admin), the platform enforces an automated TTL reaper:
+
+```bash
+# Preview dangling droplets older than 2 hours without modifying cloud state
+./scripts/staging-reaper.sh --dry-run
+
+# Run reaper with custom TTL threshold (e.g., 4 hours)
+./scripts/staging-reaper.sh --max-age 4
+
+# Run reaper and skip snapshot creation before droplet destruction
+./scripts/staging-reaper.sh --max-age 2 --no-snapshot
+```
+
+### Scheduled Cron Automation
+Operators can schedule an hourly cron job on a management host or local workstation to automatically reap expired staging nodes:
+```cron
+# Reaps any staging droplet running longer than 4 hours every hour on the hour
+0 * * * * /opt/alldare/scripts/staging-reaper.sh --max-age 4 >> /var/log/alldare-staging-reaper.log 2>&1
+```
+
+### GitHub Actions Workflow Automation
+The [`staging-lifecycle.yml`](file:///.github/workflows/staging-lifecycle.yml) workflow runs on an automated hourly cron (`0 * * * *`) and supports manual invocation with `action: reap`, ensuring dangling droplets are terminated and golden snapshots preserved automatically.
+
+---
+
 ## Related References
 - Production Provisioning Runbook: [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)
 - Admin Droplet Architecture: [`admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md)

@@ -17,6 +17,11 @@ on:
         required: false
         default: true
         type: boolean
+      teardown_after_test:
+        description: 'Tear down staging droplet after tests conclude to halt compute billing'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: staging-deploy
@@ -220,3 +225,11 @@ jobs:
             cd /opt/alldare
             ./scripts/smoke-test-phase0.sh
           "
+
+      - name: Teardown Staging Droplet After Verification
+        if: ${{ always() && inputs.teardown_after_test }}
+        env:
+          DO_API_TOKEN: ${{ secrets.DO_API_TOKEN }}
+        run: |
+          echo "Executing automated post-test staging teardown to stop compute billing..."
+          ./scripts/staging.sh down --droplet core --save-snapshot --yes

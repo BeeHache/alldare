@@ -38,6 +38,7 @@ jobs:
           echo "Running ShellCheck on new cloud lifecycle scripts..."
           shellcheck \
             scripts/staging.sh \
+            scripts/staging-reaper.sh \
             scripts/production.sh \
             scripts/sync-cloudflare-ufw.sh \
             scripts/cloudflare.sh || true
@@ -64,6 +65,10 @@ jobs:
           ./scripts/staging.sh up --dry-run
           ./scripts/staging.sh down --dry-run --save-snapshot -y
           ./scripts/staging.sh setup --dry-run -y
+
+          # Staging Reaper validation
+          ./scripts/staging-reaper.sh --help
+          ./scripts/staging-reaper.sh --dry-run
 
           # Production CLI validation
           ./scripts/production.sh --help
