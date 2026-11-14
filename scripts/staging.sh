@@ -71,13 +71,13 @@ fi
 CORE_DROPLET_NAME="${STAGING_DROPLET_NAME:-alldare-staging}"
 CORE_TAG="${STAGING_TAG:-alldare-staging}"
 CORE_SNAPSHOT_PREFIX="${SNAPSHOT_PREFIX:-alldare-staging-golden-}"
-CORE_SIZE="${STAGING_SIZE:-s-4vcpu-8gb}"
+CORE_SIZE="${STAGING_SIZE:-s-4vcpu-8gb-intel}"
 
 # Droplet B (Air-Gapped Staff Admin Enclave)
 ADMIN_DROPLET_NAME="${STAGING_ADMIN_DROPLET_NAME:-alldare-admin-staging}"
 ADMIN_TAG="${STAGING_ADMIN_TAG:-alldare-admin-staging}"
 ADMIN_SNAPSHOT_PREFIX="${ADMIN_SNAPSHOT_PREFIX:-alldare-admin-staging-golden-}"
-ADMIN_SIZE="${STAGING_ADMIN_SIZE:-s-2vcpu-4gb}"
+ADMIN_SIZE="${STAGING_ADMIN_SIZE:-s-2vcpu-4gb-intel}"
 ADMIN_INTERNAL_HOST="${STAGING_ADMIN_INTERNAL_HOST:-alldare-admin-staging}"
 STAGING_ADMIN_URL="${STAGING_ADMIN_URL:-http://alldare-admin-staging:3000}"
 
