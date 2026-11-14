@@ -844,8 +844,19 @@ up_admin_droplet() {
   log_success "Droplet B created successfully! (ID: ${droplet_id}, VPC IP: ${private_ip})"
   log_info "Enforcing Zero Public Ports security topology on Droplet B..."
 
-  # Deploy latest master trunk & launch compose stack on Droplet B
-  local deploy_cmd="cd /opt/alldare && git pull origin master && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip} && export TS_AUTHKEY=${TS_AUTHKEY:-} && docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d"
+  if [[ -z "${TS_AUTHKEY:-}" ]]; then
+    log_warn "TS_AUTHKEY is not configured in environment or .env.cloud."
+    log_warn "Droplet B will not be accessible via Tailscale until TS_AUTHKEY is supplied."
+  fi
+
+  # Deploy latest master trunk, bootstrap Host Tailscale SSH, and launch compose stack
+  local deploy_cmd="cd /opt/alldare && git pull origin master"
+  if [[ -n "${TS_AUTHKEY:-}" ]]; then
+    deploy_cmd+=" && (command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
+    deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-staging-node' --ssh --accept-routes || true)"
+  fi
+  deploy_cmd+=" && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip} && export TS_AUTHKEY=${TS_AUTHKEY:-} && docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d"
+
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
     log_success "Droplet B master trunk deployed and containers launched! (Dry-Run simulated)"
@@ -866,6 +877,7 @@ up_admin_droplet() {
   fi
 
   log_info "Droplet B Access Topology:"
+  log_info "  Host Shell SSH: ssh root@alldare-admin-staging-node (Keyless Zero-Trust)"
   log_info "  Tailscale Mesh: http://${ADMIN_INTERNAL_HOST}:3000"
   log_info "  Audit Logs:     http://${ADMIN_INTERNAL_HOST}:3000/api/v1/admin/audit-logs"
   log_info "  Unleash Flags:  http://${ADMIN_INTERNAL_HOST}:3000/flags/"
