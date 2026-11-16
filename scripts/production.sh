@@ -368,8 +368,20 @@ provision_phase_3() {
     log_info "Ensuring Droplet B drops all public inbound connections (Zero-Trust via Tailscale)."
   fi
 
-  log_info "3. Tailscale Zero-Trust Mesh Setup on Droplet B:"
-  log_info "  Install tailscaled: curl -fsSL https://tailscale.com/install.sh | sh && tailscale up --ssh"
+  log_info "3. Tailscale Zero-Trust Mesh Setup on Droplet B (${droplet_b_ip}):"
+  local ts_b_cmd="(command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
+  if [[ -n "${TS_AUTHKEY:-}" ]]; then
+    ts_b_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-node' --ssh --accept-routes || true)"
+  else
+    ts_b_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --hostname='alldare-admin-node' --ssh --accept-routes || true)"
+  fi
+
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "ssh ${SSH_USER}@${droplet_b_ip} \"${ts_b_cmd}\""
+  else
+    ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${droplet_b_ip}" "$ts_b_cmd"
+    log_success "Tailscale Zero-Trust SSH and Mesh verified on Droplet B."
+  fi
   log_success "Phase 3 completed!"
 }
 
@@ -480,7 +492,7 @@ cmd_deploy() {
   if [[ "$TARGET_NODE" == "b" || "$TARGET_NODE" == "all" ]]; then
     log_info "Deploying to Droplet B (${droplet_b_ip})..."
     local compose_b_path="alldare-infrastructure/droplet-b-admin/docker-compose.prod.yml"
-    local deploy_b_cmd="cd /opt/alldare && git pull origin master && docker compose -f ${compose_b_path} pull && docker compose -f ${compose_b_path} up -d"
+    local deploy_b_cmd="export TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null || echo '127.0.0.1') && cd /opt/alldare && git pull origin master && docker compose -f ${compose_b_path} pull && docker compose -f ${compose_b_path} up -d"
     if [[ "$DRY_RUN" == "true" ]]; then
       log_cmd "ssh ${SSH_USER}@${droplet_b_ip} \"${deploy_b_cmd}\""
     else

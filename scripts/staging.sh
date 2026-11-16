@@ -542,7 +542,7 @@ cmd_status() {
     printf "  Public IPv4:    %s (0 open public ports)\n" "$a_pub_ip"
     printf "  Size / Specs:   %s\n" "$a_size"
     printf "  Compute Cost:   ~\$0.036/hr (~\$0.86/day while active)\n"
-    printf "  Access Mesh:    Tailscale WireGuard (%s:3000)\n" "$ADMIN_INTERNAL_HOST"
+    printf "  Access Mesh:    Tailscale WireGuard (%s)\n" "$ADMIN_INTERNAL_HOST"
   else
     printf "${YELLOW}○ INACTIVE DROPLET B (Staff Admin Enclave):${NC} No active droplet found.\n"
     printf "  Compute Cost:   \$0.00/hr (Billing halted)\n"
@@ -1223,7 +1223,7 @@ ${BOLD}Environment Variables:${NC}
   STAGING_SIZE            Droplet A size slug (default: s-4vcpu-8gb)
   STAGING_ADMIN_SIZE      Droplet B size slug (default: s-2vcpu-4gb)
   STAGING_DOMAIN          Public staging hostname (default: staging.alldare.online)
-  STAGING_ADMIN_URL       Staff Admin Gateway URL (default: http://alldare-admin-staging:3000)
+  STAGING_ADMIN_URL       Staff Admin Gateway URL (default: http://alldare-admin-staging-node)
   CLOUDFLARE_API_TOKEN    Cloudflare API Bearer token for automatic DNS updates
   CLOUDFLARE_ZONE_ID      Cloudflare DNS Zone ID
 
