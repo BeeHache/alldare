@@ -78,8 +78,8 @@ ADMIN_DROPLET_NAME="${STAGING_ADMIN_DROPLET_NAME:-alldare-admin-staging}"
 ADMIN_TAG="${STAGING_ADMIN_TAG:-alldare-admin-staging}"
 ADMIN_SNAPSHOT_PREFIX="${ADMIN_SNAPSHOT_PREFIX:-alldare-admin-staging-golden-}"
 ADMIN_SIZE="${STAGING_ADMIN_SIZE:-s-2vcpu-4gb-intel}"
-ADMIN_INTERNAL_HOST="${STAGING_ADMIN_INTERNAL_HOST:-alldare-admin-staging}"
-STAGING_ADMIN_URL="${STAGING_ADMIN_URL:-http://alldare-admin-staging:3000}"
+ADMIN_INTERNAL_HOST="${STAGING_ADMIN_INTERNAL_HOST:-alldare-admin-staging-node}"
+STAGING_ADMIN_URL="${STAGING_ADMIN_URL:-http://alldare-admin-staging-node}"
 
 # Network & Cloud Settings
 DO_REGION="${DO_REGION:-nyc3}"
@@ -542,7 +542,7 @@ cmd_status() {
     printf "  Public IPv4:    %s (0 open public ports)\n" "$a_pub_ip"
     printf "  Size / Specs:   %s\n" "$a_size"
     printf "  Compute Cost:   ~\$0.036/hr (~\$0.86/day while active)\n"
-    printf "  Access Mesh:    Tailscale WireGuard (%s:3000)\n" "$ADMIN_INTERNAL_HOST"
+    printf "  Access Mesh:    Tailscale WireGuard (%s)\n" "$ADMIN_INTERNAL_HOST"
   else
     printf "${YELLOW}○ INACTIVE DROPLET B (Staff Admin Enclave):${NC} No active droplet found.\n"
     printf "  Compute Cost:   \$0.00/hr (Billing halted)\n"
@@ -849,13 +849,14 @@ up_admin_droplet() {
     log_warn "Droplet B will not be accessible via Tailscale until TS_AUTHKEY is supplied."
   fi
 
-  # Deploy latest master trunk, bootstrap Host Tailscale SSH, and launch compose stack
+  # Deploy latest master trunk, bootstrap Host Tailscale SSH, discover TAILSCALE_IP, and launch compose stack
   local deploy_cmd="cd /opt/alldare && git pull origin master"
   if [[ -n "${TS_AUTHKEY:-}" ]]; then
     deploy_cmd+=" && (command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
     deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-staging-node' --ssh --accept-routes || true)"
   fi
-  deploy_cmd+=" && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip} && export TS_AUTHKEY=${TS_AUTHKEY:-} && docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d"
+  deploy_cmd+=" && export TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null || echo '127.0.0.1')"
+  deploy_cmd+=" && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip} && docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d"
 
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
@@ -878,10 +879,10 @@ up_admin_droplet() {
 
   log_info "Droplet B Access Topology:"
   log_info "  Host Shell SSH: ssh root@alldare-admin-staging-node (Keyless Zero-Trust)"
-  log_info "  Tailscale Mesh: http://${ADMIN_INTERNAL_HOST}:3000"
-  log_info "  Audit Logs:     http://${ADMIN_INTERNAL_HOST}:3000/api/v1/admin/audit-logs"
-  log_info "  Unleash Flags:  http://${ADMIN_INTERNAL_HOST}:3000/flags/"
-  log_info "  Dozzle Logs:    http://${ADMIN_INTERNAL_HOST}:3000/logs/"
+  log_info "  Tailscale Mesh: http://${ADMIN_INTERNAL_HOST}"
+  log_info "  Audit Logs:     http://${ADMIN_INTERNAL_HOST}/api/v1/admin/audit-logs"
+  log_info "  Unleash Flags:  http://${ADMIN_INTERNAL_HOST}/flags/"
+  log_info "  Dozzle Logs:    http://${ADMIN_INTERNAL_HOST}/logs/"
 }
 
 # ------------------------------------------------------------------------------
@@ -1223,7 +1224,7 @@ ${BOLD}Environment Variables:${NC}
   STAGING_SIZE            Droplet A size slug (default: s-4vcpu-8gb)
   STAGING_ADMIN_SIZE      Droplet B size slug (default: s-2vcpu-4gb)
   STAGING_DOMAIN          Public staging hostname (default: staging.alldare.online)
-  STAGING_ADMIN_URL       Staff Admin Gateway URL (default: http://alldare-admin-staging:3000)
+  STAGING_ADMIN_URL       Staff Admin Gateway URL (default: http://alldare-admin-staging-node)
   CLOUDFLARE_API_TOKEN    Cloudflare API Bearer token for automatic DNS updates
   CLOUDFLARE_ZONE_ID      Cloudflare DNS Zone ID
 

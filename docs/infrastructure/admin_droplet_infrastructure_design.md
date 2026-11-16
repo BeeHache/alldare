@@ -107,8 +107,8 @@ flowchart TB
 * **Ingress Mechanism (Zero-Trust via Tailscale):**
   * **Outbound Handshake:** Droplet B runs the `tailscaled` daemon, which initiates an **outbound-only** connection to Tailscale's coordination servers over HTTPS (port 443) and UDP. Because the connection originates from *inside* the droplet, the DO firewall permits it.
   * **Virtual Network Adapter (`tailscale0`):** Tailscale assigns Droplet B a private CGNAT IP address (e.g., `100.64.0.5`) and MagicDNS hostname (e.g., `admin-node.alldare.ts.net`).
-  * **Admin Web Access:** Staff members run Tailscale on their workstations, authenticate via corporate SSO (Google Workspace or GitHub) + hardware MFA (FIDO2 / WebAuthn), and open `http://100.64.0.5:3000` (or `http://admin-node:3000`).
-  * **Terminal / Shell Access (Tailscale SSH):** Port 22 is completely closed to the internet. Staff use Tailscale SSH (`ssh admin@admin-node`) with short-lived session authorization, eliminating static SSH key management.
+  * **Admin Web Access:** Staff members run Tailscale on their workstations, authenticate via corporate SSO (Google Workspace or GitHub) + hardware MFA (FIDO2 / WebAuthn), and open `http://100.64.0.5` (or `http://admin-node`).
+  * **Terminal / Shell Access (Tailscale SSH):** Port 22 is completely closed to the internet. Staff use Tailscale SSH (`ssh root@admin-node`) with short-lived session authorization, eliminating static SSH key management.
   * **Cost & Lock-in Protection:** Stays within Tailscale's permanent free tier for small teams (up to 3 users and 100 devices at **$0.00/month**). Furthermore, Tailscale uses standard WireGuard; if you ever wish to self-host the control plane, the open-source **Headscale** server is a drop-in replacement with zero client reconfiguration.
 * **Software Stack on Droplet B:**
   1. `alldare-admin-ui`: Standalone Angular SPA dedicated solely to staff workflows (Platform Pulse, Master Shows Catalog, XML Validator, User Triage, Transcoder Worker Queue, DMCA Review).

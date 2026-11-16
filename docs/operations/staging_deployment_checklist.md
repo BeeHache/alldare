@@ -39,7 +39,7 @@ Ensure the following tools and secrets are present in your local execution envir
 - [x] **Tailscale Auth Key Configured**:
   - `TS_AUTHKEY` populated in `.env.cloud` (`tskey-auth-...`).
   - Verified automated injection into `droplet-b-admin` container mesh during `staging.sh up`.
-  - Operator device connected to Tailscale mesh to access `http://alldare-admin-staging:3000`.
+  - Operator device connected to Tailscale mesh to access `http://alldare-admin-staging-node`.
 - [x] **Local Operator Tooling**:
   - `jq`, `curl`, `ssh`, and `node` (v20+) / `npm` verified on operator workstation.
 

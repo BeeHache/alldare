@@ -109,11 +109,11 @@ When Droplet A boots, [`scripts/staging.sh`](file:///home/ben/Projects/alldare/s
 - `cdn-staging.alldare.online` $\rightarrow$ Static Media Delivery
 
 ### Staff Admin Access (Droplet B)
-Droplet B maintains **Zero Open Public Ports**. Access is restricted strictly to authorized staff over the **Tailscale WireGuard Mesh**:
-- `http://alldare-admin-staging:3000/` $\rightarrow$ Staff Angular SPA
-- `http://alldare-admin-staging:3000/api/v1/admin/` $\rightarrow$ Staff Admin API & BFF
-- `http://alldare-admin-staging:3000/flags/` $\rightarrow$ Unleash Feature Flag Control Plane
-- `http://alldare-admin-staging:3000/logs/` $\rightarrow$ Dozzle Real-Time Container Streamer
+Droplet B maintains **Zero Open Public Ports**. Access is restricted strictly to authorized staff over the **Tailscale WireGuard Mesh** on standard Port 80:
+- `http://alldare-admin-staging-node/` $\rightarrow$ Staff Angular SPA
+- `http://alldare-admin-staging-node/api/v1/admin/` $\rightarrow$ Staff Admin API & BFF
+- `http://alldare-admin-staging-node/flags/` $\rightarrow$ Unleash Feature Flag Control Plane
+- `http://alldare-admin-staging-node/logs/` $\rightarrow$ Dozzle Real-Time Container Streamer
 
 ---
 
@@ -126,11 +126,11 @@ The staging test suite located in [`tests/staging`](file:///home/ben/Projects/al
 ./scripts/run-staging-tests.sh --url https://api-staging.alldare.online
 
 # Run against both public API and Tailscale Admin gateway
-./scripts/run-staging-tests.sh --url https://api-staging.alldare.online --admin-url http://alldare-admin-staging:3000
+./scripts/run-staging-tests.sh --url https://api-staging.alldare.online --admin-url http://alldare-admin-staging-node
 
 # Run targeted suite (e.g., isolation or admin staff)
 ./scripts/run-staging-tests.sh isolation
-./scripts/run-staging-tests.sh --admin-url http://alldare-admin-staging:3000 08_admin_staff
+./scripts/run-staging-tests.sh --admin-url http://alldare-admin-staging-node 08_admin_staff
 ```
 
 ### Test Suite Inventory
