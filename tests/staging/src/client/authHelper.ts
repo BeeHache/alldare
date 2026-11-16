@@ -53,7 +53,7 @@ async function loginWithRetry(
   client: ApiClient,
   login: string,
   pass: string,
-  maxRetries = 3
+  maxRetries = 4
 ): Promise<string> {
   let attempt = 0;
   while (attempt < maxRetries) {
@@ -67,9 +67,9 @@ async function loginWithRetry(
       return res.data.accessToken;
     }
 
-    if (res.status === 429 && attempt < maxRetries) {
-      // Exponential backoff with jitter on rate-limit
-      const delay = attempt * 1000 + Math.floor(Math.random() * 500);
+    if ((res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxRetries) {
+      // Exponential backoff with jitter on rate-limit or gateway warmup
+      const delay = attempt * 1500 + Math.floor(Math.random() * 500);
       await new Promise((resolve) => setTimeout(resolve, delay));
       continue;
     }
