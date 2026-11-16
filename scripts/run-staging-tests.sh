@@ -165,6 +165,26 @@ if [[ ! -d "${TEST_DIR}/node_modules" ]]; then
   npm install --prefix "${TEST_DIR}" --legacy-peer-deps
 fi
 
+# Pre-flight Target Readiness Probe
+log_info "Probing target edge gateway readiness at ${STAGING_API_URL}/health..."
+MAX_PROBE_WAIT=30
+PROBE_ELAPSED=0
+API_READY=false
+
+while [[ "$PROBE_ELAPSED" -lt "$MAX_PROBE_WAIT" ]]; do
+  if curl -k -fsS --max-time 3 "${STAGING_API_URL}/health" >/dev/null 2>&1; then
+    API_READY=true
+    log_success "Target edge gateway is ready and responding with 200 OK."
+    break
+  fi
+  sleep 2
+  PROBE_ELAPSED=$((PROBE_ELAPSED + 2))
+done
+
+if [[ "$API_READY" != "true" ]]; then
+  log_warn "Target gateway at ${STAGING_API_URL}/health did not respond within ${MAX_PROBE_WAIT}s. Proceeding with caution..."
+fi
+
 # Run Vitest
 cd "${TEST_DIR}"
 
