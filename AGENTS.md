@@ -142,8 +142,9 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 
 ## 3. Running & Debugging the Emulator (Native Host)
 Execute these helper scripts from the root directory when testing mobile workflows:
-- **Launch Emulator:** `./start-emulator.sh [optional_avd_name]` (Locates and boots the native Android Virtual Device).
-- **Build & Deploy:** `./deploy-to-emulator.sh` (Compiles the KMP project, builds the APK, and deploys it directly to the active emulator target).
+- **Launch Emulator:** `./start-emulator.sh [optional_avd_name]` or `./alldare mobile emulator [avd_name]` (Locates and boots the native Android Virtual Device).
+- **Build & Deploy:** `./deploy-to-emulator.sh` or `./alldare mobile deploy` (Compiles the KMP project, builds the APK, and deploys it directly to the active emulator target).
+- **View Logcat:** `./alldare mobile logs` (Tails filtered logcat for `online.alldare.mobile`).
 
 ---
 

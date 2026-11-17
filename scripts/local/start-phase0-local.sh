@@ -6,7 +6,12 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INFRA_DIR="$SCRIPT_DIR/alldare-infrastructure"
+if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
+  ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+else
+  ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+fi
+INFRA_DIR="$ROOT_DIR/alldare-infrastructure"
 
 echo "🛠️  Launching Local Development Platform Stack..."
 

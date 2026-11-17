@@ -7,6 +7,7 @@ on:
     paths:
       - 'scripts/**'
       - '*.sh'
+      - 'alldare'
       - '.github/workflows/scripts-ci.yml'
   workflow_dispatch:
 
@@ -26,10 +27,11 @@ jobs:
 
       - name: Validate Bash Syntax
         run: |
-          echo "Checking syntax across all shell scripts..."
+          echo "Checking syntax across all shell scripts and CLI dispatchers..."
           find scripts/ -type f -name "*.sh" -exec bash -n {} +
-          if [ -f "setup-workspace.sh" ]; then
-            bash -n setup-workspace.sh
+          find . -maxdepth 1 -type f -name "*.sh" -exec bash -n {} +
+          if [ -f "alldare" ]; then
+            bash -n alldare
           fi
           echo "✅ All shell scripts passed bash syntax verification."
 
@@ -37,16 +39,26 @@ jobs:
         run: |
           echo "Running ShellCheck on new cloud lifecycle scripts..."
           shellcheck \
-            scripts/staging.sh \
-            scripts/staging-reaper.sh \
-            scripts/production.sh \
-            scripts/sync-cloudflare-ufw.sh \
-            scripts/cloudflare.sh || true
+            scripts/cloud/staging.sh \
+            scripts/cloud/staging-reaper.sh \
+            scripts/cloud/production.sh \
+            scripts/cloud/sync-cloudflare-ufw.sh \
+            scripts/cloud/cloudflare.sh || true
 
       - name: Validate CLI Help & Dry-Run Modes
         run: |
           echo "Testing CLI --help and --dry-run execution..."
-          chmod +x scripts/*.sh
+          chmod +x scripts/**/*.sh scripts/*.sh alldare
+
+          # Alldare Unified CLI validation
+          ./alldare --help
+          ./alldare --version
+          ./alldare local --help
+          ./alldare test --help
+          ./alldare test list
+          ./alldare mobile --help
+          ./alldare repo --help
+          ./alldare repo list
 
           # Cloudflare CLI validation
           ./scripts/cloudflare.sh --help

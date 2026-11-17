@@ -1,0 +1,1 @@
+local/start-phase0-local.sh

@@ -1,0 +1,515 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Alldare Platform — Unified CLI Dispatcher (./alldare)
+# Central orchestrator for local development, staging, production, testing,
+# mobile workflows, and multi-repository management.
+# ==============================================================================
+
+set -Eeuo pipefail
+
+# Determine script and root directories
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+ROOT_DIR="$SCRIPT_DIR"
+
+# Color formatting
+if [[ -t 1 && "${NO_COLOR:-}" != "1" ]]; then
+  CLR_RESET='\033[0m'
+  CLR_BOLD='\033[1m'
+  CLR_DIM='\033[2m'
+  CLR_RED='\033[0;31m'
+  CLR_GREEN='\033[0;32m'
+  CLR_YELLOW='\033[0;33m'
+  CLR_BLUE='\033[0;34m'
+  CLR_MAGENTA='\033[0;35m'
+  CLR_CYAN='\033[0;36m'
+else
+  CLR_RESET=''
+  CLR_BOLD=''
+  CLR_DIM=''
+  CLR_RED=''
+  CLR_GREEN=''
+  CLR_YELLOW=''
+  CLR_BLUE=''
+  CLR_MAGENTA=''
+  CLR_CYAN=''
+fi
+
+log_header() {
+  echo -e "${CLR_BOLD}${CLR_CYAN}=== Alldare Platform CLI ===${CLR_RESET}"
+}
+
+log_info() {
+  echo -e "${CLR_BLUE}ℹ${CLR_RESET} $*"
+}
+
+log_success() {
+  echo -e "${CLR_GREEN}✓${CLR_RESET} $*"
+}
+
+log_warn() {
+  echo -e "${CLR_YELLOW}⚠${CLR_RESET} $*"
+}
+
+log_error() {
+  echo -e "${CLR_RED}✖${CLR_RESET} $*" >&2
+}
+
+# ------------------------------------------------------------------------------
+# Help Screen
+# ------------------------------------------------------------------------------
+show_help() {
+  echo -e "${CLR_BOLD}Alldare Platform — Unified CLI Dispatcher${CLR_RESET}
+
+${CLR_BOLD}Usage:${CLR_RESET}
+  ./alldare <domain> <action> [options]
+
+${CLR_BOLD}Available Domains:${CLR_RESET}
+  ${CLR_CYAN}setup${CLR_RESET}                     Bootstrap submodules, git hooks, and environment configs
+  ${CLR_CYAN}local${CLR_RESET} <target> <action>     Manage local Docker infrastructure and development stacks
+  ${CLR_CYAN}staging${CLR_RESET} <command>           Manage ephemeral cloud staging environments on DigitalOcean
+  ${CLR_CYAN}prod${CLR_RESET} <command>              Manage production cloud provisioning, deployment, and rollback
+  ${CLR_CYAN}cloudflare${CLR_RESET} | ${CLR_CYAN}cf${CLR_RESET} <command> Manage Cloudflare DNS, SSL/TLS, edge caching, and firewall rules
+  ${CLR_CYAN}spaces${CLR_RESET} <command>            Manage DigitalOcean Spaces S3 bucket and CDN configurations
+  ${CLR_CYAN}test${CLR_RESET} <suite> [args]         Execute automated smoke, staging, security, and parity tests
+  ${CLR_CYAN}mobile${CLR_RESET} <action> [args]      Run Android emulator, build APK, deploy, and inspect logcat
+  ${CLR_CYAN}repo${CLR_RESET} <action> [args]        Execute multi-repository operations across all platform modules
+
+${CLR_BOLD}Domain Quick Reference:${CLR_RESET}
+
+  ${CLR_BOLD}1. Local Environment (local):${CLR_RESET}
+     ./alldare local infra [start|stop|status]    Simulated cloud (Postgres, MinIO, Valkey)
+     ./alldare local droplet-b [start|stop|status] Staff admin enclave (Unleash, Admin UI/API)
+     ./alldare local phase0 [start|stop]          Phase 0 local podcast studio stack
+     ./alldare local build [phase0]               Build local Docker container images
+     ./alldare local status                       List active local platform containers
+
+  ${CLR_BOLD}2. Cloud Environments (staging / prod):${CLR_RESET}
+     ./alldare staging status                     Display staging Droplets, IPs, and snapshots
+     ./alldare staging up [--all|--droplet core]  Spin up ephemeral staging from golden snapshot
+     ./alldare staging down [--save-snapshot] -y  Tear down staging to halt compute billing
+     ./alldare staging test                       Run 31-step automated verification suite
+     ./alldare staging reap [--max-age <hours>]   Trigger TTL reaper for orphaned staging droplets
+     ./alldare prod status                        Display production dashboard and container health
+     ./alldare prod deploy [--stack phase0]       Deploy latest images with pre-deploy backup
+     ./alldare prod rollback --service <svc>      Roll back individual service or commit SHA
+     ./alldare prod verify                        Execute edge SSL, UFW, and smoke verification
+
+  ${CLR_BOLD}3. Edge & Storage (cloudflare / spaces):${CLR_RESET}
+     ./alldare cf status                          Verify Cloudflare API token and SSL mode
+     ./alldare cf list                            List DNS records for the primary zone
+     ./alldare cf set-record <subdomain> <target> Idempotently update or create DNS record
+     ./alldare cf purge-cache [--all] -y          Purge edge cache across Cloudflare
+     ./alldare cf sync-ufw                        Sync official Cloudflare IP ranges to UFW firewall
+     ./alldare spaces --action all                Verify Spaces S3 bucket, CORS, and CDN
+
+  ${CLR_BOLD}4. Testing & Audits (test):${CLR_RESET}
+     ./alldare test smoke                         Run 34-step Phase 0 smoke test suite
+     ./alldare test staging [options]             Run 31-step staging verification test suite
+     ./alldare test security                      Run Phase 0 dependency and container security scan
+     ./alldare test parity                        Verify 1:1 route contract parity (Java vs TypeScript)
+     ./alldare test <audit-name>                  Run targeted test (cors, jwks, rate-limits, etc.)
+     ./alldare test list                          List all available targeted audit tests
+
+  ${CLR_BOLD}5. Mobile Development (mobile):${CLR_RESET}
+     ./alldare mobile emulator [avd_name]         Locate and boot Android Virtual Device
+     ./alldare mobile build [--clean]             Compile KMP Android application APK
+     ./alldare mobile deploy [--no-logcat]        Install APK onto running emulator or device
+     ./alldare mobile logs                        Tail filtered logcat for online.alldare.mobile
+
+  ${CLR_BOLD}6. Multi-Repository Management (repo):${CLR_RESET}
+     ./alldare repo pull [--stash]                Fast-forward pull 'master' across all 29 repos
+     ./alldare repo exec <command...>             Execute arbitrary command across all sub-repos
+     ./alldare repo hooks                         Install git pre-push protection hooks
+     ./alldare repo version [new_version]         Inspect or bump central POM platform revision
+     ./alldare repo list                          List all tracked platform repositories
+
+${CLR_BOLD}Options:${CLR_RESET}
+  -h, --help                                      Show this help message
+  --version                                       Show CLI and platform version
+"
+}
+
+# ------------------------------------------------------------------------------
+# Dispatcher: setup
+# ------------------------------------------------------------------------------
+cmd_setup() {
+  if [[ -f "${ROOT_DIR}/setup-workspace.sh" ]]; then
+    exec "${ROOT_DIR}/setup-workspace.sh" "$@"
+  else
+    log_error "setup-workspace.sh not found at ${ROOT_DIR}/setup-workspace.sh"
+    exit 1
+  fi
+}
+
+# ------------------------------------------------------------------------------
+# Dispatcher: local
+# ------------------------------------------------------------------------------
+cmd_local() {
+  local target="${1:-}"
+  shift || true
+
+  case "$target" in
+    infra)
+      local action="${1:-start}"
+      shift || true
+      case "$action" in
+        start|up)
+          exec "${ROOT_DIR}/scripts/local/start-local-infrastructure.sh" "$@"
+          ;;
+        stop|down)
+          exec "${ROOT_DIR}/scripts/local/stop-local-infrastructure.sh" "$@"
+          ;;
+        status)
+          "${ROOT_DIR}/scripts/local/start-local-infrastructure.sh" --status "$@"
+          ;;
+        *)
+          log_error "Unknown local infra action '$action'. Use: start, stop, or status."
+          exit 1
+          ;;
+      esac
+      ;;
+
+    droplet-b|admin)
+      local action="${1:-start}"
+      shift || true
+      case "$action" in
+        start|up)
+          exec "${ROOT_DIR}/scripts/local/start-droplet-b.sh" "$@"
+          ;;
+        stop|down)
+          exec "${ROOT_DIR}/scripts/local/stop-droplet-b.sh" "$@"
+          ;;
+        status)
+          "${ROOT_DIR}/scripts/local/start-droplet-b.sh" --status "$@"
+          ;;
+        *)
+          log_error "Unknown local droplet-b action '$action'. Use: start, stop, or status."
+          exit 1
+          ;;
+      esac
+      ;;
+
+    phase0)
+      local action="${1:-start}"
+      shift || true
+      case "$action" in
+        start|up)
+          exec "${ROOT_DIR}/scripts/local/start-phase0-local.sh" "$@"
+          ;;
+        stop|down)
+          exec "${ROOT_DIR}/scripts/local/stop-droplet-phase0.sh" "$@"
+          ;;
+        *)
+          log_error "Unknown local phase0 action '$action'. Use: start or stop."
+          exit 1
+          ;;
+      esac
+      ;;
+
+    build)
+      exec "${ROOT_DIR}/scripts/local/build-local-phase0.sh" "$@"
+      ;;
+
+    status)
+      echo -e "${CLR_BOLD}Active Local Platform Containers:${CLR_RESET}"
+      docker ps --filter "name=alldare" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+      ;;
+
+    -h|--help|help|"")
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./alldare local <target> [action] [options]
+
+${CLR_BOLD}Targets:${CLR_RESET}
+  infra [start|stop|status]      Simulated cloud services (Postgres 16, MinIO, Valkey)
+  droplet-b [start|stop|status]  Staff Admin enclave (Unleash, Admin UI/API)
+  phase0 [start|stop]            Local Phase 0 studio stack
+  build                          Build local Docker container images
+  status                         List active local containers
+"
+      ;;
+
+    *)
+      log_error "Unknown local target '$target'. Run './alldare local --help' for options."
+      exit 1
+      ;;
+  esac
+}
+
+# ------------------------------------------------------------------------------
+# Dispatcher: staging
+# ------------------------------------------------------------------------------
+cmd_staging() {
+  local subcmd="${1:-}"
+  if [[ "$subcmd" == "reap" || "$subcmd" == "reaper" ]]; then
+    shift
+    exec "${ROOT_DIR}/scripts/cloud/staging-reaper.sh" "$@"
+  fi
+  exec "${ROOT_DIR}/scripts/cloud/staging.sh" "$@"
+}
+
+# ------------------------------------------------------------------------------
+# Dispatcher: prod
+# ------------------------------------------------------------------------------
+cmd_prod() {
+  exec "${ROOT_DIR}/scripts/cloud/production.sh" "$@"
+}
+
+# ------------------------------------------------------------------------------
+# Dispatcher: cloudflare
+# ------------------------------------------------------------------------------
+cmd_cloudflare() {
+  local subcmd="${1:-}"
+  if [[ "$subcmd" == "sync-ufw" || "$subcmd" == "ufw" ]]; then
+    shift
+    exec "${ROOT_DIR}/scripts/cloud/sync-cloudflare-ufw.sh" "$@"
+  fi
+  exec "${ROOT_DIR}/scripts/cloud/cloudflare.sh" "$@"
+}
+
+# ------------------------------------------------------------------------------
+# Dispatcher: spaces
+# ------------------------------------------------------------------------------
+cmd_spaces() {
+  exec python3 "${ROOT_DIR}/scripts/cloud/manage-spaces.py" "$@"
+}
+
+# ------------------------------------------------------------------------------
+# Dispatcher: test
+# ------------------------------------------------------------------------------
+cmd_test() {
+  local suite="${1:-}"
+  shift || true
+
+  case "$suite" in
+    smoke)
+      exec "${ROOT_DIR}/scripts/testing/smoke-test-phase0.sh" "$@"
+      ;;
+
+    staging)
+      exec "${ROOT_DIR}/scripts/testing/run-staging-tests.sh" "$@"
+      ;;
+
+    security|scan)
+      exec "${ROOT_DIR}/scripts/testing/security-scan-phase0.sh" "$@"
+      ;;
+
+    parity|routes)
+      exec "${ROOT_DIR}/scripts/testing/verify-route-parity.sh" "$@"
+      ;;
+
+    list)
+      echo -e "${CLR_BOLD}Available Targeted Security & Compliance Tests:${CLR_RESET}"
+      for t in "${ROOT_DIR}"/scripts/testing/test-*.sh; do
+        if [[ -f "$t" ]]; then
+          t_base="$(basename "$t" .sh)"
+          t_short="${t_base#test-}"
+          printf "  ${CLR_CYAN}%-26s${CLR_RESET} (./alldare test %s)\n" "$t_short" "$t_short"
+        fi
+      done
+      ;;
+
+    -h|--help|help|"")
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./alldare test <suite> [options]
+
+${CLR_BOLD}Test Suites:${CLR_RESET}
+  smoke                          34-step Phase 0 automated smoke test suite
+  staging                        31-step staging verification test suite
+  security                       Phase 0 container and dependency security audit
+  parity                         API route contract parity check (Java vs TypeScript)
+  <target-name>                  Run targeted test (e.g. ./alldare test cors, ./alldare test jwks)
+  list                           List all available targeted audit tests
+"
+      ;;
+
+    *)
+      # Check if a matching test-<suite>.sh exists
+      local test_script="${ROOT_DIR}/scripts/testing/test-${suite}.sh"
+      if [[ -x "$test_script" ]]; then
+        exec "$test_script" "$@"
+      fi
+      local test_script_direct="${ROOT_DIR}/scripts/testing/${suite}.sh"
+      if [[ -x "$test_script_direct" ]]; then
+        exec "$test_script_direct" "$@"
+      fi
+      log_error "Unknown test suite or audit target '$suite'."
+      log_info "Run './alldare test list' to see all available tests."
+      exit 1
+      ;;
+  esac
+}
+
+# ------------------------------------------------------------------------------
+# Dispatcher: mobile
+# ------------------------------------------------------------------------------
+cmd_mobile() {
+  local action="${1:-}"
+  shift || true
+
+  case "$action" in
+    emulator)
+      exec "${ROOT_DIR}/scripts/mobile/start-emulator.sh" "$@"
+      ;;
+
+    build)
+      exec "${ROOT_DIR}/scripts/mobile/build-apk.sh" "$@"
+      ;;
+
+    deploy)
+      exec "${ROOT_DIR}/scripts/mobile/deploy-apk.sh" "$@"
+      ;;
+
+    logs|logcat)
+      exec "${ROOT_DIR}/scripts/mobile/tail-logcat.sh" "$@"
+      ;;
+
+    -h|--help|help|"")
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./alldare mobile <action> [options]
+
+${CLR_BOLD}Actions:${CLR_RESET}
+  emulator [avd_name]            Launch Android Virtual Device emulator
+  build [--clean]                Compile KMP Android application APK
+  deploy [--no-logcat]           Install APK onto active emulator/device
+  logs                           Tail logcat filtered for online.alldare.mobile
+"
+      ;;
+
+    *)
+      log_error "Unknown mobile action '$action'. Use: emulator, build, deploy, or logs."
+      exit 1
+      ;;
+  esac
+}
+
+# ------------------------------------------------------------------------------
+# Dispatcher: repo
+# ------------------------------------------------------------------------------
+cmd_repo() {
+  local action="${1:-}"
+  shift || true
+
+  case "$action" in
+    pull)
+      exec "${ROOT_DIR}/scripts/workspace/checkout-and-pull-master.sh" "$@"
+      ;;
+
+    exec|run)
+      exec "${ROOT_DIR}/scripts/workspace/run-in-each.sh" "$@"
+      ;;
+
+    hooks)
+      exec "${ROOT_DIR}/scripts/workspace/install-git-hooks.sh" "$@"
+      ;;
+
+    version)
+      exec "${ROOT_DIR}/scripts/workspace/set-platform-version.sh" "$@"
+      ;;
+
+    push)
+      exec "${ROOT_DIR}/scripts/workspace/push-all-repos.sh" "$@"
+      ;;
+
+    commit)
+      local commit_type="${1:-modified}"
+      shift || true
+      if [[ "$commit_type" == "staged" ]]; then
+        exec "${ROOT_DIR}/scripts/workspace/commit-all-staged.sh" "$@"
+      else
+        exec "${ROOT_DIR}/scripts/workspace/commit-all-modified.sh" "$@"
+      fi
+      ;;
+
+    list)
+      if [[ -f "${ROOT_DIR}/scripts/workspace/repos.sh" ]]; then
+        # shellcheck source=/dev/null
+        source "${ROOT_DIR}/scripts/workspace/repos.sh"
+        echo -e "${CLR_BOLD}Alldare Platform Repositories (${#REPOS[@]}):${CLR_RESET}"
+        for r in "${REPOS[@]}"; do
+          if [[ -d "${ROOT_DIR}/$r" ]]; then
+            echo -e "  ${CLR_GREEN}✓${CLR_RESET} $r"
+          else
+            echo -e "  ${CLR_DIM}○ $r (not cloned)${CLR_RESET}"
+          fi
+        done
+      fi
+      ;;
+
+    -h|--help|help|"")
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./alldare repo <action> [options]
+
+${CLR_BOLD}Actions:${CLR_RESET}
+  pull [--stash]                 Fast-forward pull 'master' across all sub-repositories
+  exec <command...>              Run command in each sub-repository
+  hooks                          Install pre-push master protection hooks
+  version [new_ver]              Inspect or set platform Maven version revision
+  push                           Push all sub-repositories to origin
+  commit [modified|staged] <msg> Commit across all sub-repositories
+  list                           List all registered platform repositories
+"
+      ;;
+
+    *)
+      log_error "Unknown repo action '$action'. Use: pull, exec, hooks, version, push, commit, or list."
+      exit 1
+      ;;
+  esac
+}
+
+# ------------------------------------------------------------------------------
+# Main Routing Entrypoint
+# ------------------------------------------------------------------------------
+main() {
+  if [[ $# -eq 0 ]]; then
+    show_help
+    exit 0
+  fi
+
+  local domain="$1"
+  shift
+
+  case "$domain" in
+    setup)
+      cmd_setup "$@"
+      ;;
+    local)
+      cmd_local "$@"
+      ;;
+    staging)
+      cmd_staging "$@"
+      ;;
+    prod|production)
+      cmd_prod "$@"
+      ;;
+    cloudflare|cf)
+      cmd_cloudflare "$@"
+      ;;
+    spaces)
+      cmd_spaces "$@"
+      ;;
+    test)
+      cmd_test "$@"
+      ;;
+    mobile)
+      cmd_mobile "$@"
+      ;;
+    repo)
+      cmd_repo "$@"
+      ;;
+    --version)
+      local ver="0.1.0"
+      if [[ -f "${ROOT_DIR}/alldare-parent-stateless/pom.xml" ]]; then
+        ver="$(grep -E "<revision>[^<]+</revision>" "${ROOT_DIR}/alldare-parent-stateless/pom.xml" | head -n 1 | sed -E 's/.*<revision>([^<]+)<\/revision>.*/\1/')"
+      fi
+      echo "Alldare CLI v${ver}"
+      ;;
+    -h|--help|help)
+      show_help
+      ;;
+    *)
+      log_error "Unknown command domain '$domain'."
+      echo ""
+      show_help
+      exit 1
+      ;;
+  esac
+}
+
+main "$@"
