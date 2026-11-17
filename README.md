@@ -108,18 +108,50 @@ A bootstrap script is included to automatically configure your local workspace b
 ./setup-workspace.sh
 ```
 
+### Unified Platform CLI (`./alldare`)
+All local, cloud, testing, mobile, and multi-repository workflows can be orchestrated via the central `./alldare` CLI:
+
+```bash
+# Display help and command domains
+./alldare --help
+
+# Local infrastructure & developer stacks
+./alldare local infra start       # Start PostgreSQL 16, MinIO, Valkey, MailHog
+./alldare local droplet-b start   # Start staff admin enclave (Unleash, Admin UI/API)
+./alldare local phase0 start      # Start local creator studio stack
+./alldare local status            # Show running platform containers
+
+# Cloud staging & production
+./alldare staging status          # Show ephemeral staging droplet state
+./alldare staging up --all        # Launch ephemeral staging droplets
+./alldare prod status             # Production operational dashboard
+./alldare prod deploy             # Deploy latest release with pre-deploy backup
+
+# Testing & Parity
+./alldare test smoke              # Phase 0 34-step smoke test suite
+./alldare test staging            # Staging 31-step verification suite
+./alldare test parity             # Route contract parity check (Java vs TS)
+
+# Mobile Development
+./alldare mobile emulator         # Locate and boot native Android emulator
+./alldare mobile build            # Compile KMP Android APK
+./alldare mobile deploy           # Install APK to emulator/device
+```
+
 ### Local Services Stack
 1. Ensure Docker is running.
 2. Start the simulated cloud infrastructure layer (PostgreSQL 16, MinIO S3, Spaces CDN, DNS, WireMock SMS mock, Alertmanager, Prometheus):
    ```bash
-   ./start-local-infrastructure.sh
+   ./alldare local infra start
+   # or legacy root wrapper: ./start-local-infrastructure.sh
    ```
    Or probe its health and running status at any time:
    ```bash
-   ./start-local-infrastructure.sh --status
+   ./alldare local infra status
+   # or legacy root wrapper: ./start-local-infrastructure.sh --status
    ```
 3. Boot the platform application stack (e.g. Droplet Phase 0):
    ```bash
-   ./scripts/start-droplet-phase0.sh
+   ./alldare local phase0 start
    ```
 4. Run Maven tests from the root parent or individual service folders to verify compilation.

@@ -56,3 +56,9 @@ zap.yaml
 zap-*.html
 zap-*.json
 *.sarif
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
