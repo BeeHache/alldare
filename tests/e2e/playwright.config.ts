@@ -10,7 +10,7 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
-const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:3000';
+const BASE_URL = process.env.E2E_BASE_URL || 'http://127.0.0.1:3000';
 
 export default defineConfig({
   testDir: './specs',
@@ -60,4 +60,15 @@ export default defineConfig({
         ]
       : []),
   ],
+  webServer:
+    !process.env.E2E_BASE_URL ||
+    process.env.E2E_BASE_URL.includes('localhost') ||
+    process.env.E2E_BASE_URL.includes('127.0.0.1')
+      ? {
+          command: 'node ./mock-server.js',
+          url: BASE_URL,
+          reuseExistingServer: true,
+          timeout: 10_000,
+        }
+      : undefined,
 });
