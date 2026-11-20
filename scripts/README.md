@@ -66,6 +66,7 @@ Automated verification, compliance testing, and security scanning suites:
   * `test-s3-storage-security.sh`: Tests object storage bucket ACLs and presigned URL access restrictions.
   * `test-dependency-audit.sh`: Scans workspace dependencies for known CVEs.
   * `test-cve-2026-91403.sh`: Regression verification test for HTTP request splitting.
+  * `test-java4shell.sh` / `test-cve-2026-114938.sh`: Validates CPU AVX-512 VBMI vulnerability surface, verifies `-XX:UseAVX=2` mitigation across all 12 Compose manifests, and audits active container runtimes.
 
 ### 📱 Mobile Development (`scripts/mobile/`)
 Android Virtual Device (AVD) and Kotlin Multiplatform build helpers:
