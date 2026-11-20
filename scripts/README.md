@@ -48,6 +48,7 @@ Scripts managing local containerized development environments and simulated clou
 ### 🧪 Testing & Security Audits (`scripts/testing/`)
 Automated verification, compliance testing, and security scanning suites:
 * **`smoke-test-phase0.sh`**: Master 34-step Phase 0 automated smoke test suite verifying end-to-end health, database schemas, media uploads, and RSS feeds.
+* **`test-e2e.sh` / `test-playwright.sh`**: Playwright browser automation test runner executing headless Chromium and WebKit tests against local or staging environments.
 * **`run-staging-tests.sh`**: Automated 31-step staging verification suite executing Vitest integration tests against remote staging gateways.
 * **`security-scan-phase0.sh`**: Container and dependency vulnerability scanner leveraging OWASP ZAP and static container audits.
 * **`verify-route-parity.sh`**: Route Contract Parity Validator. Asserts 1:1 route path parity between backend `ApiRoutes.java` and frontend `api-routes.ts`.
