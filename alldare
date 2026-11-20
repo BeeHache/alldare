@@ -105,6 +105,7 @@ ${CLR_BOLD}Domain Quick Reference:${CLR_RESET}
   ${CLR_BOLD}4. Testing & Audits (test):${CLR_RESET}
      ./alldare test smoke                         Run 34-step Phase 0 smoke test suite
      ./alldare test staging [options]             Run 31-step staging verification test suite
+     ./alldare test e2e [options]                 Run Playwright browser automation test suite
      ./alldare test security                      Run Phase 0 dependency and container security scan
      ./alldare test parity                        Verify 1:1 route contract parity (Java vs TypeScript)
      ./alldare test <audit-name>                  Run targeted test (cors, jwks, rate-limits, etc.)
@@ -313,6 +314,7 @@ cmd_test() {
 ${CLR_BOLD}Test Suites:${CLR_RESET}
   smoke                          34-step Phase 0 automated smoke test suite
   staging                        31-step staging verification test suite
+  e2e / playwright               Playwright headless browser automation suite
   security                       Phase 0 container and dependency security audit
   parity                         API route contract parity check (Java vs TypeScript)
   <target-name>                  Run targeted test (e.g. ./alldare test cors, ./alldare test jwks)

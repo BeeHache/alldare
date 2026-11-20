@@ -52,6 +52,10 @@ Screenshot*
 
 # Build outputs & test reports
 build/
+test-results/
+playwright-report/
+blob-report/
+scripts/test-assets/
 zap.yaml
 zap-*.html
 zap-*.json
