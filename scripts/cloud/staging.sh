@@ -1054,6 +1054,29 @@ cmd_test() {
 }
 
 # ------------------------------------------------------------------------------
+# Command: load
+# ------------------------------------------------------------------------------
+cmd_load() {
+  log_info "Executing staging k6 load testing suite..."
+  local load_runner="${ROOT_DIR}/scripts/cloud/run-staging-load-test.sh"
+
+  if [[ ! -f "$load_runner" ]]; then
+    log_error "Load test runner script not found at '${load_runner}'."
+    exit 1
+  fi
+
+  local load_cmd=("$load_runner")
+  if [[ "$DRY_RUN" == "true" ]]; then
+    load_cmd+=("--dry-run")
+  fi
+  if [[ ${#ARGS[@]} -gt 0 ]]; then
+    load_cmd+=("${ARGS[@]}")
+  fi
+
+  exec "${load_cmd[@]}"
+}
+
+# ------------------------------------------------------------------------------
 # Command: setup (One-time golden snapshot creation)
 # ------------------------------------------------------------------------------
 setup_core_base() {
@@ -1200,6 +1223,7 @@ ${BOLD}Commands:${NC}
   databases, db      Verify and provision all 10 logical staging databases on Managed Postgres.
   spaces, bucket     Verify and provision DigitalOcean Spaces S3 bucket and CDN endpoint.
   test               Execute automated functional test suite against staging node(s).
+  load, load-test    Execute k6 load & capacity testing from an ephemeral DO droplet.
   setup              One-time initial base setup and golden snapshot creation.
   help               Display this help text.
 
@@ -1368,6 +1392,9 @@ case "$COMMAND" in
     ;;
   test|verify)
     cmd_test
+    ;;
+  load|load-test|benchmark)
+    cmd_load
     ;;
   setup|init)
     cmd_setup

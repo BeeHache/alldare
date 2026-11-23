@@ -35,6 +35,7 @@ Operational CLI scripts managing external cloud infrastructure, DNS, object stor
 * **`staging-reaper.sh`**: Automated TTL Reaper. Scheduled cron job detecting and tearing down orphaned staging Droplets exceeding maximum age thresholds.
 * **`cloudflare.sh`**: Cloudflare DNS & Edge Automation CLI. Manages DNS records (A, CNAME), SSL/TLS strict mode, and edge cache purging.
 * **`sync-cloudflare-ufw.sh`**: Firewall Synchronizer. Fetches official Cloudflare edge IP ranges and configures host UFW firewalls to drop direct IP traffic.
+* **`run-staging-load-test.sh`**: Ephemeral k6 Load Testing Orchestrator. Provisions an ephemeral generator droplet in DigitalOcean `nyc3` (`alldare-vpc-nyc3`), executes multi-stage k6 scenarios against the staging gateway, extracts performance reports, and auto-destroys the generator node.
 * **`manage-spaces.py`**: DigitalOcean Spaces Manager. Idempotently provisions S3 buckets, CORS policies, file expiration lifecycles, and CDN origins.
 
 ### 💻 Local Development (`scripts/local/`)
@@ -49,6 +50,7 @@ Scripts managing local containerized development environments and simulated clou
 Automated verification, compliance testing, and security scanning suites:
 * **`smoke-test-phase0.sh`**: Master 34-step Phase 0 automated smoke test suite verifying end-to-end health, database schemas, media uploads, and RSS feeds.
 * **`test-e2e.sh` / `test-playwright.sh`**: Playwright browser automation test runner executing headless Chromium and WebKit tests against local or staging environments.
+* **`test-load.sh`**: k6 load and capacity testing runner executing against staging droplets via `scripts/cloud/run-staging-load-test.sh`.
 * **`run-staging-tests.sh`**: Automated 31-step staging verification suite executing Vitest integration tests against remote staging gateways.
 * **`security-scan-phase0.sh`**: Container and dependency vulnerability scanner leveraging OWASP ZAP and static container audits.
 * **`verify-route-parity.sh`**: Route Contract Parity Validator. Asserts 1:1 route path parity between backend `ApiRoutes.java` and frontend `api-routes.ts`.
