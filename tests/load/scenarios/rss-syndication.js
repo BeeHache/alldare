@@ -1,0 +1,48 @@
+import http from 'k6/http';
+import { check, sleep } from 'k6';
+import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
+import { getTargetConfig, discoverOrSeedShow } from '../lib/api-client.js';
+import { standardThresholds } from '../lib/thresholds.js';
+import { generateHtmlReport } from '../lib/html-reporter.js';
+
+export const options = {
+  scenarios: {
+    rss_syndication_load: {
+      executor: 'constant-vus',
+      vus: 100,
+      duration: '2m',
+    },
+  },
+  thresholds: standardThresholds,
+};
+
+export function setup() {
+  const config = getTargetConfig();
+  const showData = discoverOrSeedShow(config);
+  return { config, showData };
+}
+
+export default function (data) {
+  const { config, showData } = data;
+  const { headers } = config;
+
+  const res = http.get(showData.rssUrl, {
+    headers,
+    tags: { type: 'metadata', expected_failure: false },
+  });
+
+  check(res, {
+    'Status is 200 or 404': (r) => r.status === 200 || r.status === 404,
+    'Response body present': (r) => r.body && r.body.length > 0,
+  });
+
+  sleep(0.1 + Math.random() * 0.2);
+}
+
+export function handleSummary(data) {
+  return {
+    'stdout': textSummary(data, { indent: ' ', enableColors: true }),
+    'reports/k6-report.html': generateHtmlReport(data, 'Alldare Platform — RSS Syndication Load Test'),
+    'reports/k6-metrics.json': JSON.stringify(data, null, 2),
+  };
+}

@@ -55,6 +55,7 @@ build/
 test-results/
 playwright-report/
 blob-report/
+tests/load/reports/
 scripts/test-assets/
 zap.yaml
 zap-*.html

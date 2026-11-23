@@ -1,0 +1,15 @@
+{
+  "name": "alldare-load-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "k6 load, stress, and capacity testing suite for the Alldare Platform",
+  "type": "module",
+  "scripts": {
+    "test": "docker run --rm -i -v \"$(pwd):/tests\" grafana/k6:latest run /tests/scenarios/stepped-streaming.js",
+    "test:rss": "docker run --rm -i -v \"$(pwd):/tests\" grafana/k6:latest run /tests/scenarios/rss-syndication.js",
+    "test:burst": "docker run --rm -i -v \"$(pwd):/tests\" grafana/k6:latest run /tests/scenarios/rate-limit-burst.js"
+  },
+  "devDependencies": {
+    "@types/k6": "^0.54.4"
+  }
+}
