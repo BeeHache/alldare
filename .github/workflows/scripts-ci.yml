@@ -98,4 +98,7 @@ jobs:
           ./scripts/sync-cloudflare-ufw.sh --help
           ./scripts/sync-cloudflare-ufw.sh --dry-run
 
+          # Phase A Production Wiring Audit
+          ./alldare test phase-a-wiring
+
           echo "✅ All operational scripts successfully passed syntax, help, and dry-run validation!"

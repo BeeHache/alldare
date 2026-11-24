@@ -37,6 +37,11 @@ fi
 DRY_RUN=false
 SSH_ADMIN_IP=""
 ALLOW_ALL_SSH=true
+CUSTOM_VPC_CIDRS=()
+readonly DEFAULT_VPC_CIDRS=(
+  "10.106.0.0/16"
+  "10.108.0.0/16"
+)
 
 log_info() {
   printf "${BLUE}[INFO]${NC} %s\n" "$*"
@@ -96,6 +101,8 @@ ${BOLD}Options:${NC}
   --dry-run          Preview commands without applying firewall state changes.
   --ssh-ip <ip>      Restrict SSH (port 22) strictly to this admin IP/CIDR.
   --allow-all-ssh    Permit rate-limited SSH from anywhere (default).
+  --vpc-cidr <cidr>  Explicit Private VPC CIDR allowed on internal east-west ports
+                     (defaults to 10.106.0.0/16 and 10.108.0.0/16; repeatable).
   --help, -h         Show this help message.
 
 ${BOLD}Examples:${NC}
@@ -120,6 +127,10 @@ while [[ $# -gt 0 ]]; do
     --allow-all-ssh)
       ALLOW_ALL_SSH=true
       shift
+      ;;
+    --vpc-cidr)
+      CUSTOM_VPC_CIDRS+=("$2")
+      shift 2
       ;;
     --help|-h)
       usage
@@ -203,6 +214,21 @@ elif [[ "$ALLOW_ALL_SSH" == "true" ]]; then
   log_info "Permitting rate-limited SSH (port 22) from all IPs..."
   run_ufw limit 22/tcp comment 'Rate-limited SSH'
 fi
+
+# Add Private VPC East-West Rules (gRPC, ClickHouse, Metrics Proxy, Dozzle Agent)
+VPC_CIDRS=("${DEFAULT_VPC_CIDRS[@]}")
+if [[ ${#CUSTOM_VPC_CIDRS[@]} -gt 0 ]]; then
+  VPC_CIDRS=("${CUSTOM_VPC_CIDRS[@]}")
+fi
+log_info "Applying DigitalOcean Private VPC east-west rules (${VPC_CIDRS[*]})..."
+for cidr in "${VPC_CIDRS[@]}"; do
+  run_ufw allow proto tcp from "$cidr" to any port 9080:9090 comment 'Private VPC gRPC'
+  run_ufw allow proto tcp from "$cidr" to any port 9000 comment 'Private VPC Auth JWKS'
+  run_ufw allow proto tcp from "$cidr" to any port 6379 comment 'Private VPC Kvrocks Streams'
+  run_ufw allow proto tcp from "$cidr" to any port 8123 comment 'Private VPC ClickHouse'
+  run_ufw allow proto tcp from "$cidr" to any port 9100 comment 'Private VPC Metrics Proxy'
+  run_ufw allow proto tcp from "$cidr" to any port 7007 comment 'Private VPC Dozzle Agent'
+done
 
 # Add Cloudflare IPv4 Rules for 80 and 443
 log_info "Applying Cloudflare IPv4 ingress rules (Ports 80 & 443)..."
