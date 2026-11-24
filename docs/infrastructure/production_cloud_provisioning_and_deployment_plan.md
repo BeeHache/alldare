@@ -8,11 +8,13 @@ This document defines the architectural plan, sizing specifications, and deploym
 
 * **Target Cloud Provider:** DigitalOcean (Region: `nyc3`)
 * **Edge Ingress & CDN:** Cloudflare (Full Strict TLS + Origin Shielding)
-* **Monthly Infrastructure Budget:** ~$79.48 / month ($80 break-even target)
-  - Droplet A (4 vCPU / 8 GB RAM): ~$48.00 / mo
-  - Managed PostgreSQL 16 (1 vCPU / 1 GB RAM / 10 GB NVMe base): ~$15.00 / mo
-  - DigitalOcean Spaces S3 (250 GB + 1 TB CDN egress): $5.00 / mo
-  - Backups & Cloud Firewall: Included
+* **Monthly Dual-Droplet Infrastructure Budget:** ~$92.60 – $93.20 / month *(~$68.60 / mo single-droplet Phase 0 option)*
+  - Droplet A — Core Public Platform (`s-4vcpu-8gb`, 4 vCPU / 8 GB RAM): $48.00 / mo
+  - Droplet B — Air-Gapped Staff Admin & Monitoring (`s-2vcpu-4gb`, 2 vCPU / 4 GB RAM): $24.00 / mo
+  - Managed PostgreSQL 16 (1 vCPU / 1 GB RAM / 10 GB NVMe base): $15.00 / mo
+  - DigitalOcean Spaces S3 (250 GB + 1 TB CDN egress across `alldare-media-prod` & `alldare-logs-prod`): $5.00 / mo
+  - Ephemeral Staging Golden Snapshots (~10–20 GB @ $0.06/GB/mo): ~$0.60 – $1.20 / mo
+  - Private VPC (`10.106.0.0/16`), Cloud Firewalls & Tailscale Mesh: Included ($0.00 / mo)
 
 ```mermaid
 flowchart TD
@@ -59,7 +61,7 @@ flowchart TD
 The rollout follows a structured 7-phase deployment sequence. Terminal commands and execution steps are maintained in the operations runbooks:
 
 ### Phase 1: Cloud Resource Provisioning (DigitalOcean)
-- **Scope:** Initialization of DigitalOcean CLI (`doctl`), provisioning the isolated `10.106.0.0/16` Private VPC network in `nyc3`, spinning up the DO Managed PostgreSQL 16 database cluster with 9 isolated logical databases, provisioning Spaces S3 Object Storage (`alldare-media-prod`) with Spaces CDN enabled, and creating Droplet A (`s-4vcpu-8gb`).
+- **Scope:** Initialization of DigitalOcean CLI (`doctl`), provisioning the isolated `10.106.0.0/16` Private VPC network in `nyc3`, spinning up the DO Managed PostgreSQL 16 database cluster with isolated logical databases, provisioning Spaces S3 Object Storage (`alldare-media-prod` + `alldare-logs-prod`) with Spaces CDN enabled, and creating Droplet A (`s-4vcpu-8gb`) alongside air-gapped Droplet B (`s-2vcpu-4gb`).
 - **Runbook Procedures:** See [Phase 1 in `production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md#phase-1-cloud-resource-provisioning-digitalocean).
 
 ### Phase 2: Cloudflare Edge & TLS Origin Setup

@@ -75,7 +75,7 @@ DROPLET_A_TAG="${DROPLET_A_TAG:-alldare-core}"
 DROPLET_A_SIZE="${DROPLET_A_SIZE:-s-4vcpu-8gb}"
 DROPLET_B_NAME="${DROPLET_B_NAME:-alldare-admin-prod}"
 DROPLET_B_TAG="${DROPLET_B_TAG:-alldare-admin}"
-DROPLET_B_SIZE="${DROPLET_B_SIZE:-s-1vcpu-2gb}"
+DROPLET_B_SIZE="${DROPLET_B_SIZE:-s-2vcpu-4gb}"
 SPACES_BUCKET="${SPACES_BUCKET:-alldare-media-prod}"
 PRIMARY_DOMAIN="${PRIMARY_DOMAIN:-alldare.online}"
 API_DOMAIN="${API_DOMAIN:-api.alldare.online}"
@@ -357,10 +357,10 @@ provision_phase_3() {
   if [[ -f "${SCRIPT_DIR}/sync-cloudflare-ufw.sh" ]]; then
     if [[ "$DRY_RUN" == "true" ]]; then
       log_cmd "scp ${SCRIPT_DIR}/sync-cloudflare-ufw.sh ${SSH_USER}@${droplet_a_ip}:/root/sync-cloudflare-ufw.sh"
-      log_cmd "ssh ${SSH_USER}@${droplet_a_ip} 'chmod +x /root/sync-cloudflare-ufw.sh && /root/sync-cloudflare-ufw.sh'"
+      log_cmd "ssh ${SSH_USER}@${droplet_a_ip} 'chmod +x /root/sync-cloudflare-ufw.sh && /root/sync-cloudflare-ufw.sh --vpc-cidr ${DO_VPC_IP_RANGE}'"
     else
       scp -o StrictHostKeyChecking=accept-new "${SCRIPT_DIR}/sync-cloudflare-ufw.sh" "${SSH_USER}@${droplet_a_ip}:/root/sync-cloudflare-ufw.sh"
-      ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${droplet_a_ip}" "chmod +x /root/sync-cloudflare-ufw.sh && /root/sync-cloudflare-ufw.sh"
+      ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${droplet_a_ip}" "chmod +x /root/sync-cloudflare-ufw.sh && /root/sync-cloudflare-ufw.sh --vpc-cidr '${DO_VPC_IP_RANGE}'"
       log_success "UFW perimeter firewall synchronized on Droplet A."
     fi
   fi

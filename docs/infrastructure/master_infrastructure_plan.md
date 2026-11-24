@@ -11,10 +11,10 @@
 
 The Alldare platform infrastructure is engineered around four core tenets:
 
-1. **Extreme Capital Efficiency & Low Break-Even:** By coupling containerized microservices on high-performance compute with managed databases and edge CDN caching, the platform launches with a complete, production-ready footprint for **~$80.00 – $92.00 / month**, requiring just **6 creator subscribers** or **18 consumer subscribers** to achieve self-sustaining operational profitability.
+1. **Extreme Capital Efficiency & Low Break-Even:** By coupling containerized microservices on high-performance compute with managed databases and edge CDN caching, the platform launches with a complete, production-ready Dual-Droplet footprint for **~$92.60 – $93.20 / month**, requiring just **7 creator subscribers** or **21 consumer subscribers** to achieve self-sustaining operational profitability.
 2. **Zero-Trust Network Segmentation:** All incoming public traffic terminates at an OpenResty edge gateway with cryptographic RS256 JWT signature verification at the network edge. Internal microservices communicate over high-speed binary **gRPC**, guarded by private secrets (`X-Gateway-Secret`).
-3. **Air-Gapped Administrative Control Plane:** Staff operations, analytics aggregation, and moderation tools are physically isolated on a **dedicated Admin Droplet** residing within a private DigitalOcean VPC (`10.106.0.0/16`) with **zero open public ports (`0.0.0.0/0` dropped)**, accessible exclusively via a private **Tailscale WireGuard Mesh** (`tailscale0`) with SSO and WebAuthn hardware 2FA.
-4. **Unified Observability & Host Monitoring:** Compute nodes run lightweight Vector daemons shipping container stdout/stderr and host health metrics directly into an in-VPC Grafana Loki and Grafana stack, providing real-time visibility into CPU, memory, and container lifecycle events without third-party SaaS log ingestion costs.
+3. **Air-Gapped Administrative Control Plane:** Staff operations, analytics aggregation, and moderation tools are physically isolated on a **dedicated Admin Droplet** (`2 vCPU / 4 GB RAM`) residing within a private DigitalOcean VPC (`10.106.0.0/16`) with **zero open public ports (`0.0.0.0/0` dropped)**, accessible exclusively via a private **Tailscale WireGuard Mesh** (`tailscale0`) with SSO and WebAuthn hardware 2FA.
+4. **Unified Zero-SaaS Observability & Log Archival:** Droplet A runs a lightweight **Dozzle Remote Agent** (`:7007` over Private VPC) paired with Droplet B's unified Dozzle UI (`/logs/`) for real-time cross-droplet container log tailing, a **Vector** daemon batching compressed JSON logs to DigitalOcean Spaces S3 (`alldare-logs-prod`) for durable retention, and an internal VPC-restricted OpenResty metrics proxy (`:9100`) scraped by Droplet B's **Prometheus & Alertmanager** control plane.
 
 ---
 
@@ -39,27 +39,30 @@ flowchart TB
 
     subgraph DO_VPC["DigitalOcean Private VPC (10.106.0.0/16)"]
         subgraph DropletA["Droplet A: Public Edge and Platform Node (4 vCPU / 8 GB RAM)"]
-            GW["alldare-gateway (OpenResty Ports 80 and 443)"]
+            GW["alldare-gateway (OpenResty Ports 80/443 Public, 9100 VPC Metrics)"]
             PUB_UI["alldare-publisher (Angular Studio SPA)"]
             WEB_UI["alldare-web (Angular Social SPA)"]
             API_BFF["alldare-api (REST to gRPC BFF Router)"]
-            CORE_SVC["Core Java Microservices (auth, podcasts, posts, media, profiles, stats)"]
+            CORE_SVC["Core Java Microservices (auth, podcasts, posts, feeds, comments, media, profiles, financial, notifications, stats)"]
             MSG_KV["Apache Kvrocks (RocksDB Streams) & Valkey 8.0 (Cache)"]
             CH["ClickHouse OLAP (Columnar Analytics Telemetry)"]
             WORKER["alldare-media-worker (FFmpeg Transcoder)"]
-            VECTOR["alldare-vector (Host and Container Log Shipper)"]
-            LOKI["Grafana Loki and Grafana (In-VPC Monitoring)"]
+            VECTOR["alldare-vector (Gzipped JSON Log Shipper to DO Spaces S3)"]
+            DOZZLE_A["dozzle-agent (VPC Port 7007 Live Log Stream)"]
         end
 
-        subgraph DropletB["Droplet B: Air-Gapped Admin Node (1-2 vCPU / 2-4 GB RAM)"]
+        subgraph DropletB["Droplet B: Air-Gapped Admin Node (2 vCPU / 4 GB RAM)"]
             TS_DAEMON["tailscaled (Outbound WireGuard to Tailnet)"]
-            ADMIN_UI["alldare-admin-ui (Dedicated Staff SPA Port 3000)"]
-            ADMIN_API["alldare-admin-api (Staff Operations BFF Port 8095)"]
+            ADMIN_GW["alldare-admin-gateway (Single-Origin Edge Proxy Port 443)"]
+            ADMIN_UI["alldare-admin-ui (Dedicated Staff SPA)"]
+            ADMIN_API["alldare-admin-api & alldare-admin (Staff BFF & Audit Engine)"]
+            DOZZLE_B["dozzle-admin (Unified Live Logs UI /logs/)"]
+            PROM["Prometheus & Alertmanager (VPC Metrics Scraper & Alerting)"]
         end
 
         subgraph ManagedDataLayer["DigitalOcean Managed Data and Storage Layer"]
             DO_PG["DO Managed PostgreSQL 16 (Tenant DBs and Backups)"]
-            DO_SPACES["DO Spaces S3 Storage and Global CDN"]
+            DO_SPACES["DO Spaces S3 Storage (Media CDN & Compressed Log Archive)"]
         end
     end
 
@@ -83,14 +86,19 @@ flowchart TB
     CORE_SVC --> CH
     CORE_SVC --> DO_SPACES
     WORKER --> DO_SPACES
+    VECTOR --> DO_SPACES
 
     STAFF["Platform Engineers and Staff"] --> TS_CTRL
     TS_CTRL --> TS_DAEMON
-    TS_DAEMON --> ADMIN_UI
-    TS_DAEMON --> ADMIN_API
-    ADMIN_API -->|Private VPC gRPC| CORE_SVC
-    ADMIN_API -->|Private VPC SQL| CH
-    ADMIN_API -->|Private VPC SQL| DO_PG
+    TS_DAEMON --> ADMIN_GW
+    ADMIN_GW --> ADMIN_UI
+    ADMIN_GW --> ADMIN_API
+    ADMIN_GW --> DOZZLE_B
+    DOZZLE_B -->|Private VPC :7007| DOZZLE_A
+    PROM -->|Private VPC :9100| GW
+    ADMIN_API -->|Private VPC gRPC :9080-9090| CORE_SVC
+    ADMIN_API -->|Private VPC HTTP :8123| CH
+    ADMIN_API -->|Private VPC SQL :25060| DO_PG
 ```
 
 ---
@@ -115,24 +123,26 @@ flowchart TB
   4. **Stateful In-Memory & Analytical Stores:**
      * **Apache Kvrocks & Valkey 8.0:** Apache Kvrocks (`messaging:6379`) for persistent RocksDB streams (`stream:posts`, `stream:media`, `stream:notifications`), and Valkey 8.0 (`cache:6380`) for in-memory timeline caches and session state.
      * **ClickHouse v24:** Columnar analytical database for high-throughput view counts, listen telemetry, and analytics queries.
-  5. **Observability Stack:**
-     * **Vector:** Lightweight container log and host metrics collector.
-     * **Grafana Loki:** Distributed log aggregation indexing container stdout/stderr.
-     * **Grafana:** Operational dashboards and infrastructure resource monitoring.
+  5. **Observability & Log Shipping Agents:**
+     * **Vector (`alldare-vector`):** Lightweight container log collector shipping gzipped JSON log batches to DigitalOcean Spaces S3 (`alldare-logs-prod`) for durable retention.
+     * **Dozzle Agent (`dozzle-agent`):** 32 MB footprint remote log agent bound exclusively to Droplet A's Private VPC IP (`:7007`), streaming live stdout/stderr to Droplet B's unified Dozzle UI (`/logs/`).
+     * **VPC Metrics Proxy (`alldare-gateway:9100`):** Internal RFC1918-restricted OpenResty server block exposing `/metrics/<service>` across all 12 services for cross-droplet Prometheus scraping.
 
 ---
 
 ### 3.2 Droplet B: Air-Gapped Staff Admin & Operations Node
-* **Compute Tier:** 1× DigitalOcean Basic Droplet (1–2 vCPU / 2–4 GB RAM, 50 GB SSD) — **$12.00 – $24.00 / month**.
+* **Compute Tier:** 1× DigitalOcean Basic Droplet (2 vCPU / 4 GB RAM, 80 GB SSD, `s-2vcpu-4gb`) — **$24.00 / month**.
 * **Public Ports:** **NONE.** DigitalOcean Cloud Firewall drops all inbound public traffic (`DROP 0.0.0.0/0`).
 * **Ingress Mechanism (Zero-Trust via Tailscale):**
   * Droplet B runs the background **Tailscale** (`tailscaled`) daemon, establishing an outbound encrypted WireGuard connection to the private Tailnet.
   * Access to administrative tools is restricted to authenticated staff workstations on the Tailnet, protected by corporate Google Workspace/GitHub SSO and hardware 2FA (WebAuthn / FIDO2).
   * Lock-in Protection: Uses open-source WireGuard protocol, allowing a seamless zero-client-reconfiguration migration to self-hosted **Headscale** at any time.
 * **Component Responsibilities:**
-  1. **Staff UI (`alldare-admin-ui`):** Standalone Angular SPA dedicated solely to staff workflows (Platform Pulse, Master Shows Catalog, XML Validator, User Triage, Transcoder Worker Queue, DMCA Review). Zero administrative code or staff routes are bundled into public client apps.
-  2. **Admin BFF (`alldare-admin-api`):** Back-office orchestration service communicating across the private DO VPC (`10.106.0.0/16`) with Droplet A's internal microservices via gRPC and ClickHouse JDBC.
-  3. **Blast Radius Isolation:** Heavy admin aggregations and bulk moderation exports run on dedicated compute and cannot starve consumer/creator workloads on Droplet A.
+  1. **Single-Origin Admin Edge (`alldare-admin-gateway`):** OpenResty proxy terminating TLS on `tailscale0:443` and unifying access across `/` (Admin SPA), `/api/` (Admin BFF), `/logs/` (Dozzle unified log viewer across Droplets A & B), and `/flags/` (Unleash feature flags).
+  2. **Staff UI (`alldare-admin-ui`):** Standalone Angular SPA dedicated solely to staff workflows (Platform Pulse, Master Shows Catalog, XML Validator, User Triage, Transcoder Worker Queue, DMCA Review). Zero administrative code or staff routes are bundled into public client apps.
+  3. **Admin BFF & Audit Engine (`alldare-admin-api` & `alldare-admin`):** Back-office orchestration and stateful audit service (`stream:admin:audit`) communicating across the private DO VPC (`10.106.0.0/16`) with Droplet A's internal microservices via gRPC (`:9080–9090`) and ClickHouse HTTP (`:8123`), with `alldare-admin` HikariCP capped at `2` connections to stay safely within the 22-connection Managed PostgreSQL budget.
+  4. **Prometheus & Alertmanager:** Scrapes Droplet B local actuators and Droplet A's VPC metrics proxy (`droplet-a:9100/metrics/<service>`), dispatching incident alerts via Slack and Twilio.
+  5. **Blast Radius Isolation:** Heavy admin aggregations and bulk moderation exports run on dedicated compute and cannot starve consumer/creator workloads on Droplet A.
 
 ---
 
@@ -141,7 +151,7 @@ flowchart TB
   * **Configuration:** 1 vCPU / 1 GB RAM dedicated database cluster — **$15.00 / month**.
   * **Features:** Automated daily backups with point-in-time recovery (PITR), automated security patching, standby failover options, and TLS encryption (`?sslmode=require`).
   * **Multi-Tenancy:** Isolated databases per microservice (`alldare_auth`, `alldare_posts`, `alldare_podcasts`, `alldare_profiles`, etc.).
-  * **Transactional Outbox:** Hosts atomic outbox tables (`outbox`) for resilient Redis Stream publication via [`OutboxWorker`](file:///home/ben/Projects/alldare/alldare-common-stateful/src/main/java/online/alldare/common/stateful/messaging/OutboxWorker.java).
+  * **Tiered Hybrid Transactional Outbox:** Domain events are appended to persistent host-mounted **Chronicle Queue L1 WAL** volumes (`outbox_*` mounted at `/var/log/alldare/outbox`) via `ChronicleOutboxPublisher` and flushed asynchronously to Apache Kvrocks Streams via `ChronicleOutboxFlusher`, bypassing relational DB polling load.
 * **DO Spaces (S3 Object Storage) + Global CDN:**
   * **Configuration:** Base tier includes 250 GB storage + 1,000 GB (1 TB) outbound transfer — **$5.00 / month** ($0.01/GB overage).
   * **Workloads:** Podcast episode MP3s, iTunes cover artwork, creator video uploads, transcode outputs.
@@ -250,18 +260,18 @@ Administrative workflows, financial operations, and content moderation are compl
 
 | Resource | Configuration | Monthly Cost |
 |---|---|---|
-| **Droplet A (Platform Node)** | 4 vCPU / 8 GB RAM (High-Performance Droplet) | **$48.00** |
-| **Droplet B (Air-Gapped Admin Node)**| 1 vCPU / 2 GB RAM *(or $24.00 for 2 vCPU / 4 GB)* | **$12.00** |
+| **Droplet A (Platform Node)** | 4 vCPU / 8 GB RAM (`s-4vcpu-8gb`) | **$48.00** |
+| **Droplet B (Air-Gapped Admin Node)**| 2 vCPU / 4 GB RAM (`s-2vcpu-4gb`) | **$24.00** |
 | **DO Managed PostgreSQL 16** | 1 vCPU / 1 GB RAM Dedicated Cluster | **$15.00** |
-| **DO Spaces S3 + CDN** | 250 GB Storage + 1,000 GB Transfer Base Plan | **$5.00** |
+| **DO Spaces S3 + CDN** | 250 GB Storage + 1,000 GB Transfer Base Plan (`alldare-media-prod` + `alldare-logs-prod`) | **$5.00** |
 | **Data Egress (<24,000 listens)** | Fully covered by base quotas | **$0.00** |
 | **DigitalOcean Private VPC** | 10 Gbps Private Subnet (`10.106.0.0/16`) | **$0.00** |
 | **Cloudflare Edge CDN & WAF** | Free Plan (DDoS shield, SSL, edge caching) | **$0.00** |
 | **Tailscale Zero-Trust Mesh** | Free Tier (Up to 3 users + 100 devices) | **$0.00** |
 | **Staging Environment (Ephemeral)** | Golden Snapshot storage (~10–20 GB @ $0.06/GB/mo) + on-demand run | **~$0.60 – $1.20 / month** |
-| **Total Monthly Infrastructure Cost** | | **~$80.60 – $81.20 / month** |
+| **Total Monthly Infrastructure Cost** | | **~$92.60 – $93.20 / month** |
 
-*(Single-Droplet alternative without separate admin node: **$68.60 / month**).*
+*(Single-Droplet Phase 0 alternative without separate admin node: **$68.60 / month**).*
 
 ---
 
@@ -269,11 +279,11 @@ Administrative workflows, financial operations, and content moderation are compl
 
 Accounting for Stripe payment processing fees (2.9% + $0.30 per transaction):
 
-| Subscription Tier | Retail Price | Net Revenue After Stripe | Paying Subscribers Needed for Break-Even ($80/mo) |
+| Subscription Tier | Retail Price | Net Revenue After Stripe | Paying Subscribers Needed for Break-Even ($93/mo) |
 |---|---|---|---|
-| **`Creator Pro`** *(Podcasters / Creators)* | **$14.99 / mo** | **$14.26 / mo** | **6 subscribers** ($85.56 net) |
-| **`Alldare+`** *(Ad-Free Listeners)* | **$4.99 / mo** | **$4.55 / mo** | **18 subscribers** ($81.90 net) |
-| **Mixed Model** | Both tiers | Blended | **3 Creator Pro + 9 Alldare+ = 12 subscribers** ($83.73 net) |
+| **`Creator Pro`** *(Podcasters / Creators)* | **$14.99 / mo** | **$14.26 / mo** | **7 subscribers** ($99.82 net) |
+| **`Alldare+`** *(Ad-Free Listeners)* | **$4.99 / mo** | **$4.55 / mo** | **21 subscribers** ($95.55 net) |
+| **Mixed Model** | Both tiers | Blended | **4 Creator Pro + 8 Alldare+ = 12 subscribers** ($93.44 net) |
 
 ---
 
