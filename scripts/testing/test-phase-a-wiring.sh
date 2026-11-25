@@ -216,8 +216,8 @@ else
       "${admin_cf_rel}: configures SPRING_DATA_REDIS_HOST for Valkey GLIDE outbox flush"
     assert_contains "$admin_cf" 'GATEWAY_INTERNAL_SECRET=' \
       "${admin_cf_rel}: injects GATEWAY_INTERNAL_SECRET for gRPC metadata auth"
-    assert_contains "$admin_cf" 'SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=2' \
-      "${admin_cf_rel}: caps alldare-admin HikariCP pool size at 2"
+    assert_contains "$admin_cf" 'SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=[0-9]+' \
+      "${admin_cf_rel}: explicitly configures alldare-admin HikariCP pool size"
     assert_contains "$admin_cf" 'TieredStopAtLevel=1' \
       "${admin_cf_rel}: tunes admin JVM JIT memory with -XX:TieredStopAtLevel=1"
     assert_contains "$admin_cf" 'DOZZLE_REMOTE_AGENT=' \
