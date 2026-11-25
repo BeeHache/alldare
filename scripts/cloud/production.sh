@@ -214,6 +214,42 @@ get_ssh_key_ids() {
   doctl compute ssh-key list --format ID --no-header 2>/dev/null | tr '\n' ',' | sed 's/,$//'
 }
 
+readonly PGBOUNCER_POOL_SPECS=(
+  "auth-pool:alldare_auth:3"
+  "posts-pool:alldare_posts:3"
+  "feeds-pool:alldare_feeds:3"
+  "podcasts-pool:alldare_podcasts:3"
+  "profiles-pool:alldare_profiles:1"
+  "comments-pool:alldare_comments:1"
+  "media-pool:alldare_media:1"
+  "financial-pool:alldare_financial:1"
+  "admin-pool:alldare_admin:1"
+  "unleash-pool:unleash:1"
+)
+
+ensure_pgbouncer_pools() {
+  local db_id="$1"
+  local db_user="${POSTGRES_POOL_USER:-doadmin}"
+  log_info "Configuring weighted PgBouncer Transaction Pools (:25061, 18 max backends)..."
+  local existing_pools=""
+  if [[ "$DRY_RUN" != "true" && -n "$db_id" ]]; then
+    existing_pools=$(doctl databases pool list "$db_id" --format Name --no-header 2>/dev/null || true)
+  fi
+
+  local spec pool_name db_name pool_size
+  for spec in "${PGBOUNCER_POOL_SPECS[@]}"; do
+    IFS=':' read -r pool_name db_name pool_size <<< "$spec"
+    if [[ "$DRY_RUN" == "true" ]]; then
+      log_cmd "doctl databases pool create ${db_id:-<cluster_id>} ${pool_name} --db ${db_name} --mode transaction --size ${pool_size} --user ${db_user}"
+    elif echo "$existing_pools" | grep -qx "$pool_name"; then
+      log_info "  PgBouncer pool '${pool_name}' (${db_name}, size=${pool_size}) already exists."
+    else
+      doctl databases pool create "$db_id" "$pool_name" --db "$db_name" --mode transaction --size "$pool_size" --user "$db_user" >/dev/null
+      log_success "  Created PgBouncer transaction pool '${pool_name}' (size=${pool_size})."
+    fi
+  done
+}
+
 # ==============================================================================
 # SUBCOMMAND: provision
 # ==============================================================================
@@ -240,11 +276,12 @@ provision_phase_1() {
     log_info "VPC '${DO_VPC_NAME}' already exists (ID: ${vpc_id})."
   fi
 
-  # 2. Managed PostgreSQL 16
+  # 2. Managed PostgreSQL 16 + Weighted PgBouncer Transaction Pools
   log_info "Checking Managed PostgreSQL 16 Cluster..."
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "doctl databases create alldare-postgres-prod --engine pg --version 16 --region ${DO_REGION} --size db-s-1vcpu-1gb"
-    log_cmd "doctl databases db create <cluster_id> alldare_auth alldare_profiles alldare_media alldare_financial alldare_podcasts alldare_statistics unleash"
+    log_cmd "doctl databases db create <cluster_id> alldare_auth alldare_posts alldare_feeds alldare_profiles alldare_comments alldare_media alldare_financial alldare_podcasts alldare_admin unleash"
+    ensure_pgbouncer_pools "<cluster_id>"
   else
     local db_id
     db_id=$(doctl databases list --format ID,Name --no-header 2>/dev/null | awk '$2 ~ /alldare-postgres/ {print $1}' | head -n 1 || true)
@@ -255,6 +292,7 @@ provision_phase_1() {
     else
       log_info "Managed PostgreSQL 16 cluster already exists (ID: ${db_id})."
     fi
+    ensure_pgbouncer_pools "$db_id"
   fi
 
   # 3. DO Spaces Bucket
@@ -372,19 +410,24 @@ provision_phase_3() {
     log_info "Ensuring Droplet B drops all public inbound connections (Zero-Trust via Tailscale)."
   fi
 
-  log_info "3. Tailscale Zero-Trust Mesh Setup on Droplet B (${droplet_b_ip}):"
+  log_info "3. Tailscale WireGuard Mesh Setup on Droplets A & B (Encrypted East-West + Admin Zero-Trust):"
+  local ts_a_cmd="(command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
   local ts_b_cmd="(command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
   if [[ -n "${TS_AUTHKEY:-}" ]]; then
+    ts_a_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-core-node' --accept-routes || true)"
     ts_b_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-node' --ssh --accept-routes || true)"
   else
+    ts_a_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --hostname='alldare-core-node' --accept-routes || true)"
     ts_b_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --hostname='alldare-admin-node' --ssh --accept-routes || true)"
   fi
 
   if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "ssh ${SSH_USER}@${droplet_a_ip} \"${ts_a_cmd}\""
     log_cmd "ssh ${SSH_USER}@${droplet_b_ip} \"${ts_b_cmd}\""
   else
+    ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${droplet_a_ip}" "$ts_a_cmd"
     ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${droplet_b_ip}" "$ts_b_cmd"
-    log_success "Tailscale Zero-Trust SSH and Mesh verified on Droplet B."
+    log_success "Tailscale WireGuard Mesh verified across Droplets A & B."
   fi
   log_success "Phase 3 completed!"
 }

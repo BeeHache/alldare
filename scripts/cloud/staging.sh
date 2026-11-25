@@ -116,6 +116,20 @@ STAGING_DATABASES=(
   "unleash_staging"
 )
 
+# Staging PgBouncer Transaction Pool Specs (pool_name:db_name:size)
+STAGING_PGBOUNCER_POOLS=(
+  "auth-staging-pool:alldare_auth_staging:2"
+  "posts-staging-pool:alldare_posts_staging:2"
+  "feeds-staging-pool:alldare_feeds_staging:2"
+  "podcasts-staging-pool:alldare_podcasts_staging:2"
+  "profiles-staging-pool:alldare_profiles_staging:1"
+  "comments-staging-pool:alldare_comments_staging:1"
+  "media-staging-pool:alldare_media_staging:1"
+  "financial-staging-pool:alldare_financial_staging:1"
+  "admin-staging-pool:alldare_admin_staging:1"
+  "unleash-staging-pool:unleash_staging:1"
+)
+
 # DigitalOcean Spaces S3 Object Storage & CDN (Staging)
 DO_SPACES_BUCKET="${DO_SPACES_BUCKET:-${SPACES_BUCKET:-alldare-media-staging}}"
 DO_SPACES_REGION="${DO_SPACES_REGION:-${SPACES_REGION:-nyc3}}"
@@ -267,6 +281,24 @@ ensure_staging_databases() {
   else
     log_success "All 10 logical staging databases verified on Managed PostgreSQL cluster."
   fi
+
+  log_info "Verifying staging PgBouncer Transaction Pools (:25061)..."
+  local existing_pools=""
+  local pool_user="${POSTGRES_POOL_USER:-doadmin}"
+  if [[ "$DRY_RUN" != "true" ]]; then
+    existing_pools=$(doctl databases pool list "$cluster_id" --format Name --no-header 2>/dev/null | tr -d '│' | awk '{print $1}' || true)
+  fi
+  local spec pool_name p_db p_size
+  for spec in "${STAGING_PGBOUNCER_POOLS[@]}"; do
+    IFS=':' read -r pool_name p_db p_size <<< "$spec"
+    if echo "$existing_pools" | grep -qx "$pool_name"; then
+      printf "  ✓ Pool %-32s ${GREEN}[EXISTS]${NC}\n" "'${pool_name}'"
+    elif [[ "$DRY_RUN" == "true" ]]; then
+      log_cmd "doctl databases pool create ${cluster_id} ${pool_name} --db ${p_db} --mode transaction --size ${p_size} --user ${pool_user}"
+    else
+      doctl databases pool create "$cluster_id" "$pool_name" --db "$p_db" --mode transaction --size "$p_size" --user "$pool_user" >/dev/null || log_warn "  Pool '${pool_name}' skipped (cluster connection capacity reached)."
+    fi
+  done
 }
 
 get_staging_spaces_cdn() {

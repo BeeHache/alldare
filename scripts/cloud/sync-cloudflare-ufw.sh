@@ -215,6 +215,10 @@ elif [[ "$ALLOW_ALL_SSH" == "true" ]]; then
   run_ufw limit 22/tcp comment 'Rate-limited SSH'
 fi
 
+# Permit encrypted Tailscale WireGuard Mesh interface (east-west Droplet B <-> Droplet A)
+log_info "Permitting encrypted Tailscale WireGuard mesh traffic on tailscale0..."
+run_ufw allow in on tailscale0 comment 'Tailscale WireGuard Mesh'
+
 # Add Private VPC East-West Rules (gRPC, ClickHouse, Metrics Proxy, Dozzle Agent)
 VPC_CIDRS=("${DEFAULT_VPC_CIDRS[@]}")
 if [[ ${#CUSTOM_VPC_CIDRS[@]} -gt 0 ]]; then

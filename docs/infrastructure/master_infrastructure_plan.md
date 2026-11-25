@@ -140,18 +140,19 @@ flowchart TB
 * **Component Responsibilities:**
   1. **Single-Origin Admin Edge (`alldare-admin-gateway`):** OpenResty proxy terminating TLS on `tailscale0:443` and unifying access across `/` (Admin SPA), `/api/` (Admin BFF), `/logs/` (Dozzle unified log viewer across Droplets A & B), and `/flags/` (Unleash feature flags).
   2. **Staff UI (`alldare-admin-ui`):** Standalone Angular SPA dedicated solely to staff workflows (Platform Pulse, Master Shows Catalog, XML Validator, User Triage, Transcoder Worker Queue, DMCA Review). Zero administrative code or staff routes are bundled into public client apps.
-  3. **Admin BFF & Audit Engine (`alldare-admin-api` & `alldare-admin`):** Back-office orchestration and stateful audit service (`stream:admin:audit`) communicating across the private DO VPC (`10.106.0.0/16`) with Droplet A's internal microservices via gRPC (`:9080–9090`) and ClickHouse HTTP (`:8123`), with `alldare-admin` HikariCP capped at `2` connections to stay safely within the 22-connection Managed PostgreSQL budget.
-  4. **Prometheus & Alertmanager:** Scrapes Droplet B local actuators and Droplet A's VPC metrics proxy (`droplet-a:9100/metrics/<service>`), dispatching incident alerts via Slack and Twilio.
+  3. **Admin BFF & Audit Engine (`alldare-admin-api` & `alldare-admin`):** Back-office orchestration and stateful audit service (`stream:admin:audit`) communicating across an encrypted **Tailscale WireGuard tunnel (`tailscale0`, `100.x.y.z`)** with Droplet A's internal microservices via authenticated gRPC (`:9080–9090`, verified via constant-time `x-gateway-secret` interceptors) and ClickHouse HTTP (`:8123`), backed by PgBouncer transaction pooling (`:25061`).
+  4. **Prometheus & Alertmanager:** Scrapes Droplet B local actuators and Droplet A's internal metrics proxy (`droplet-a:9100/metrics/<service>`) over WireGuard, dispatching incident alerts via Slack and Twilio.
   5. **Blast Radius Isolation:** Heavy admin aggregations and bulk moderation exports run on dedicated compute and cannot starve consumer/creator workloads on Droplet A.
 
 ---
 
 ### 3.3 Managed Data & Storage Layer
-* **DO Managed PostgreSQL 16:**
-  * **Configuration:** 1 vCPU / 1 GB RAM dedicated database cluster — **$15.00 / month**.
+* **DO Managed PostgreSQL 16 + Built-In PgBouncer Multiplexing:**
+  * **Configuration:** 1 vCPU / 1 GB RAM dedicated database cluster (`22` usable backend connections) — **$15.00 / month**.
+  * **Weighted PgBouncer Transaction Pooling (`:25061`):** Weighted transaction pools (`size=3` for hot DBs `auth`, `posts`, `feeds`, `podcasts`; `size=1` for `profiles`, `comments`, `media`, `financial`, `admin`, `unleash` = `18` max PG backends) allow microservices to run **8–10 HikariCP connections** (`&prepareThreshold=0`) without exhausting cluster connections, while **`SPRING_FLYWAY_URL`** pins startup schema migrations to direct PostgreSQL **`:25060`** (`4` remaining connection slots) for session-level advisory locks.
   * **Features:** Automated daily backups with point-in-time recovery (PITR), automated security patching, standby failover options, and TLS encryption (`?sslmode=require`).
   * **Multi-Tenancy:** Isolated databases per microservice (`alldare_auth`, `alldare_posts`, `alldare_podcasts`, `alldare_profiles`, etc.).
-  * **Tiered Hybrid Transactional Outbox:** Domain events are appended to persistent host-mounted **Chronicle Queue L1 WAL** volumes (`outbox_*` mounted at `/var/log/alldare/outbox`) via `ChronicleOutboxPublisher` and flushed asynchronously to Apache Kvrocks Streams via `ChronicleOutboxFlusher`, bypassing relational DB polling load.
+  * **Tiered Hybrid Transactional Outbox:** Domain events are appended to persistent host-mounted **Chronicle Queue L1 WAL** volumes (`outbox_*` mounted at `/var/log/alldare/outbox`) via `ChronicleOutboxPublisher`, drained gracefully on `SIGTERM` via `SmartLifecycle` (`ChronicleOutboxFlusher`), and paired with rolling-window Tier-0 reconciliation workers in `alldare-financial` and `alldare-auth`.
 * **DO Spaces (S3 Object Storage) + Global CDN:**
   * **Configuration:** Base tier includes 250 GB storage + 1,000 GB (1 TB) outbound transfer — **$5.00 / month** ($0.01/GB overage).
   * **Workloads:** Podcast episode MP3s, iTunes cover artwork, creator video uploads, transcode outputs.
