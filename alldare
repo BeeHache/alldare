@@ -412,6 +412,10 @@ cmd_repo() {
       exec "${ROOT_DIR}/scripts/workspace/push-all-repos.sh" "$@"
       ;;
 
+    rebuild-images|rebuild)
+      exec "${ROOT_DIR}/scripts/workspace/rebuild-ghcr-images.sh" "$@"
+      ;;
+
     commit)
       local commit_type="${1:-modified}"
       shift || true

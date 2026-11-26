@@ -88,6 +88,7 @@ Coordination tools for managing the 29 decoupled platform repositories:
 * **`install-git-hooks.sh`**: Installs the pre-push git hook (`.githooks/pre-push`) across all 29 repositories to block accidental direct pushes to `master`.
 * **`set-platform-version.sh`**: Inspects or bumps the central Maven platform release version (`${revision}`) across parent POMs.
 * **`push-all-repos.sh`**: Pushes commits across all sub-repositories to origin.
+* **`rebuild-ghcr-images.sh`**: Triggers GitHub Actions `workflow_dispatch` on `master` across all 14 Java microservices (+ `media-worker`) and Angular SPAs to publish fresh `:latest` GHCR images.
 * **`commit-all-modified.sh` / `commit-all-staged.sh`**: Batch commits modified or staged files across repositories.
 
 ### 🛠️ Utilities & Fixtures (`scripts/utils/`)

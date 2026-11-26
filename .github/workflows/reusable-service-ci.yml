@@ -172,7 +172,7 @@ jobs:
   publish_container:
     name: Publish Container (GHCR)
     needs: [quality_gate]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && inputs.publish_container == true
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' && inputs.publish_container == true
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -202,7 +202,7 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          password: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
 
       # For Java microservices, clone foundations into root so multi-stage Docker build can resolve dependencies
       - name: Prepare Multi-Stage Java Build Context
@@ -259,6 +259,24 @@ jobs:
           if [ "${{ inputs.service_type }}" != "java" ]; then
             BUILD_CONTEXT="${REPO_NAME}"
             DOCKERFILE_PATH="${REPO_NAME}/${{ inputs.dockerfile_path }}"
+          elif ! grep -q "alldare-common-stateful" "${DOCKERFILE_PATH}" && grep -q "alldare-common-stateful" "${REPO_NAME}/pom.xml"; then
+            echo "Injecting missing shared foundation layers into ${DOCKERFILE_PATH}.ci..."
+            NEED_PARENT="false"
+            if ! grep -q "alldare-parent/" "${DOCKERFILE_PATH}"; then
+              NEED_PARENT="true"
+            fi
+            awk -v need_parent="${NEED_PARENT}" '
+              { print }
+              /mvn -f alldare-common\/pom\.xml install/ {
+                if (need_parent == "true") {
+                  print "COPY alldare-parent ./alldare-parent/"
+                  print "RUN --mount=type=cache,target=/root/.m2 mvn -f alldare-parent/pom.xml install -N"
+                }
+                print "COPY alldare-common-stateful ./alldare-common-stateful/"
+                print "RUN --mount=type=cache,target=/root/.m2 mvn -f alldare-common-stateful/pom.xml install -DskipTests"
+              }
+            ' "${DOCKERFILE_PATH}" > "${DOCKERFILE_PATH}.ci"
+            DOCKERFILE_PATH="${DOCKERFILE_PATH}.ci"
           fi
 
           echo "Building ${IMAGE_URI}:${IMAGE_TAG} and ${IMAGE_URI}:${SHA_TAG} from ${BUILD_CONTEXT}..."
@@ -270,3 +288,23 @@ jobs:
 
           docker push "${IMAGE_URI}:${IMAGE_TAG}"
           docker push "${IMAGE_URI}:${SHA_TAG}"
+
+          if [ "${REPO_NAME}" = "alldare-media" ]; then
+            OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+            WORKER_URI="ghcr.io/${OWNER_LC}/alldare-media-worker"
+            echo "Building and pushing companion worker image ${WORKER_URI}:${IMAGE_TAG}..."
+            printf '%s\n' \
+              "FROM ${IMAGE_URI}:${IMAGE_TAG}" \
+              "USER root" \
+              "RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*" \
+              "USER alldare:alldare" \
+              'ENTRYPOINT ["java", "-cp", "app.jar", "-Dloader.main=online.alldare.media.worker.MediaWorkerApplication", "org.springframework.boot.loader.launch.PropertiesLauncher"]' \
+              > Dockerfile.worker.ci
+            docker build \
+              -f Dockerfile.worker.ci \
+              -t "${WORKER_URI}:${IMAGE_TAG}" \
+              -t "${WORKER_URI}:${SHA_TAG}" \
+              .
+            docker push "${WORKER_URI}:${IMAGE_TAG}"
+            docker push "${WORKER_URI}:${SHA_TAG}"
+          fi
