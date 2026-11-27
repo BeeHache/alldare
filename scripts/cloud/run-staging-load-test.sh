@@ -295,8 +295,9 @@ ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
 
 # Upload test scripts to generator droplet
 log_info "Transferring k6 test scripts to generator droplet..."
-ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports && chmod 777 /root/load/reports"
+ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports"
 scp "${SSH_OPTS[@]}" -r "${LOAD_TESTS_DIR}"/* "root@${GEN_PUBLIC_IP}:/root/load/"
+ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports && chmod -R 777 /root/load/reports"
 
 # Execute k6 load test inside Docker on the generator droplet
 log_info "Executing k6 scenario: ${SCENARIO}.js..."
