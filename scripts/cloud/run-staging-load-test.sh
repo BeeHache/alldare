@@ -291,7 +291,7 @@ log_success "SSH connection established."
 # Ensure Docker runtime is installed on generator droplet
 log_info "Ensuring Docker runtime is ready on generator droplet..."
 ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
-  "command -v docker >/dev/null 2>&1 || (export DEBIAN_FRONTEND=noninteractive && apt-get update -qq && apt-get install -y -qq docker.io >/dev/null)"
+  "command -v docker >/dev/null 2>&1 || (export DEBIAN_FRONTEND=noninteractive && apt-get -o DPkg::Lock::Timeout=120 update -qq && apt-get -o DPkg::Lock::Timeout=120 install -y -qq docker.io >/dev/null)"
 
 # Upload test scripts to generator droplet
 log_info "Transferring k6 test scripts to generator droplet..."
