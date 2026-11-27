@@ -226,6 +226,8 @@ if [[ ${#CUSTOM_VPC_CIDRS[@]} -gt 0 ]]; then
 fi
 log_info "Applying DigitalOcean Private VPC east-west rules (${VPC_CIDRS[*]})..."
 for cidr in "${VPC_CIDRS[@]}"; do
+  run_ufw allow proto tcp from "$cidr" to any port 80 comment 'Private VPC Gateway HTTP'
+  run_ufw allow proto tcp from "$cidr" to any port 443 comment 'Private VPC Gateway HTTPS'
   run_ufw allow proto tcp from "$cidr" to any port 9080:9090 comment 'Private VPC gRPC'
   run_ufw allow proto tcp from "$cidr" to any port 9000 comment 'Private VPC Auth JWKS'
   run_ufw allow proto tcp from "$cidr" to any port 6379 comment 'Private VPC Kvrocks Streams'

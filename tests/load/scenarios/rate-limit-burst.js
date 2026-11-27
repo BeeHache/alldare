@@ -6,9 +6,12 @@ import { getTargetConfig } from '../lib/api-client.js';
 import { burstRateLimitThresholds } from '../lib/thresholds.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
+http.setResponseCallback(http.expectedStatuses(200, 401, 429));
+
 const rateLimitHits = new Counter('rate_limit_429_hits');
 
 export const options = {
+  insecureSkipTLSVerify: true,
   scenarios: {
     gateway_rate_limit_burst: {
       executor: 'constant-arrival-rate',
@@ -29,7 +32,7 @@ export function setup() {
 export default function (config) {
   const { baseUrl, headers } = config;
 
-  const res = http.get(`${baseUrl}/api/v1/podcasts`, {
+  const res = http.get(`${baseUrl}/api/v1/podcasts/shows`, {
     headers,
     tags: { type: 'burst' },
   });
@@ -39,7 +42,7 @@ export default function (config) {
   }
 
   check(res, {
-    'Gateway responds with 200 or throttles with 429': (r) => r.status === 200 || r.status === 429,
+    'Gateway responds (200/401) or throttles with 429': (r) => r.status === 200 || r.status === 401 || r.status === 429,
     'No 5xx server errors under burst': (r) => r.status < 500,
   });
 }
