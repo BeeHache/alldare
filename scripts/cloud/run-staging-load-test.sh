@@ -39,12 +39,13 @@ log_error() { echo -e "${CLR_RED}✖${CLR_RESET} $*" >&2; }
 
 # Defaults
 TARGET_MODE="direct"                # direct (VPC Private IP), cloudflare (Edge CDN), or local
-SCENARIO="stepped-streaming"        # stepped-streaming, rss-syndication, rate-limit-burst
+SCENARIO="stepped-streaming"        # stepped-streaming, rss-syndication, rate-limit-burst, social-feed-mixed
 GEN_SIZE="${LOAD_GEN_SIZE:-s-2vcpu-4gb}"
 GEN_IMAGE="${LOAD_GEN_IMAGE:-ubuntu-24-04-x64}"
 DO_REGION="${DO_REGION:-nyc3}"
 DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
 STAGING_TAG="${STAGING_TAG:-alldare-staging}"
+STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.alldare.online}"
 STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.alldare.online}"
 DRY_RUN=false
 GEN_DROPLET_ID=""
@@ -60,7 +61,7 @@ ${CLR_BOLD}Options:${CLR_RESET}
   --target <mode>       Target mode: 'direct' (default: private VPC IP inside ${DO_VPC_NAME}),
                         'cloudflare' (via Cloudflare edge), or 'local' (local Docker)
   --scenario <name>     k6 scenario: 'stepped-streaming' (default),
-                        'rss-syndication', or 'rate-limit-burst'
+                        'rss-syndication', 'rate-limit-burst', or 'social-feed-mixed'
   --size <slug>         Generator droplet size (default: ${GEN_SIZE})
   --region <region>     DigitalOcean datacenter region (default: ${DO_REGION})
   --dry-run             Print orchestration steps without provisioning cloud resources
@@ -108,7 +109,7 @@ SCENARIO_FILE="${LOAD_TESTS_DIR}/scenarios/${SCENARIO}.js"
 
 if [[ ! -f "$SCENARIO_FILE" ]]; then
   log_error "Scenario file not found: ${SCENARIO_FILE}"
-  log_info "Available scenarios: stepped-streaming, rss-syndication, rate-limit-burst"
+  log_info "Available scenarios: stepped-streaming, rss-syndication, rate-limit-burst, social-feed-mixed"
   exit 1
 fi
 
@@ -195,7 +196,17 @@ if [[ "$DRY_RUN" == "true" ]]; then
   CORE_PRIVATE_IP="${CORE_PRIVATE_IP:-10.108.0.2}"
 fi
 
-if [[ "$TARGET_MODE" == "cloudflare" ]]; then
+if [[ "$SCENARIO" == "social-feed-mixed" ]]; then
+  if [[ "$TARGET_MODE" == "cloudflare" ]]; then
+    TARGET_URL="https://${STAGING_API_DOMAIN}"
+    HOST_HEADER=""
+    log_info "Targeting API Gateway via Cloudflare Edge CDN: ${TARGET_URL}"
+  else
+    TARGET_URL="https://${CORE_PRIVATE_IP}"
+    HOST_HEADER="${STAGING_API_DOMAIN}"
+    log_info "Targeting Direct Intra-VPC API Gateway: ${TARGET_URL} (Host: ${HOST_HEADER})"
+  fi
+elif [[ "$TARGET_MODE" == "cloudflare" ]]; then
   TARGET_URL="https://${STAGING_PODCASTS_DOMAIN}"
   HOST_HEADER=""
   log_info "Targeting via Cloudflare Edge CDN: ${TARGET_URL}"

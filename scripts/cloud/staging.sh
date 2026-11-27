@@ -665,6 +665,84 @@ cmd_status() {
 }
 
 # ------------------------------------------------------------------------------
+# Spin-up Helpers (Regional Size Fallback & Credential-Safe Ephemeral GHCR Pull)
+# ------------------------------------------------------------------------------
+resolve_available_droplet_size() {
+  local preferred="$1"
+  local snapshot_id="$2"
+
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "$preferred"
+    return 0
+  fi
+
+  local min_disk=0
+  if [[ -n "$snapshot_id" ]]; then
+    min_disk=$(doctl compute snapshot list --resource droplet -o json 2>/dev/null \
+      | jq -r --arg sid "$snapshot_id" '.[] | select((.id|tostring) == $sid or .name == $sid) | .min_disk_size // 0' \
+      | head -n 1 || echo "0")
+    min_disk="${min_disk:-0}"
+  fi
+
+  local sizes_json
+  sizes_json=$(doctl compute size list -o json 2>/dev/null || echo "[]")
+  if [[ "$sizes_json" == "[]" || -z "$sizes_json" ]]; then
+    echo "$preferred"
+    return 0
+  fi
+
+  local is_preferred_ok
+  is_preferred_ok=$(echo "$sizes_json" | jq -r --arg slug "$preferred" --arg reg "$DO_REGION" --argjson disk "$min_disk" \
+    '.[] | select(.slug == $slug and .available == true and (.regions | index($reg)) and .disk >= $disk) | .slug' | head -n 1 || true)
+  if [[ -n "$is_preferred_ok" ]]; then
+    echo "$preferred"
+    return 0
+  fi
+
+  local base_slug="${preferred%-intel}"
+  base_slug="${base_slug%-amd}"
+  local candidate
+  for candidate in "$base_slug" "${base_slug}-amd" "${base_slug}-intel"; do
+    local match
+    match=$(echo "$sizes_json" | jq -r --arg slug "$candidate" --arg reg "$DO_REGION" --argjson disk "$min_disk" \
+      '.[] | select(.slug == $slug and .available == true and (.regions | index($reg)) and .disk >= $disk) | .slug' | head -n 1 || true)
+    if [[ -n "$match" ]]; then
+      log_warn "Size '${preferred}' is unavailable in '${DO_REGION}'; falling back to '${match}'." >&2
+      echo "$match"
+      return 0
+    fi
+  done
+
+  echo "$preferred"
+}
+
+resolve_ghcr_token() {
+  if [[ -n "${GHCR_TOKEN:-}" ]]; then
+    printf "%s" "$GHCR_TOKEN"
+    return 0
+  fi
+  if command -v gh >/dev/null 2>&1; then
+    gh auth token 2>/dev/null || true
+  fi
+}
+
+remote_ghcr_login() {
+  local target_ip="$1"
+  local token
+  token=$(resolve_ghcr_token)
+  if [[ -n "$token" ]]; then
+    printf "%s" "$token" | ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${target_ip}" \
+      "docker login ghcr.io -u '${GHCR_USER:-BeeHache}' --password-stdin >/dev/null 2>&1" || true
+  fi
+}
+
+remote_ghcr_logout() {
+  local target_ip="$1"
+  ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${target_ip}" \
+    "docker logout ghcr.io >/dev/null 2>&1 || true; rm -f /root/.docker/config.json" || true
+}
+
+# ------------------------------------------------------------------------------
 # Spin-up Droplet A (Core)
 # ------------------------------------------------------------------------------
 up_core_droplet() {
@@ -678,20 +756,21 @@ up_core_droplet() {
     return 0
   fi
 
-  local snapshot_id vpc_id ssh_keys
+  local snapshot_id vpc_id ssh_keys effective_size
   snapshot_id=$(get_latest_golden_snapshot)
   vpc_id=$(get_vpc_uuid)
   ssh_keys=$(get_ssh_key_ids)
+  effective_size=$(resolve_available_droplet_size "$CORE_SIZE" "$snapshot_id")
 
   log_info "Creating Droplet '${BOLD}${CORE_DROPLET_NAME}${NC}'..."
   log_info "  Source Snapshot: ${snapshot_id}"
   log_info "  Region:          ${DO_REGION}"
   log_info "  VPC:             ${DO_VPC_NAME} (${vpc_id})"
-  log_info "  Size:            ${CORE_SIZE}"
+  log_info "  Size:            ${effective_size}"
 
   local droplet_output public_ip droplet_id private_ip
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute droplet create ${CORE_DROPLET_NAME} --image ${snapshot_id} --size ${CORE_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${CORE_TAG},ephemeral,core --wait"
+    log_cmd "doctl compute droplet create ${CORE_DROPLET_NAME} --image ${snapshot_id} --size ${effective_size} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${CORE_TAG},ephemeral,core --wait"
     public_ip="198.51.100.42"
     private_ip="10.108.0.2"
     droplet_id="999999991"
@@ -699,7 +778,7 @@ up_core_droplet() {
     local create_args=(
       compute droplet create "$CORE_DROPLET_NAME"
       --image "$snapshot_id"
-      --size "$CORE_SIZE"
+      --size "$effective_size"
       --region "$DO_REGION"
       --vpc-uuid "$vpc_id"
       --tag-names "${CORE_TAG},ephemeral,core"
@@ -759,8 +838,9 @@ up_core_droplet() {
   else
     deploy_cmd+=" && (cd alldare-infrastructure/droplet-phase0 && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
     deploy_cmd+=" && cd alldare-infrastructure/droplet-a-core"
+    deploy_cmd+=" && if [ -f .env ]; then sed -i \"s|^DROPLET_A_VPC_IP=.*|DROPLET_A_VPC_IP=${private_ip}|; s|^DROPLET_A_TAILSCALE_IP=.*|DROPLET_A_TAILSCALE_IP=\${DROPLET_A_TAILSCALE_IP}|\" .env; fi"
   fi
-  deploy_cmd+=" && if [ -f docker-compose.staging.yml ]; then (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d; else (docker compose -f docker-compose.prod.yml pull || true) && docker compose -f docker-compose.prod.yml up -d; fi"
+  deploy_cmd+=" && if [ -f docker-compose.staging.yml ]; then (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d --remove-orphans; else (docker compose -f docker-compose.prod.yml pull || true) && docker compose -f docker-compose.prod.yml up -d --remove-orphans; fi"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
   else
@@ -774,7 +854,17 @@ up_core_droplet() {
     if [[ "$ssh_retries" -ge 12 ]]; then
       log_warn "SSH connection timed out. Staging node is up, but auto-pull could not be executed."
     else
-      ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd"
+      if [[ "$STACK_TYPE" != "phase0" && -f "${ROOT_DIR}/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" ]]; then
+        scp -o StrictHostKeyChecking=accept-new "${ROOT_DIR}/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" \
+          "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" >/dev/null 2>&1 || true
+      fi
+      remote_ghcr_login "$public_ip"
+      ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd" || true
+      remote_ghcr_logout "$public_ip"
+      if [[ -f "${SCRIPT_DIR}/sync-cloudflare-ufw.sh" ]]; then
+        log_info "Synchronizing Cloudflare + VPC + Tailscale UFW perimeter rules on Droplet A..."
+        ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "bash -s -- --allow-all-ssh" < "${SCRIPT_DIR}/sync-cloudflare-ufw.sh" >/dev/null 2>&1 || true
+      fi
       log_success "Droplet A master trunk deployed and containers launched."
     fi
   fi
@@ -842,21 +932,22 @@ up_admin_droplet() {
     fi
   fi
 
-  local snapshot_id vpc_id ssh_keys
+  local snapshot_id vpc_id ssh_keys effective_admin_size
   snapshot_id=$(get_latest_admin_snapshot)
   vpc_id=$(get_vpc_uuid)
   ssh_keys=$(get_ssh_key_ids)
+  effective_admin_size=$(resolve_available_droplet_size "$ADMIN_SIZE" "$snapshot_id")
 
   log_info "Creating Droplet '${BOLD}${ADMIN_DROPLET_NAME}${NC}'..."
   log_info "  Source Snapshot: ${snapshot_id}"
   log_info "  Region:          ${DO_REGION}"
   log_info "  VPC:             ${DO_VPC_NAME} (${vpc_id})"
-  log_info "  Size:            ${ADMIN_SIZE}"
+  log_info "  Size:            ${effective_admin_size}"
   log_info "  Core VPC IP:     ${core_vpc_ip}"
 
   local droplet_output public_ip droplet_id private_ip
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute droplet create ${ADMIN_DROPLET_NAME} --image ${snapshot_id} --size ${ADMIN_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${ADMIN_TAG},ephemeral,admin --wait"
+    log_cmd "doctl compute droplet create ${ADMIN_DROPLET_NAME} --image ${snapshot_id} --size ${effective_admin_size} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${ADMIN_TAG},ephemeral,admin --wait"
     public_ip="198.51.100.43"
     private_ip="10.108.0.3"
     droplet_id="999999992"
@@ -864,7 +955,7 @@ up_admin_droplet() {
     local create_args=(
       compute droplet create "$ADMIN_DROPLET_NAME"
       --image "$snapshot_id"
-      --size "$ADMIN_SIZE"
+      --size "$effective_admin_size"
       --region "$DO_REGION"
       --vpc-uuid "$vpc_id"
       --tag-names "${ADMIN_TAG},ephemeral,admin"
@@ -891,13 +982,15 @@ up_admin_droplet() {
   fi
 
   # Deploy latest master trunk, bootstrap Host Tailscale SSH, discover TAILSCALE_IP, and launch compose stack
-  local deploy_cmd="cd /opt/alldare && git pull origin master && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi"
+  local deploy_cmd="cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi"
   if [[ -n "${TS_AUTHKEY:-}" ]]; then
     deploy_cmd+=" && (command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
     deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-staging-node' --ssh --accept-routes || true)"
   fi
-  deploy_cmd+=" && export TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null || echo '127.0.0.1')"
-  deploy_cmd+=" && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip} && docker compose -f docker-compose.staging.yml pull && docker compose -f docker-compose.staging.yml up -d"
+  deploy_cmd+=" && export TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null | head -n 1 || echo '127.0.0.1')"
+  deploy_cmd+=" && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip}"
+  deploy_cmd+=" && if [ -f .env ]; then sed -i \"s|^TAILSCALE_IP=.*|TAILSCALE_IP=\${TAILSCALE_IP}|; s|^DROPLET_A_VPC_IP=.*|DROPLET_A_VPC_IP=${core_vpc_ip}|\" .env; fi"
+  deploy_cmd+=" && (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d --remove-orphans"
 
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
@@ -913,7 +1006,13 @@ up_admin_droplet() {
     if [[ "$ssh_retries" -ge 12 ]]; then
       log_warn "SSH connection timed out. Droplet B is up, but auto-pull could not be executed."
     else
-      ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd"
+      if [[ -f "${ROOT_DIR}/alldare-infrastructure/droplet-b-admin/docker-compose.staging.yml" ]]; then
+        scp -o StrictHostKeyChecking=accept-new "${ROOT_DIR}/alldare-infrastructure/droplet-b-admin/docker-compose.staging.yml" \
+          "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/droplet-b-admin/docker-compose.staging.yml" >/dev/null 2>&1 || true
+      fi
+      remote_ghcr_login "$public_ip"
+      ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd" || true
+      remote_ghcr_logout "$public_ip"
       log_success "Droplet B master trunk deployed and containers launched."
     fi
   fi
@@ -1066,16 +1165,25 @@ cmd_test() {
     exit 1
   fi
 
+  local effective_admin_url="${STAGING_ADMIN_URL}"
+  if [[ "$DRY_RUN" != "true" && "$effective_admin_url" == "http://${ADMIN_INTERNAL_HOST}" ]] && command -v tailscale >/dev/null 2>&1; then
+    local discovered_ts_ip
+    discovered_ts_ip=$(tailscale status --json 2>/dev/null | jq -r '.Peer[] | select(.HostName=="alldare-admin-staging-node") | .TailscaleIPs[0]' 2>/dev/null | head -n 1 || true)
+    if [[ -n "$discovered_ts_ip" ]]; then
+      effective_admin_url="http://${discovered_ts_ip}"
+    fi
+  fi
+
   local test_cmd=("$test_runner")
   case "$TARGET_DROPLET" in
     core)
       test_cmd+=(--url "https://${STAGING_API_DOMAIN}")
       ;;
     admin)
-      test_cmd+=(--admin-url "${STAGING_ADMIN_URL}" "08_admin_staff")
+      test_cmd+=(--admin-url "${effective_admin_url}" "08_admin_staff")
       ;;
     both)
-      test_cmd+=(--url "https://${STAGING_API_DOMAIN}" --admin-url "${STAGING_ADMIN_URL}")
+      test_cmd+=(--url "https://${STAGING_API_DOMAIN}" --admin-url "${effective_admin_url}")
       ;;
   esac
 
