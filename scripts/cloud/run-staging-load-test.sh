@@ -38,11 +38,14 @@ log_warn() { echo -e "${CLR_YELLOW}⚠${CLR_RESET} $*"; }
 log_error() { echo -e "${CLR_RED}✖${CLR_RESET} $*" >&2; }
 
 # Defaults
-TARGET_MODE="direct"                # direct, cloudflare, or local
+TARGET_MODE="direct"                # direct (VPC Private IP), cloudflare (Edge CDN), or local
 SCENARIO="stepped-streaming"        # stepped-streaming, rss-syndication, rate-limit-burst
 GEN_SIZE="${LOAD_GEN_SIZE:-s-2vcpu-4gb}"
+GEN_IMAGE="${LOAD_GEN_IMAGE:-ubuntu-24-04-x64}"
 DO_REGION="${DO_REGION:-nyc3}"
 DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
+STAGING_TAG="${STAGING_TAG:-alldare-staging}"
+STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.alldare.online}"
 DRY_RUN=false
 GEN_DROPLET_ID=""
 GEN_DROPLET_NAME=""
@@ -54,7 +57,7 @@ ${CLR_BOLD}Usage:${CLR_RESET}
   ./run-staging-load-test.sh [options]
 
 ${CLR_BOLD}Options:${CLR_RESET}
-  --target <mode>       Target mode: 'direct' (default: direct droplet IP),
+  --target <mode>       Target mode: 'direct' (default: private VPC IP inside ${DO_VPC_NAME}),
                         'cloudflare' (via Cloudflare edge), or 'local' (local Docker)
   --scenario <name>     k6 scenario: 'stepped-streaming' (default),
                         'rss-syndication', or 'rate-limit-burst'
@@ -118,6 +121,21 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# Build optional k6 environment flags (auth token & explicit fixture IDs)
+K6_ENV_ARGS=()
+if [[ -n "${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A:-}}" ]]; then
+  K6_ENV_ARGS+=(-e "AUTH_BEARER_TOKEN=${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A}}")
+fi
+if [[ -n "${PODCAST_SHOW_SLUG:-}" ]]; then
+  K6_ENV_ARGS+=(-e "PODCAST_SHOW_SLUG=${PODCAST_SHOW_SLUG}")
+fi
+if [[ -n "${PODCAST_SHOW_ID:-}" ]]; then
+  K6_ENV_ARGS+=(-e "PODCAST_SHOW_ID=${PODCAST_SHOW_ID}")
+fi
+if [[ -n "${PODCAST_EPISODE_ID:-}" ]]; then
+  K6_ENV_ARGS+=(-e "PODCAST_EPISODE_ID=${PODCAST_EPISODE_ID}")
+fi
+
 # ------------------------------------------------------------------------------
 # Mode 1: Local Docker Execution (For testing & development)
 # ------------------------------------------------------------------------------
@@ -126,9 +144,14 @@ if [[ "$TARGET_MODE" == "local" ]]; then
   mkdir -p "${LOAD_TESTS_DIR}/reports"
 
   LOCAL_URL="${TARGET_URL:-http://localhost:8080}"
+  LOCAL_HOST_HEADER="${TARGET_HOST_HEADER:-podcasts.alldare.local}"
   docker run --rm -i \
+    --network host \
     -v "${LOAD_TESTS_DIR}:/tests" \
+    -w /tests \
     -e TARGET_URL="${LOCAL_URL}" \
+    -e TARGET_HOST_HEADER="${LOCAL_HOST_HEADER}" \
+    "${K6_ENV_ARGS[@]}" \
     grafana/k6:latest run "/tests/scenarios/${SCENARIO}.js"
   exit 0
 fi
@@ -150,38 +173,58 @@ if [[ "$DRY_RUN" == "false" ]]; then
 fi
 
 log_info "Discovering active staging droplet..."
-STAGING_DROPLET_JSON=$(doctl compute droplet list --tag-name "alldare-staging-core" --format ID,Name,PublicIPv4,PrivateIPv4,Status --no-header 2>/dev/null | head -n 1 || true)
+STAGING_DROPLET_ROW=""
+if [[ "$DRY_RUN" == "false" ]]; then
+  for candidate_tag in "$STAGING_TAG" "alldare-staging-core" "alldare-staging-phase0"; do
+    STAGING_DROPLET_ROW=$(doctl compute droplet list --tag-name "$candidate_tag" --format ID,Name,PublicIPv4,PrivateIPv4,Status --no-header 2>/dev/null | head -n 1 || true)
+    if [[ -n "$STAGING_DROPLET_ROW" ]]; then
+      break
+    fi
+  done
 
-if [[ -z "$STAGING_DROPLET_JSON" && "$DRY_RUN" == "false" ]]; then
-  # Fallback to phase0 droplet tag
-  STAGING_DROPLET_JSON=$(doctl compute droplet list --tag-name "alldare-staging-phase0" --format ID,Name,PublicIPv4,PrivateIPv4,Status --no-header 2>/dev/null | head -n 1 || true)
+  if [[ -z "$STAGING_DROPLET_ROW" ]]; then
+    log_error "No active staging droplet found. Spin up staging first via: ./alldare staging up"
+    exit 1
+  fi
 fi
 
-if [[ -z "$STAGING_DROPLET_JSON" && "$DRY_RUN" == "false" ]]; then
-  log_error "No active staging droplet found. Spin up staging first via: ./alldare staging up"
-  exit 1
-fi
-
-CORE_PUBLIC_IP=$(echo "$STAGING_DROPLET_JSON" | awk '{print $3}')
-if [[ -z "$CORE_PUBLIC_IP" && "$DRY_RUN" == "true" ]]; then
-  CORE_PUBLIC_IP="198.51.100.42"
+CORE_PUBLIC_IP=$(echo "$STAGING_DROPLET_ROW" | awk '{print $3}')
+CORE_PRIVATE_IP=$(echo "$STAGING_DROPLET_ROW" | awk '{print $4}')
+if [[ "$DRY_RUN" == "true" ]]; then
+  CORE_PUBLIC_IP="${CORE_PUBLIC_IP:-198.51.100.42}"
+  CORE_PRIVATE_IP="${CORE_PRIVATE_IP:-10.108.0.2}"
 fi
 
 if [[ "$TARGET_MODE" == "cloudflare" ]]; then
-  TARGET_URL="https://staging-phase0.alldare.net"
+  TARGET_URL="https://${STAGING_PODCASTS_DOMAIN}"
   HOST_HEADER=""
   log_info "Targeting via Cloudflare Edge CDN: ${TARGET_URL}"
 else
-  TARGET_URL="http://${CORE_PUBLIC_IP}"
-  HOST_HEADER="staging-phase0.alldare.net"
-  log_info "Targeting Direct Ingress Gateway: ${TARGET_URL} (Host: ${HOST_HEADER})"
+  TARGET_URL="http://${CORE_PRIVATE_IP}"
+  HOST_HEADER="${STAGING_PODCASTS_DOMAIN}"
+  log_info "Targeting Direct Intra-VPC Ingress Gateway: ${TARGET_URL} (Host: ${HOST_HEADER})"
 fi
 
-# Locate VPC UUID
-VPC_UUID=$(doctl vpcs list --format ID,Name --no-header 2>/dev/null | grep "$DO_VPC_NAME" | awk '{print $1}' || true)
-if [[ -z "$VPC_UUID" && "$DRY_RUN" == "false" ]]; then
-  log_error "Could not locate VPC '${DO_VPC_NAME}' in region '${DO_REGION}'."
-  exit 1
+# Locate VPC UUID and SSH keys
+VPC_UUID=""
+SSH_KEYS=""
+if [[ "$DRY_RUN" == "true" ]]; then
+  VPC_UUID="mock-vpc-uuid-alldare-vpc-nyc3"
+  SSH_KEYS="12345678"
+else
+  VPC_UUID=$(doctl vpcs list --format ID,Name --no-header 2>/dev/null | awk -v vpc="$DO_VPC_NAME" '$2 == vpc {print $1}' | head -n 1 || true)
+  if [[ -z "$VPC_UUID" ]]; then
+    VPC_UUID=$(doctl vpcs list --format ID,Region,Default --no-header 2>/dev/null | awk -v r="$DO_REGION" '$2 == r && $3 == "true" {print $1}' | head -n 1 || true)
+  fi
+  if [[ -z "$VPC_UUID" ]]; then
+    log_error "Could not locate VPC '${DO_VPC_NAME}' in region '${DO_REGION}'."
+    exit 1
+  fi
+  SSH_KEYS=$(doctl compute ssh-key list --format ID --no-header 2>/dev/null | tr '\n' ',' | sed 's/,$//' || true)
+  if [[ -z "$SSH_KEYS" ]]; then
+    log_error "No SSH keys registered in DigitalOcean account; required for keyless SSH onto generator droplet."
+    exit 1
+  fi
 fi
 
 TIMESTAMP=$(date +%s)
@@ -190,37 +233,49 @@ GEN_DROPLET_NAME="alldare-load-gen-${TIMESTAMP}"
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare Platform — Ephemeral Staging k6 Load Test               ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-log_info "Generator Node:   ${GEN_DROPLET_NAME} (${GEN_SIZE} in ${DO_REGION})"
-log_info "Target Endpoint:  ${TARGET_URL}"
+log_info "Generator Node:   ${GEN_DROPLET_NAME} (${GEN_SIZE}, ${GEN_IMAGE} in ${DO_REGION})"
+log_info "VPC Attachment:   ${DO_VPC_NAME} (${VPC_UUID})"
+log_info "Target Endpoint:  ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
 log_info "Selected Scenario:${SCENARIO}.js"
 echo -e "${CLR_CYAN}-------------------------------------------------------------------${CLR_RESET}\n"
 
 if [[ "$DRY_RUN" == "true" ]]; then
-  log_info "[DRY-RUN] Would provision generator droplet: ${GEN_DROPLET_NAME}"
-  log_info "[DRY-RUN] Would upload ${LOAD_TESTS_DIR} and execute k6 in Docker"
-  log_info "[DRY-RUN] Would download reports to tests/load/reports/ and destroy droplet"
+  log_info "[DRY-RUN] Would provision generator droplet '${GEN_DROPLET_NAME}' with --vpc-uuid '${VPC_UUID}' --ssh-keys '${SSH_KEYS}'"
+  log_info "[DRY-RUN] Would verify intra-VPC HTTP/HTTPS ingress on Droplet A (${CORE_PRIVATE_IP})"
+  log_info "[DRY-RUN] Would upload ${LOAD_TESTS_DIR} and execute grafana/k6:latest run /tests/scenarios/${SCENARIO}.js"
+  log_info "[DRY-RUN] Would download reports to tests/load/reports/ and destroy droplet '${GEN_DROPLET_NAME}'"
   exit 0
 fi
 
-# Provision ephemeral generator droplet with Docker pre-installed
-log_info "Spinning up ephemeral generator droplet in ${DO_REGION}..."
+# Provision ephemeral generator droplet inside the same VPC with SSH keys
+log_info "Spinning up ephemeral generator droplet in ${DO_REGION} (${DO_VPC_NAME})..."
 CREATE_OUTPUT=$(doctl compute droplet create "$GEN_DROPLET_NAME" \
   --region "$DO_REGION" \
   --size "$GEN_SIZE" \
-  --image "docker-20-04" \
+  --image "$GEN_IMAGE" \
   --vpc-uuid "$VPC_UUID" \
+  --ssh-keys "$SSH_KEYS" \
   --tag-names "alldare-load-generator,ephemeral" \
   --wait \
-  --format ID,PublicIPv4 \
+  --format ID,PublicIPv4,PrivateIPv4 \
   --no-header)
 
 GEN_DROPLET_ID=$(echo "$CREATE_OUTPUT" | awk '{print $1}')
 GEN_PUBLIC_IP=$(echo "$CREATE_OUTPUT" | awk '{print $2}')
-log_success "Generator droplet provisioned! ID: ${GEN_DROPLET_ID}, Public IP: ${GEN_PUBLIC_IP}"
+GEN_PRIVATE_IP=$(echo "$CREATE_OUTPUT" | awk '{print $3}')
+log_success "Generator droplet provisioned! ID: ${GEN_DROPLET_ID}, Public IP: ${GEN_PUBLIC_IP}, VPC IP: ${GEN_PRIVATE_IP}"
 
-# Wait for SSH availability
-log_info "Waiting for SSH availability on ${GEN_PUBLIC_IP}..."
 SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes)
+
+# Ensure Droplet A UFW allows intra-VPC HTTP/HTTPS from generator private IP if UFW is active
+if [[ "$TARGET_MODE" == "direct" && -n "$CORE_PUBLIC_IP" && -n "$GEN_PRIVATE_IP" ]]; then
+  log_info "Ensuring Droplet A UFW permits intra-VPC ingress from ${GEN_PRIVATE_IP}..."
+  ssh "${SSH_OPTS[@]}" "root@${CORE_PUBLIC_IP}" \
+    "if command -v ufw >/dev/null 2>&1 && ufw status | grep -q 'Status: active'; then ufw allow proto tcp from ${GEN_PRIVATE_IP} to any port 80 comment 'Ephemeral k6 VPC HTTP' >/dev/null && ufw allow proto tcp from ${GEN_PRIVATE_IP} to any port 443 comment 'Ephemeral k6 VPC HTTPS' >/dev/null; fi" || true
+fi
+
+# Wait for SSH availability on generator droplet
+log_info "Waiting for SSH availability on ${GEN_PUBLIC_IP}..."
 MAX_RETRIES=30
 RETRY=0
 while ! ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "echo ready" &>/dev/null; do
@@ -233,23 +288,41 @@ while ! ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "echo ready" &>/dev/null; d
 done
 log_success "SSH connection established."
 
+# Ensure Docker runtime is installed on generator droplet
+log_info "Ensuring Docker runtime is ready on generator droplet..."
+ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
+  "command -v docker >/dev/null 2>&1 || (export DEBIAN_FRONTEND=noninteractive && apt-get update -qq && apt-get install -y -qq docker.io >/dev/null)"
+
 # Upload test scripts to generator droplet
 log_info "Transferring k6 test scripts to generator droplet..."
-ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports"
+ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports && chmod 777 /root/load/reports"
 scp "${SSH_OPTS[@]}" -r "${LOAD_TESTS_DIR}"/* "root@${GEN_PUBLIC_IP}:/root/load/"
 
 # Execute k6 load test inside Docker on the generator droplet
 log_info "Executing k6 scenario: ${SCENARIO}.js..."
-SET_HOST_OPT=""
+REMOTE_ENV_FLAGS="-e TARGET_URL='${TARGET_URL}'"
 if [[ -n "$HOST_HEADER" ]]; then
-  SET_HOST_OPT="-e TARGET_HOST_HEADER=${HOST_HEADER}"
+  REMOTE_ENV_FLAGS+=" -e TARGET_HOST_HEADER='${HOST_HEADER}'"
+fi
+if [[ -n "${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A:-}}" ]]; then
+  REMOTE_ENV_FLAGS+=" -e AUTH_BEARER_TOKEN='${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A}}'"
+fi
+if [[ -n "${PODCAST_SHOW_SLUG:-}" ]]; then
+  REMOTE_ENV_FLAGS+=" -e PODCAST_SHOW_SLUG='${PODCAST_SHOW_SLUG}'"
+fi
+if [[ -n "${PODCAST_SHOW_ID:-}" ]]; then
+  REMOTE_ENV_FLAGS+=" -e PODCAST_SHOW_ID='${PODCAST_SHOW_ID}'"
+fi
+if [[ -n "${PODCAST_EPISODE_ID:-}" ]]; then
+  REMOTE_ENV_FLAGS+=" -e PODCAST_EPISODE_ID='${PODCAST_EPISODE_ID}'"
 fi
 
+TEST_FAILED=false
 ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
   "docker run --rm -i \
     -v /root/load:/tests \
-    -e TARGET_URL='${TARGET_URL}' \
-    ${SET_HOST_OPT} \
+    -w /tests \
+    ${REMOTE_ENV_FLAGS} \
     grafana/k6:latest run /tests/scenarios/${SCENARIO}.js" || TEST_FAILED=true
 
 # Download test reports back to local machine
@@ -261,7 +334,7 @@ if [[ -f "${LOAD_TESTS_DIR}/reports/k6-report.html" ]]; then
   log_success "HTML Report generated: ${LOAD_TESTS_DIR}/reports/k6-report.html"
 fi
 
-if [[ "${TEST_FAILED:-false}" == "true" ]]; then
+if [[ "${TEST_FAILED}" == "true" ]]; then
   log_error "k6 load testing encountered threshold failures."
   exit 1
 else

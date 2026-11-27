@@ -352,10 +352,10 @@ ensure_staging_spaces() {
   ensure_spaces_credentials
 
   # 1. Manage Bucket & S3 Configurations via manage-spaces.py
-  if [[ -x "${ROOT_DIR}/scripts/manage-spaces.py" ]]; then
+  if [[ -x "${ROOT_DIR}/scripts/cloud/manage-spaces.py" || -f "${ROOT_DIR}/scripts/cloud/manage-spaces.py" ]]; then
     log_info "Configuring Spaces bucket '${BOLD}${DO_SPACES_BUCKET}${NC}' in ${DO_SPACES_REGION}..."
     local py_args=(
-      "${ROOT_DIR}/scripts/manage-spaces.py"
+      "${ROOT_DIR}/scripts/cloud/manage-spaces.py"
       --bucket "$DO_SPACES_BUCKET"
       --region "$DO_SPACES_REGION"
       --action "all"
@@ -369,7 +369,7 @@ ensure_staging_spaces() {
 
     python3 "${py_args[@]}" || log_warn "Spaces bucket configuration reported warnings."
   else
-    log_warn "manage-spaces.py script not found at ${ROOT_DIR}/scripts/manage-spaces.py"
+    log_warn "manage-spaces.py script not found at ${ROOT_DIR}/scripts/cloud/manage-spaces.py"
   fi
 
   # 2. DO Spaces CDN Endpoint
@@ -395,14 +395,14 @@ ensure_staging_spaces() {
   fi
 
   # 3. Cloudflare DNS for CDN & Media
-  if [[ -x "${ROOT_DIR}/scripts/cloudflare.sh" && -n "$CLOUDFLARE_API_TOKEN" ]]; then
+  if [[ -x "${ROOT_DIR}/scripts/cloud/cloudflare.sh" && -n "$CLOUDFLARE_API_TOKEN" ]]; then
     log_info "Configuring Cloudflare DNS CNAME for Staging CDN..."
     local cf_args=()
     if [[ "$DRY_RUN" == "true" ]]; then
       cf_args+=(--dry-run)
     fi
-    "${ROOT_DIR}/scripts/cloudflare.sh" set-record "${STAGING_CDN_DOMAIN}" "${cdn_endpoint:-$DO_SPACES_CDN_ORIGIN}" --type CNAME --proxied "${cf_args[@]}" >/dev/null 2>&1 || log_warn "Failed to set cdn-staging CNAME in Cloudflare"
-    "${ROOT_DIR}/scripts/cloudflare.sh" set-record "${STAGING_MEDIA_DOMAIN}" "${STAGING_CDN_DOMAIN}" --type CNAME --proxied "${cf_args[@]}" >/dev/null 2>&1 || log_warn "Failed to set media-staging CNAME in Cloudflare"
+    "${ROOT_DIR}/scripts/cloud/cloudflare.sh" set-record "${STAGING_CDN_DOMAIN}" "${cdn_endpoint:-$DO_SPACES_CDN_ORIGIN}" --type CNAME --proxied "${cf_args[@]}" >/dev/null 2>&1 || log_warn "Failed to set cdn-staging CNAME in Cloudflare"
+    "${ROOT_DIR}/scripts/cloud/cloudflare.sh" set-record "${STAGING_MEDIA_DOMAIN}" "${STAGING_CDN_DOMAIN}" --type CNAME --proxied "${cf_args[@]}" >/dev/null 2>&1 || log_warn "Failed to set media-staging CNAME in Cloudflare"
     log_success "Cloudflare DNS CNAME configured for ${STAGING_CDN_DOMAIN} and ${STAGING_MEDIA_DOMAIN}."
   fi
 }
@@ -741,7 +741,12 @@ up_core_droplet() {
   fi
 
   log_info "Deploying latest trunk on Droplet A (Stack: ${BOLD}${STACK_TYPE}${NC})..."
-  local deploy_cmd="cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && docker network create alldare-network 2>/dev/null || true"
+  local deploy_cmd="cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi && docker network create alldare-network 2>/dev/null || true"
+  if [[ -n "${TS_AUTHKEY:-}" ]]; then
+    deploy_cmd+=" && (command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
+    deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-core-staging-node' --accept-routes || true)"
+  fi
+  deploy_cmd+=" && export DROPLET_A_VPC_IP=${private_ip} && export DROPLET_A_TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null || echo '${private_ip}')"
   if [[ "$STACK_TYPE" == "phase0" ]]; then
     deploy_cmd+=" && (cd alldare-infrastructure/droplet-a-core && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
     deploy_cmd+=" && cd alldare-infrastructure/droplet-phase0"
@@ -886,7 +891,7 @@ up_admin_droplet() {
   fi
 
   # Deploy latest master trunk, bootstrap Host Tailscale SSH, discover TAILSCALE_IP, and launch compose stack
-  local deploy_cmd="cd /opt/alldare && git pull origin master"
+  local deploy_cmd="cd /opt/alldare && git pull origin master && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi"
   if [[ -n "${TS_AUTHKEY:-}" ]]; then
     deploy_cmd+=" && (command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
     deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-staging-node' --ssh --accept-routes || true)"
@@ -1054,7 +1059,7 @@ cmd_down() {
 # ------------------------------------------------------------------------------
 cmd_test() {
   log_info "Executing staging test suite for target: ${BOLD}${TARGET_DROPLET}${NC}..."
-  local test_runner="${ROOT_DIR}/scripts/run-staging-tests.sh"
+  local test_runner="${ROOT_DIR}/scripts/testing/run-staging-tests.sh"
 
   if [[ ! -f "$test_runner" ]]; then
     log_error "Test runner script not found at '${test_runner}'."
@@ -1365,9 +1370,14 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     -*)
-      log_error "Unknown option: $1"
-      cmd_help
-      exit 1
+      if [[ "$COMMAND" == "load" || "$COMMAND" == "load-test" || "$COMMAND" == "benchmark" || "$COMMAND" == "test" || "$COMMAND" == "verify" ]]; then
+        ARGS+=("$1")
+        shift
+      else
+        log_error "Unknown option: $1"
+        cmd_help
+        exit 1
+      fi
       ;;
     *)
       if [[ -z "$COMMAND" ]]; then

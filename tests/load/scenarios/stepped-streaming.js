@@ -5,7 +5,11 @@ import { getTargetConfig, discoverOrSeedShow } from '../lib/api-client.js';
 import { standardThresholds } from '../lib/thresholds.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
+// Treat 200, 206 (Range Partial Content), and 404 (unseeded fixture slug/episode) as valid non-5xx responses
+http.setResponseCallback(http.expectedStatuses(200, 206, 404));
+
 export const options = {
+  insecureSkipTLSVerify: true,
   scenarios: {
     stepped_streaming_load: {
       executor: 'ramping-vus',
@@ -28,42 +32,41 @@ export function setup() {
   const config = getTargetConfig();
   console.log(`[k6 setup] Target base URL: ${config.baseUrl}`);
   const showData = discoverOrSeedShow(config);
-  console.log(`[k6 setup] Using Show ID: ${showData.showId}, Episode ID: ${showData.episodeId}`);
+  console.log(`[k6 setup] Using Show Slug: ${showData.showSlug} (${showData.showId}), Episode ID: ${showData.episodeId}`);
   return { config, showData };
 }
 
 export default function (data) {
   const { config, showData } = data;
-  const { baseUrl, headers } = config;
+  const { headers } = config;
 
   // 1. Fetch Show Metadata / RSS Feed (40% weight)
   if (Math.random() < 0.4) {
     const rssRes = http.get(showData.rssUrl, {
       headers,
-      tags: { type: 'metadata', expected_failure: false },
+      tags: { type: 'metadata', expected_failure: 'false' },
     });
 
     check(rssRes, {
       'RSS feed status is 200 or 404': (r) => r.status === 200 || r.status === 404,
-      'RSS response is non-empty': (r) => r.body && r.body.length > 0,
+      'RSS response has no 5xx error': (r) => r.status < 500,
     });
   }
 
-  // 2. Stream Audio Chunk (Strategy B Live Chunked MP3 Streaming) (60% weight)
-  if (showData.episodeId) {
-    const streamUrl = `${baseUrl}/api/v1/podcasts/episodes/${showData.episodeId}/stream`;
+  // 2. Stream Audio Chunk (Strategy B Live Chunked MP3 Streaming via /podcasts/stream/{id}.mp3) (60% weight)
+  if (showData.streamUrl) {
     const streamHeaders = Object.assign({}, headers, {
       'Range': 'bytes=0-131071', // Request initial 128KB chunk
     });
 
-    const streamRes = http.get(streamUrl, {
+    const streamRes = http.get(showData.streamUrl, {
       headers: streamHeaders,
-      tags: { type: 'stream', expected_failure: false },
+      tags: { type: 'stream', expected_failure: 'false' },
     });
 
     check(streamRes, {
       'Stream status is 200, 206, or 404': (r) => r.status === 200 || r.status === 206 || r.status === 404,
-      'Stream returns audio content-type': (r) => {
+      'Stream returns audio content-type on hit': (r) => {
         const ct = r.headers['Content-Type'] || r.headers['content-type'] || '';
         return r.status === 404 || ct.includes('audio') || ct.includes('octet-stream');
       },

@@ -246,6 +246,10 @@ cmd_staging() {
     shift
     exec "${ROOT_DIR}/scripts/cloud/staging-reaper.sh" "$@"
   fi
+  if [[ "$subcmd" == "load" || "$subcmd" == "load-test" || "$subcmd" == "benchmark" ]]; then
+    shift
+    exec "${ROOT_DIR}/scripts/cloud/run-staging-load-test.sh" "$@"
+  fi
   exec "${ROOT_DIR}/scripts/cloud/staging.sh" "$@"
 }
 
@@ -289,6 +293,14 @@ cmd_test() {
 
     staging)
       exec "${ROOT_DIR}/scripts/testing/run-staging-tests.sh" "$@"
+      ;;
+
+    e2e|playwright)
+      exec "${ROOT_DIR}/scripts/testing/test-e2e.sh" "$@"
+      ;;
+
+    load|k6)
+      exec "${ROOT_DIR}/scripts/cloud/run-staging-load-test.sh" "$@"
       ;;
 
     security|scan)
