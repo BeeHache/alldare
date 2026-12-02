@@ -1,12 +1,21 @@
 import http from 'k6/http';
 
+let SAMPLE_MP3_BYTES = null;
+try {
+  SAMPLE_MP3_BYTES = open('../fixtures/sample.mp3', 'b');
+} catch (_) {
+  SAMPLE_MP3_BYTES = null;
+}
+
 export function getTargetConfig() {
-  const targetUrl = __ENV.TARGET_URL || 'http://localhost:8080';
+  const targetUrl = (__ENV.TARGET_URL || 'http://localhost:8080').replace(/\/$/, '');
   const hostHeader = __ENV.TARGET_HOST_HEADER || '';
+  const apiUrl = (__ENV.API_URL || targetUrl).replace(/\/$/, '');
+  const apiHostHeader = __ENV.API_HOST_HEADER || hostHeader;
   const bearerToken = __ENV.AUTH_BEARER_TOKEN || '';
 
   const headers = {
-    'Accept': 'application/json, audio/mpeg, application/rss+xml, application/xml',
+    Accept: 'application/json, audio/mpeg, application/rss+xml, application/xml',
     'User-Agent': 'Alldare-k6-LoadTest/1.0',
   };
 
@@ -18,23 +27,109 @@ export function getTargetConfig() {
   }
 
   return {
-    baseUrl: targetUrl.replace(/\/$/, ''),
+    baseUrl: targetUrl,
+    apiUrl,
+    apiHostHeader,
     headers,
     hasAuth: Boolean(bearerToken),
   };
 }
 
 /**
- * Discovers or falls back to a podcast show slug and episode ID matching PodcastRoutes.java:
- *   - Show list (authenticated): GET /api/v1/podcasts/shows
- *   - Episodes list:             GET /api/v1/podcasts/shows/{showId}/episodes
- *   - Public RSS 2.0 feed:       GET /podcasts/shows/{slug}/rss.xml
- *   - Chunked MP3 stream proxy:  GET /podcasts/stream/{episodeId}.mp3
+ * Ensures a valid 15-minute JWT is present on config (minting a run-scoped account via
+ * /api/v1/auth/register + /api/v1/auth/login when AUTH_BEARER_TOKEN is omitted).
+ */
+export function ensureAuthConfig(config) {
+  if (config.hasAuth) {
+    return config;
+  }
+
+  const apiHeaders = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    'User-Agent': 'Alldare-k6-LoadTest/1.0',
+  };
+  if (config.apiHostHeader) {
+    apiHeaders['Host'] = config.apiHostHeader;
+  }
+
+  const stamp = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
+  const login = `k6_bench_${stamp}`;
+  const password = 'K6BenchPass123!#';
+
+  const regRes = http.post(
+    `${config.apiUrl}/api/v1/auth/register`,
+    JSON.stringify({
+      login,
+      password,
+      email: `${login}@staging.alldare.online`,
+      displayName: login,
+    }),
+    { headers: apiHeaders, tags: { type: 'auth_setup', expected_failure: 'false' } }
+  );
+
+  if (regRes.status === 201 || regRes.status === 200 || regRes.status === 409) {
+    const loginRes = http.post(
+      `${config.apiUrl}/api/v1/auth/login`,
+      JSON.stringify({ login, password }),
+      { headers: apiHeaders, tags: { type: 'auth_setup', expected_failure: 'false' } }
+    );
+    if (loginRes.status === 200) {
+      try {
+        const token = JSON.parse(loginRes.body).accessToken;
+        if (token) {
+          const updatedHeaders = Object.assign({}, config.headers, {
+            Authorization: `Bearer ${token}`,
+          });
+          return Object.assign({}, config, {
+            headers: updatedHeaders,
+            bearerToken: token,
+            hasAuth: true,
+          });
+        }
+      } catch (_) {
+        // Keep unauthenticated fallback
+      }
+    }
+  }
+
+  return config;
+}
+
+function buildApiHeaders(authConfig, extra = {}) {
+  const h = Object.assign(
+    {
+      Accept: 'application/json',
+      'User-Agent': 'Alldare-k6-LoadTest/1.0',
+    },
+    extra
+  );
+  if (authConfig.apiHostHeader) {
+    h['Host'] = authConfig.apiHostHeader;
+  }
+  if (authConfig.headers && authConfig.headers['Authorization']) {
+    h['Authorization'] = authConfig.headers['Authorization'];
+  }
+  return h;
+}
+
+function isStreamReachable(baseUrl, headers, episodeId) {
+  const probeHeaders = Object.assign({}, headers, { Range: 'bytes=0-1023' });
+  delete probeHeaders['Authorization'];
+  const res = http.get(`${baseUrl}/podcasts/stream/${episodeId}.mp3`, {
+    headers: probeHeaders,
+    tags: { type: 'setup_probe', expected_failure: 'false' },
+  });
+  return res.status === 206 || res.status === 200;
+}
+
+/**
+ * Discovers an existing live-streamable show/episode or automatically seeds one via the BFF API.
  */
 export function discoverOrSeedShow(config) {
-  const { baseUrl, headers, hasAuth } = config;
+  const { baseUrl } = config;
 
-  // Allow explicit overrides via environment
+  // 1. Explicit environment override
   if (__ENV.PODCAST_SHOW_SLUG && __ENV.PODCAST_EPISODE_ID) {
     return {
       showId: __ENV.PODCAST_SHOW_ID || '11111111-1111-1111-1111-111111111111',
@@ -45,53 +140,135 @@ export function discoverOrSeedShow(config) {
     };
   }
 
-  // Try authenticated API discovery when AUTH_BEARER_TOKEN is provided
-  if (hasAuth) {
-    const listRes = http.get(`${baseUrl}/api/v1/podcasts/shows`, {
-      headers,
-      tags: { type: 'metadata' },
+  const authConfig = ensureAuthConfig(config);
+
+  // 2. Discover an existing public show with a live 200/206 streamable episode
+  if (authConfig.hasAuth) {
+    const apiHeaders = buildApiHeaders(authConfig);
+    const listRes = http.get(`${authConfig.apiUrl}/api/v1/podcasts/shows`, {
+      headers: apiHeaders,
+      tags: { type: 'metadata', expected_failure: 'false' },
     });
 
     if (listRes.status === 200) {
       try {
         const data = JSON.parse(listRes.body);
-        const items = Array.isArray(data) ? data : (data.content || []);
-        if (items.length > 0) {
-          const publicShow = items.find((s) => s.isPublic && s.slug) || items[0];
-          const showSlug = publicShow.slug || publicShow.id;
-          const episodesRes = http.get(`${baseUrl}/api/v1/podcasts/shows/${publicShow.id}/episodes`, {
-            headers,
-            tags: { type: 'metadata' },
-          });
-          if (episodesRes.status === 200) {
-            const epData = JSON.parse(episodesRes.body);
-            const episodes = Array.isArray(epData) ? epData : (epData.content || []);
-            const publishedEp = episodes.find((e) => !e.isDraft) || episodes[0];
-            if (publishedEp) {
-              return {
-                showId: publicShow.id,
-                showSlug,
-                episodeId: publishedEp.id,
-                rssUrl: `${baseUrl}/podcasts/shows/${showSlug}/rss.xml`,
-                streamUrl: `${baseUrl}/podcasts/stream/${publishedEp.id}.mp3`,
-              };
+        const items = Array.isArray(data) ? data : data.content || [];
+        for (const candidate of items) {
+          if (!candidate.slug) continue;
+          const episodesRes = http.get(
+            `${authConfig.apiUrl}/api/v1/podcasts/shows/${candidate.id}/episodes`,
+            { headers: apiHeaders, tags: { type: 'metadata', expected_failure: 'false' } }
+          );
+          if (episodesRes.status !== 200) continue;
+          const epData = JSON.parse(episodesRes.body);
+          const episodes = Array.isArray(epData) ? epData : epData.content || [];
+          const publishedEp = episodes.find((e) => !e.isDraft) || episodes[0];
+          if (publishedEp && isStreamReachable(baseUrl, config.headers, publishedEp.id)) {
+            return {
+              showId: candidate.id,
+              showSlug: candidate.slug,
+              episodeId: publishedEp.id,
+              rssUrl: `${baseUrl}/podcasts/shows/${candidate.slug}/rss.xml`,
+              streamUrl: `${baseUrl}/podcasts/stream/${publishedEp.id}.mp3`,
+            };
+          }
+        }
+      } catch (_) {
+        // Proceed to auto-seed
+      }
+    }
+
+    // 3. Auto-seed a public show + published episode backed by live Spaces audio
+    const stamp = `${Date.now().toString(36)}`;
+    const slug = `k6-auto-${stamp}`;
+    let mediaUrl =
+      __ENV.PODCAST_BENCHMARK_MEDIA_URL ||
+      'https://alldare-media-staging.nyc3.digitaloceanspaces.com/public/load-benchmark.mp3';
+    let fileSizeBytes = SAMPLE_MP3_BYTES ? SAMPLE_MP3_BYTES.byteLength : 262144;
+
+    if (SAMPLE_MP3_BYTES && !__ENV.PODCAST_BENCHMARK_MEDIA_URL) {
+      const presignRes = http.get(
+        `${authConfig.apiUrl}/api/v1/storage/presigned-url?contentType=audio/mpeg`,
+        { headers: apiHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
+      );
+      if (presignRes.status === 200) {
+        try {
+          const presign = JSON.parse(presignRes.body);
+          if (presign.uploadUrl) {
+            const putRes = http.put(presign.uploadUrl, SAMPLE_MP3_BYTES, {
+              headers: { 'Content-Type': 'audio/mpeg' },
+              tags: { type: 'setup_seed', expected_failure: 'false' },
+            });
+            if ((putRes.status === 200 || putRes.status === 204) && presign.fileName) {
+              const cleanUrl = presign.uploadUrl.split('?')[0];
+              const headProbe = http.head(cleanUrl);
+              if (headProbe.status === 200) {
+                mediaUrl = cleanUrl;
+              }
             }
           }
+        } catch (_) {
+          // Keep default benchmark media URL
+        }
+      }
+    }
+
+    const jsonHeaders = buildApiHeaders(authConfig, { 'Content-Type': 'application/json' });
+    const showRes = http.post(
+      `${authConfig.apiUrl}/api/v1/podcasts/shows`,
+      JSON.stringify({
+        title: `k6 Benchmark Show ${stamp}`,
+        slug,
+        description: 'Automated k6 load benchmark show',
+        category: 'Technology',
+        authorName: 'Alldare Benchmark',
+        email: 'benchmark@alldare.online',
+        isPublic: true,
+        showType: 'AUDIO',
+      }),
+      { headers: jsonHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
+    );
+
+    if (showRes.status === 201 || showRes.status === 200) {
+      try {
+        const createdShow = JSON.parse(showRes.body);
+        const actualSlug = createdShow.slug || slug;
+        const epRes = http.post(
+          `${authConfig.apiUrl}/api/v1/podcasts/episodes`,
+          JSON.stringify({
+            showId: createdShow.id,
+            title: `k6 Benchmark Episode ${stamp}`,
+            description: 'Automated k6 streaming fixture',
+            mediaUrl,
+            mediaType: 'audio/mpeg',
+            durationSeconds: 60,
+            fileSizeBytes,
+            isDraft: false,
+          }),
+          { headers: jsonHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
+        );
+        if (epRes.status === 201 || epRes.status === 200) {
+          const createdEp = JSON.parse(epRes.body);
+          http.post(
+            `${authConfig.apiUrl}/api/v1/podcasts/episodes/${createdEp.id}/publish`,
+            null,
+            { headers: jsonHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
+          );
           return {
-            showId: publicShow.id,
-            showSlug,
-            episodeId: null,
-            rssUrl: `${baseUrl}/podcasts/shows/${showSlug}/rss.xml`,
-            streamUrl: null,
+            showId: createdShow.id,
+            showSlug: actualSlug,
+            episodeId: createdEp.id,
+            rssUrl: `${baseUrl}/podcasts/shows/${actualSlug}/rss.xml`,
+            streamUrl: `${baseUrl}/podcasts/stream/${createdEp.id}.mp3`,
           };
         }
       } catch (_) {
-        // Fall through to fallback fixture IDs
+        // Fall through to static fallback
       }
     }
   }
 
-  // Fallback fixture identifiers (exercises full OpenResty -> alldare-podcasts pipeline)
   const fallbackShowId = __ENV.PODCAST_SHOW_ID || '11111111-1111-1111-1111-111111111111';
   const fallbackShowSlug = __ENV.PODCAST_SHOW_SLUG || 'alldare-load-benchmark';
   const fallbackEpisodeId = __ENV.PODCAST_EPISODE_ID || '22222222-2222-2222-2222-222222222222';

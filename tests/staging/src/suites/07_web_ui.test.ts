@@ -21,7 +21,7 @@ function resolvePublisherUrl(baseUrl: string): string {
     return baseUrl;
   }
   if (url.hostname.includes('staging.alldare.online')) {
-    url.hostname = 'staging.alldare.online';
+    url.hostname = 'publisher-staging.alldare.online';
   } else if (url.hostname.startsWith('api.')) {
     url.hostname = url.hostname.replace(/^api\./, 'publisher.');
   } else if (url.hostname.includes('.local')) {

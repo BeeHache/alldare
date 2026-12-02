@@ -60,7 +60,7 @@ ${CLR_BOLD}Usage:${CLR_RESET}
 ${CLR_BOLD}Options:${CLR_RESET}
   --target <mode>       Target mode: 'direct' (default: private VPC IP inside ${DO_VPC_NAME}),
                         'cloudflare' (via Cloudflare edge), or 'local' (local Docker)
-  --scenario <name>     k6 scenario: 'stepped-streaming' (default),
+  --scenario <name>     k6 scenario: 'stepped-streaming' (default), 'all',
                         'rss-syndication', 'rate-limit-burst', or 'social-feed-mixed'
   --size <slug>         Generator droplet size (default: ${GEN_SIZE})
   --region <region>     DigitalOcean datacenter region (default: ${DO_REGION})
@@ -105,12 +105,18 @@ while [[ $# -gt 0 ]]; do
 done
 
 LOAD_TESTS_DIR="${ROOT_DIR}/tests/load"
-SCENARIO_FILE="${LOAD_TESTS_DIR}/scenarios/${SCENARIO}.js"
+ALL_SCENARIOS=("rss-syndication" "rate-limit-burst" "social-feed-mixed" "stepped-streaming")
 
-if [[ ! -f "$SCENARIO_FILE" ]]; then
-  log_error "Scenario file not found: ${SCENARIO_FILE}"
-  log_info "Available scenarios: stepped-streaming, rss-syndication, rate-limit-burst, social-feed-mixed"
-  exit 1
+if [[ "$SCENARIO" == "all" ]]; then
+  SCENARIOS_TO_RUN=("${ALL_SCENARIOS[@]}")
+else
+  SCENARIO_FILE="${LOAD_TESTS_DIR}/scenarios/${SCENARIO}.js"
+  if [[ ! -f "$SCENARIO_FILE" ]]; then
+    log_error "Scenario file not found: ${SCENARIO_FILE}"
+    log_info "Available scenarios: all, stepped-streaming, rss-syndication, rate-limit-burst, social-feed-mixed"
+    exit 1
+  fi
+  SCENARIOS_TO_RUN=("$SCENARIO")
 fi
 
 cleanup() {
@@ -141,20 +147,31 @@ fi
 # Mode 1: Local Docker Execution (For testing & development)
 # ------------------------------------------------------------------------------
 if [[ "$TARGET_MODE" == "local" ]]; then
-  log_info "Running k6 scenario '${SCENARIO}' locally via Docker..."
   mkdir -p "${LOAD_TESTS_DIR}/reports"
-
   LOCAL_URL="${TARGET_URL:-http://localhost:8080}"
-  LOCAL_HOST_HEADER="${TARGET_HOST_HEADER:-podcasts.alldare.local}"
-  docker run --rm -i \
-    --network host \
-    -v "${LOAD_TESTS_DIR}:/tests" \
-    -w /tests \
-    -e TARGET_URL="${LOCAL_URL}" \
-    -e TARGET_HOST_HEADER="${LOCAL_HOST_HEADER}" \
-    "${K6_ENV_ARGS[@]}" \
-    grafana/k6:latest run "/tests/scenarios/${SCENARIO}.js"
-  exit 0
+  LOCAL_API_URL="${API_URL:-${LOCAL_URL}}"
+  LOCAL_FAIL=false
+  for current_scenario in "${SCENARIOS_TO_RUN[@]}"; do
+    log_info "Running k6 scenario '${current_scenario}' locally via Docker..."
+    if [[ "$current_scenario" == "social-feed-mixed" ]]; then
+      LOCAL_HOST_HEADER="${TARGET_HOST_HEADER:-api.alldare.local}"
+    else
+      LOCAL_HOST_HEADER="${TARGET_HOST_HEADER:-podcasts.alldare.local}"
+    fi
+    docker run --rm -i \
+      --network host \
+      -v "${LOAD_TESTS_DIR}:/tests" \
+      -w /tests \
+      -e TARGET_URL="${LOCAL_URL}" \
+      -e TARGET_HOST_HEADER="${LOCAL_HOST_HEADER}" \
+      -e API_URL="${LOCAL_API_URL}" \
+      -e API_HOST_HEADER="${API_HOST_HEADER:-api.alldare.local}" \
+      "${K6_ENV_ARGS[@]}" \
+      grafana/k6:latest run "/tests/scenarios/${current_scenario}.js" || LOCAL_FAIL=true
+    cp -f "${LOAD_TESTS_DIR}/reports/k6-report.html" "${LOAD_TESTS_DIR}/reports/${current_scenario}-report.html" 2>/dev/null || true
+    cp -f "${LOAD_TESTS_DIR}/reports/k6-metrics.json" "${LOAD_TESTS_DIR}/reports/${current_scenario}-metrics.json" 2>/dev/null || true
+  done
+  [[ "$LOCAL_FAIL" == "true" ]] && exit 1 || exit 0
 fi
 
 # ------------------------------------------------------------------------------
@@ -196,25 +213,35 @@ if [[ "$DRY_RUN" == "true" ]]; then
   CORE_PRIVATE_IP="${CORE_PRIVATE_IP:-10.108.0.2}"
 fi
 
-if [[ "$SCENARIO" == "social-feed-mixed" ]]; then
-  if [[ "$TARGET_MODE" == "cloudflare" ]]; then
-    TARGET_URL="https://${STAGING_API_DOMAIN}"
+resolve_scenario_routing() {
+  local scen="$1"
+  if [[ "$scen" == "social-feed-mixed" ]]; then
+    if [[ "$TARGET_MODE" == "cloudflare" ]]; then
+      TARGET_URL="https://${STAGING_API_DOMAIN}"
+      HOST_HEADER=""
+      API_URL="https://${STAGING_API_DOMAIN}"
+      API_HOST_HEADER=""
+    else
+      TARGET_URL="https://${CORE_PRIVATE_IP}"
+      HOST_HEADER="${STAGING_API_DOMAIN}"
+      API_URL="https://${CORE_PRIVATE_IP}"
+      API_HOST_HEADER="${STAGING_API_DOMAIN}"
+    fi
+  elif [[ "$TARGET_MODE" == "cloudflare" ]]; then
+    TARGET_URL="https://${STAGING_PODCASTS_DOMAIN}"
     HOST_HEADER=""
-    log_info "Targeting API Gateway via Cloudflare Edge CDN: ${TARGET_URL}"
+    API_URL="https://${STAGING_API_DOMAIN}"
+    API_HOST_HEADER=""
   else
     TARGET_URL="https://${CORE_PRIVATE_IP}"
-    HOST_HEADER="${STAGING_API_DOMAIN}"
-    log_info "Targeting Direct Intra-VPC API Gateway: ${TARGET_URL} (Host: ${HOST_HEADER})"
+    HOST_HEADER="${STAGING_PODCASTS_DOMAIN}"
+    API_URL="https://${CORE_PRIVATE_IP}"
+    API_HOST_HEADER="${STAGING_API_DOMAIN}"
   fi
-elif [[ "$TARGET_MODE" == "cloudflare" ]]; then
-  TARGET_URL="https://${STAGING_PODCASTS_DOMAIN}"
-  HOST_HEADER=""
-  log_info "Targeting via Cloudflare Edge CDN: ${TARGET_URL}"
-else
-  TARGET_URL="http://${CORE_PRIVATE_IP}"
-  HOST_HEADER="${STAGING_PODCASTS_DOMAIN}"
-  log_info "Targeting Direct Intra-VPC Ingress Gateway: ${TARGET_URL} (Host: ${HOST_HEADER})"
-fi
+}
+
+resolve_scenario_routing "${SCENARIOS_TO_RUN[0]}"
+log_info "Target Mode '${TARGET_MODE}': ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
 
 # Locate VPC UUID and SSH keys
 VPC_UUID=""
@@ -247,13 +274,16 @@ echo -e "${CLR_CYAN}${CLR_BOLD}=================================================
 log_info "Generator Node:   ${GEN_DROPLET_NAME} (${GEN_SIZE}, ${GEN_IMAGE} in ${DO_REGION})"
 log_info "VPC Attachment:   ${DO_VPC_NAME} (${VPC_UUID})"
 log_info "Target Endpoint:  ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
-log_info "Selected Scenario:${SCENARIO}.js"
+log_info "Selected Scenario:${SCENARIOS_TO_RUN[*]}"
 echo -e "${CLR_CYAN}-------------------------------------------------------------------${CLR_RESET}\n"
 
 if [[ "$DRY_RUN" == "true" ]]; then
   log_info "[DRY-RUN] Would provision generator droplet '${GEN_DROPLET_NAME}' with --vpc-uuid '${VPC_UUID}' --ssh-keys '${SSH_KEYS}'"
-  log_info "[DRY-RUN] Would verify intra-VPC HTTP/HTTPS ingress on Droplet A (${CORE_PRIVATE_IP})"
-  log_info "[DRY-RUN] Would upload ${LOAD_TESTS_DIR} and execute grafana/k6:latest run /tests/scenarios/${SCENARIO}.js"
+  log_info "[DRY-RUN] Would verify intra-VPC HTTPS ingress on Droplet A (${CORE_PRIVATE_IP})"
+  for s in "${SCENARIOS_TO_RUN[@]}"; do
+    resolve_scenario_routing "$s"
+    log_info "[DRY-RUN] Would execute ${s}.js against ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
+  done
   log_info "[DRY-RUN] Would download reports to tests/load/reports/ and destroy droplet '${GEN_DROPLET_NAME}'"
   exit 0
 fi
@@ -310,32 +340,48 @@ ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports"
 scp "${SSH_OPTS[@]}" -r "${LOAD_TESTS_DIR}"/* "root@${GEN_PUBLIC_IP}:/root/load/"
 ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports && chmod -R 777 /root/load/reports"
 
-# Execute k6 load test inside Docker on the generator droplet
-log_info "Executing k6 scenario: ${SCENARIO}.js..."
-REMOTE_ENV_FLAGS="-e TARGET_URL='${TARGET_URL}'"
-if [[ -n "$HOST_HEADER" ]]; then
-  REMOTE_ENV_FLAGS+=" -e TARGET_HOST_HEADER='${HOST_HEADER}'"
-fi
-if [[ -n "${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A:-}}" ]]; then
-  REMOTE_ENV_FLAGS+=" -e AUTH_BEARER_TOKEN='${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A}}'"
-fi
-if [[ -n "${PODCAST_SHOW_SLUG:-}" ]]; then
-  REMOTE_ENV_FLAGS+=" -e PODCAST_SHOW_SLUG='${PODCAST_SHOW_SLUG}'"
-fi
-if [[ -n "${PODCAST_SHOW_ID:-}" ]]; then
-  REMOTE_ENV_FLAGS+=" -e PODCAST_SHOW_ID='${PODCAST_SHOW_ID}'"
-fi
-if [[ -n "${PODCAST_EPISODE_ID:-}" ]]; then
-  REMOTE_ENV_FLAGS+=" -e PODCAST_EPISODE_ID='${PODCAST_EPISODE_ID}'"
-fi
-
+# Execute k6 load scenario(s) inside Docker on the single generator droplet
 TEST_FAILED=false
-ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
-  "docker run --rm -i \
-    -v /root/load:/tests \
-    -w /tests \
-    ${REMOTE_ENV_FLAGS} \
-    grafana/k6:latest run /tests/scenarios/${SCENARIO}.js" || TEST_FAILED=true
+FAILED_SCENARIOS=()
+
+for current_scenario in "${SCENARIOS_TO_RUN[@]}"; do
+  resolve_scenario_routing "$current_scenario"
+  log_info "Executing k6 scenario: ${current_scenario}.js -> ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}..."
+
+  REMOTE_ENV_FLAGS="-e TARGET_URL='${TARGET_URL}' -e API_URL='${API_URL}'"
+  if [[ -n "$HOST_HEADER" ]]; then
+    REMOTE_ENV_FLAGS+=" -e TARGET_HOST_HEADER='${HOST_HEADER}'"
+  fi
+  if [[ -n "$API_HOST_HEADER" ]]; then
+    REMOTE_ENV_FLAGS+=" -e API_HOST_HEADER='${API_HOST_HEADER}'"
+  fi
+  if [[ -n "${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A:-}}" ]]; then
+    REMOTE_ENV_FLAGS+=" -e AUTH_BEARER_TOKEN='${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A}}'"
+  fi
+  if [[ -n "${PODCAST_SHOW_SLUG:-}" ]]; then
+    REMOTE_ENV_FLAGS+=" -e PODCAST_SHOW_SLUG='${PODCAST_SHOW_SLUG}'"
+  fi
+  if [[ -n "${PODCAST_SHOW_ID:-}" ]]; then
+    REMOTE_ENV_FLAGS+=" -e PODCAST_SHOW_ID='${PODCAST_SHOW_ID}'"
+  fi
+  if [[ -n "${PODCAST_EPISODE_ID:-}" ]]; then
+    REMOTE_ENV_FLAGS+=" -e PODCAST_EPISODE_ID='${PODCAST_EPISODE_ID}'"
+  fi
+
+  if ! ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
+    "docker run --rm -i \
+      -v /root/load:/tests \
+      -w /tests \
+      ${REMOTE_ENV_FLAGS} \
+      grafana/k6:latest run /tests/scenarios/${current_scenario}.js"; then
+    TEST_FAILED=true
+    FAILED_SCENARIOS+=("$current_scenario")
+  fi
+
+  ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
+    "cp -f /root/load/reports/k6-report.html /root/load/reports/${current_scenario}-report.html 2>/dev/null || true; \
+     cp -f /root/load/reports/k6-metrics.json /root/load/reports/${current_scenario}-metrics.json 2>/dev/null || true"
+done
 
 # Download test reports back to local machine
 mkdir -p "${LOAD_TESTS_DIR}/reports"
@@ -343,13 +389,13 @@ log_info "Downloading performance reports to tests/load/reports/..."
 scp "${SSH_OPTS[@]}" -r "root@${GEN_PUBLIC_IP}:/root/load/reports/*" "${LOAD_TESTS_DIR}/reports/" 2>/dev/null || true
 
 if [[ -f "${LOAD_TESTS_DIR}/reports/k6-report.html" ]]; then
-  log_success "HTML Report generated: ${LOAD_TESTS_DIR}/reports/k6-report.html"
+  log_success "Reports downloaded to: ${LOAD_TESTS_DIR}/reports/"
 fi
 
 if [[ "${TEST_FAILED}" == "true" ]]; then
-  log_error "k6 load testing encountered threshold failures."
+  log_error "k6 load testing encountered threshold failures in: ${FAILED_SCENARIOS[*]}"
   exit 1
 else
-  log_success "k6 load testing completed successfully!"
+  log_success "All k6 load scenarios completed successfully (${SCENARIOS_TO_RUN[*]})!"
   exit 0
 fi

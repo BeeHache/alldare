@@ -137,7 +137,7 @@ async function loginOrRegister(
       const dayStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       const fallbackLogin = `${login}_${dayStamp}`;
       try {
-        return await loginWithRetry(client, fallbackLogin, pass, 2);
+        return await loginWithRetry(client, fallbackLogin, pass, 1);
       } catch {
         const fbReg = await client.post('/api/v1/auth/register', {
           login: fallbackLogin,
@@ -145,9 +145,22 @@ async function loginOrRegister(
           email: `${fallbackLogin}@staging.alldare.online`,
           displayName: fallbackLogin,
         });
-        if (fbReg.status === 201 || fbReg.status === 200 || fbReg.status === 409) {
-          return await loginWithRetry(client, fallbackLogin, pass, 3);
+        if (fbReg.status === 201 || fbReg.status === 200) {
+          return await loginWithRetry(client, fallbackLogin, pass, 2);
         }
+      }
+
+      // If both base and day-stamped accounts exist with a prior password, provision a run-scoped account once
+      const runStamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+      const runScopedLogin = `${login}_${runStamp}`.slice(0, 48);
+      const runReg = await client.post('/api/v1/auth/register', {
+        login: runScopedLogin,
+        password: pass,
+        email: `${runScopedLogin}@staging.alldare.online`,
+        displayName: runScopedLogin,
+      });
+      if (runReg.status === 201 || runReg.status === 200) {
+        return await loginWithRetry(client, runScopedLogin, pass, 3);
       }
     }
     throw err;

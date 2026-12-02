@@ -89,6 +89,7 @@ STAGING_ADMIN_URL="${STAGING_ADMIN_URL:-http://alldare-admin-staging-node}"
 DO_REGION="${DO_REGION:-nyc3}"
 DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
 STAGING_DOMAIN="${STAGING_DOMAIN:-staging.alldare.online}"
+STAGING_PUBLISHER_DOMAIN="${STAGING_PUBLISHER_DOMAIN:-publisher-staging.alldare.online}"
 STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.alldare.online}"
 STAGING_MEDIA_DOMAIN="${STAGING_MEDIA_DOMAIN:-media-staging.alldare.online}"
 STAGING_CDN_DOMAIN="${STAGING_CDN_DOMAIN:-cdn-staging.alldare.online}"
@@ -730,9 +731,14 @@ remote_ghcr_login() {
   local target_ip="$1"
   local token
   token=$(resolve_ghcr_token)
+  local ghcr_user="${GHCR_USER:-}"
+  if [[ -z "$ghcr_user" ]] && command -v gh >/dev/null 2>&1; then
+    ghcr_user=$(gh api user -q .login 2>/dev/null || true)
+  fi
+  ghcr_user="${ghcr_user:-BeeHache}"
   if [[ -n "$token" ]]; then
     printf "%s" "$token" | ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${target_ip}" \
-      "docker login ghcr.io -u '${GHCR_USER:-BeeHache}' --password-stdin >/dev/null 2>&1" || true
+      "docker login ghcr.io -u '${ghcr_user}' --password-stdin >/dev/null 2>&1" || true
   fi
 }
 
@@ -800,6 +806,7 @@ up_core_droplet() {
 
   # Update Cloudflare DNS (Core Edge Services)
   update_cloudflare_dns "$public_ip" "$STAGING_DOMAIN"
+  update_cloudflare_dns "$public_ip" "$STAGING_PUBLISHER_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_API_DOMAIN"
   update_cloudflare_dns "$public_ip" "$STAGING_PODCASTS_DOMAIN"
 
@@ -891,6 +898,7 @@ up_core_droplet() {
     if [[ "$is_healthy" == "true" ]]; then
       log_success "Droplet A is HEALTHY and ready!"
       log_info "Staging Apex:      https://${STAGING_DOMAIN}"
+      log_info "Creator Studio:    https://${STAGING_PUBLISHER_DOMAIN}"
       log_info "API Gateway:       https://${STAGING_API_DOMAIN}"
       log_info "Podcasts RSS:      https://${STAGING_PODCASTS_DOMAIN}"
       log_info "Media Ingress:     https://${STAGING_MEDIA_DOMAIN}"
