@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
-import { getTargetConfig } from '../lib/api-client.js';
+import { getTargetConfig, ensureAuthConfig } from '../lib/api-client.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
 // Treat 200, 201, 204, and 429 (expected edge write/read rate-limiting under burst) as valid non-5xx responses
@@ -30,7 +30,7 @@ export const options = {
 };
 
 export function setup() {
-  const config = getTargetConfig();
+  const config = ensureAuthConfig(getTargetConfig());
   let authorId = null;
 
   if (config.hasAuth) {
