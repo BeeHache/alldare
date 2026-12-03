@@ -828,7 +828,7 @@ up_core_droplet() {
   fi
 
   log_info "Deploying latest trunk on Droplet A (Stack: ${BOLD}${STACK_TYPE}${NC})..."
-  local deploy_cmd="cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi && docker network create alldare-network 2>/dev/null || true"
+  local deploy_cmd="(systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash || true) && cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi && docker network create alldare-network 2>/dev/null || true"
   if [[ -n "${TS_AUTHKEY:-}" ]]; then
     deploy_cmd+=" && (command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
     deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-core-staging-node' --accept-routes || true)"
@@ -992,7 +992,7 @@ up_admin_droplet() {
   fi
 
   # Deploy latest master trunk, bootstrap Host Tailscale SSH, discover TAILSCALE_IP, and launch compose stack
-  local deploy_cmd="cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi"
+  local deploy_cmd="(systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash || true) && cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi"
   if [[ -n "${TS_AUTHKEY:-}" ]]; then
     deploy_cmd+=" && (command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
     deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-staging-node' --ssh --accept-routes || true)"
@@ -1019,6 +1019,10 @@ up_admin_droplet() {
       if [[ -f "${ROOT_DIR}/alldare-infrastructure/droplet-b-admin/docker-compose.staging.yml" ]]; then
         scp -o StrictHostKeyChecking=accept-new "${ROOT_DIR}/alldare-infrastructure/droplet-b-admin/docker-compose.staging.yml" \
           "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/droplet-b-admin/docker-compose.staging.yml" >/dev/null 2>&1 || true
+      fi
+      if [[ -d "${ROOT_DIR}/alldare-infrastructure/monitoring" ]]; then
+        tar --exclude='.git' -czf - -C "${ROOT_DIR}/alldare-infrastructure" monitoring \
+          | ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "tar -xzf - -C /opt/alldare/alldare-infrastructure" >/dev/null 2>&1 || true
       fi
       remote_ghcr_login "$public_ip"
       ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd" || true
