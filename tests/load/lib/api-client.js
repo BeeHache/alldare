@@ -7,13 +7,30 @@ try {
   SAMPLE_MP3_BYTES = null;
 }
 
+function normalizeBearerToken(rawToken) {
+  if (!rawToken) {
+    return '';
+  }
+  const trimmed = String(rawToken).trim();
+  if (
+    !trimmed ||
+    trimmed.toLowerCase() === 'null' ||
+    trimmed.toLowerCase() === 'undefined' ||
+    trimmed.length < 50
+  ) {
+    return '';
+  }
+  return trimmed;
+}
+
 export function getTargetConfig() {
   const targetUrl = (__ENV.TARGET_URL || 'http://localhost:8080').replace(/\/$/, '');
   const hostHeader = __ENV.TARGET_HOST_HEADER || '';
   const apiUrl = (__ENV.API_URL || targetUrl).replace(/\/$/, '');
   const apiHostHeader = __ENV.API_HOST_HEADER || hostHeader;
-  const bearerToken = __ENV.AUTH_BEARER_TOKEN || '';
+  const bearerToken = normalizeBearerToken(__ENV.AUTH_BEARER_TOKEN || '');
 
+  // Public headers: NEVER attach Authorization so public /podcasts/* routes remain anonymous
   const headers = {
     Accept: 'application/json, audio/mpeg, application/rss+xml, application/xml',
     'User-Agent': 'Alldare-k6-LoadTest/1.0',
@@ -22,8 +39,10 @@ export function getTargetConfig() {
   if (hostHeader) {
     headers['Host'] = hostHeader;
   }
+
+  const authHeaders = Object.assign({}, headers);
   if (bearerToken) {
-    headers['Authorization'] = `Bearer ${bearerToken}`;
+    authHeaders['Authorization'] = `Bearer ${bearerToken}`;
   }
 
   return {
@@ -31,6 +50,8 @@ export function getTargetConfig() {
     apiUrl,
     apiHostHeader,
     headers,
+    authHeaders,
+    bearerToken,
     hasAuth: Boolean(bearerToken),
   };
 }
@@ -40,8 +61,12 @@ export function getTargetConfig() {
  * /api/v1/auth/register + /api/v1/auth/login when AUTH_BEARER_TOKEN is omitted).
  */
 export function ensureAuthConfig(config) {
-  if (config.hasAuth) {
-    return config;
+  if (config.hasAuth && config.bearerToken) {
+    return Object.assign({}, config, {
+      headers: Object.assign({}, config.headers, {
+        Authorization: `Bearer ${config.bearerToken}`,
+      }),
+    });
   }
 
   const apiHeaders = {

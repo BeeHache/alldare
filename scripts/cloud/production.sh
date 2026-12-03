@@ -316,9 +316,9 @@ provision_phase_1() {
   if [[ -z "$droplet_a_ip" ]]; then
     log_info "Creating Droplet A (${DROPLET_A_NAME}, ${DROPLET_A_SIZE})..."
     if [[ "$DRY_RUN" == "true" ]]; then
-      log_cmd "doctl compute droplet create ${DROPLET_A_NAME} --image ubuntu-24-04-x64 --size ${DROPLET_A_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${DROPLET_A_TAG},production --wait"
+      log_cmd "doctl compute droplet create ${DROPLET_A_NAME} --image ubuntu-24-04-x64 --size ${DROPLET_A_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${DROPLET_A_TAG},alldare,production --wait"
     else
-      local args=(compute droplet create "$DROPLET_A_NAME" --image ubuntu-24-04-x64 --size "$DROPLET_A_SIZE" --region "$DO_REGION" --vpc-uuid "$vpc_id" --tag-names "${DROPLET_A_TAG},production" --wait --format PublicIPv4 --no-header)
+      local args=(compute droplet create "$DROPLET_A_NAME" --image ubuntu-24-04-x64 --size "$DROPLET_A_SIZE" --region "$DO_REGION" --vpc-uuid "$vpc_id" --enable-monitoring --tag-names "${DROPLET_A_TAG},alldare,production" --wait --format PublicIPv4 --no-header)
       [[ -n "$ssh_keys" ]] && args+=(--ssh-keys "$ssh_keys")
       droplet_a_ip=$(doctl "${args[@]}")
       log_success "Droplet A provisioned with IP: ${droplet_a_ip}"
@@ -333,9 +333,9 @@ provision_phase_1() {
   if [[ -z "$droplet_b_ip" ]]; then
     log_info "Creating Droplet B (${DROPLET_B_NAME}, ${DROPLET_B_SIZE})..."
     if [[ "$DRY_RUN" == "true" ]]; then
-      log_cmd "doctl compute droplet create ${DROPLET_B_NAME} --image ubuntu-24-04-x64 --size ${DROPLET_B_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${DROPLET_B_TAG},production,admin --wait"
+      log_cmd "doctl compute droplet create ${DROPLET_B_NAME} --image ubuntu-24-04-x64 --size ${DROPLET_B_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${DROPLET_B_TAG},alldare,production,admin --wait"
     else
-      local args_b=(compute droplet create "$DROPLET_B_NAME" --image ubuntu-24-04-x64 --size "$DROPLET_B_SIZE" --region "$DO_REGION" --vpc-uuid "$vpc_id" --tag-names "${DROPLET_B_TAG},production,admin" --wait --format PublicIPv4 --no-header)
+      local args_b=(compute droplet create "$DROPLET_B_NAME" --image ubuntu-24-04-x64 --size "$DROPLET_B_SIZE" --region "$DO_REGION" --vpc-uuid "$vpc_id" --enable-monitoring --tag-names "${DROPLET_B_TAG},alldare,production,admin" --wait --format PublicIPv4 --no-header)
       [[ -n "$ssh_keys" ]] && args_b+=(--ssh-keys "$ssh_keys")
       droplet_b_ip=$(doctl "${args_b[@]}")
       log_success "Droplet B provisioned with IP: ${droplet_b_ip}"
@@ -428,6 +428,15 @@ provision_phase_3() {
     ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${droplet_a_ip}" "$ts_a_cmd"
     ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${droplet_b_ip}" "$ts_b_cmd"
     log_success "Tailscale WireGuard Mesh verified across Droplets A & B."
+  fi
+
+  log_info "4. Synchronizing DigitalOcean Host Monitoring Alert Policies (do-agent)..."
+  if [[ -x "${SCRIPT_DIR}/sync-do-monitoring-alerts.sh" ]]; then
+    if [[ "$DRY_RUN" == "true" ]]; then
+      "${SCRIPT_DIR}/sync-do-monitoring-alerts.sh" --tag production --dry-run
+    else
+      "${SCRIPT_DIR}/sync-do-monitoring-alerts.sh" --tag production || log_warn "DO monitoring alert sync completed with warnings."
+    fi
   fi
   log_success "Phase 3 completed!"
 }

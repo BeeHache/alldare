@@ -776,7 +776,7 @@ up_core_droplet() {
 
   local droplet_output public_ip droplet_id private_ip
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute droplet create ${CORE_DROPLET_NAME} --image ${snapshot_id} --size ${effective_size} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${CORE_TAG},ephemeral,core --wait"
+    log_cmd "doctl compute droplet create ${CORE_DROPLET_NAME} --image ${snapshot_id} --size ${effective_size} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${CORE_TAG},ephemeral,core --wait"
     public_ip="198.51.100.42"
     private_ip="10.108.0.2"
     droplet_id="999999991"
@@ -787,6 +787,7 @@ up_core_droplet() {
       --size "$effective_size"
       --region "$DO_REGION"
       --vpc-uuid "$vpc_id"
+      --enable-monitoring
       --tag-names "${CORE_TAG},ephemeral,core"
       --wait
       --format ID,PublicIPv4,PrivateIPv4
@@ -955,7 +956,7 @@ up_admin_droplet() {
 
   local droplet_output public_ip droplet_id private_ip
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute droplet create ${ADMIN_DROPLET_NAME} --image ${snapshot_id} --size ${effective_admin_size} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${ADMIN_TAG},ephemeral,admin --wait"
+    log_cmd "doctl compute droplet create ${ADMIN_DROPLET_NAME} --image ${snapshot_id} --size ${effective_admin_size} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${ADMIN_TAG},ephemeral,admin --wait"
     public_ip="198.51.100.43"
     private_ip="10.108.0.3"
     droplet_id="999999992"
@@ -966,6 +967,7 @@ up_admin_droplet() {
       --size "$effective_admin_size"
       --region "$DO_REGION"
       --vpc-uuid "$vpc_id"
+      --enable-monitoring
       --tag-names "${ADMIN_TAG},ephemeral,admin"
       --wait
       --format ID,PublicIPv4,PrivateIPv4
@@ -1240,7 +1242,7 @@ setup_core_base() {
 
   local droplet_output public_ip droplet_id
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute droplet create ${CORE_DROPLET_NAME} --image ubuntu-24-04-x64 --size ${CORE_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${CORE_TAG},ephemeral,core --wait"
+    log_cmd "doctl compute droplet create ${CORE_DROPLET_NAME} --image ubuntu-24-04-x64 --size ${CORE_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${CORE_TAG},ephemeral,core --wait"
     public_ip="198.51.100.42"
     droplet_id="999999991"
   else
@@ -1250,6 +1252,7 @@ setup_core_base() {
       --size "$CORE_SIZE"
       --region "$DO_REGION"
       --vpc-uuid "$vpc_id"
+      --enable-monitoring
       --tag-names "${CORE_TAG},ephemeral,core"
       --wait
       --format ID,PublicIPv4
@@ -1268,7 +1271,7 @@ setup_core_base() {
   if [[ "$STACK_TYPE" == "phase0" ]]; then
     stack_dir="alldare-infrastructure/droplet-phase0"
   fi
-  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd ${stack_dir} && docker compose -f docker-compose.staging.yml pull"
+  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && (systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash) && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd ${stack_dir} && docker compose -f docker-compose.staging.yml pull"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh ${SSH_USER}@${public_ip} \"${setup_cmd}\""
     log_cmd "doctl compute droplet-action power-off ${droplet_id} --wait"
@@ -1291,7 +1294,7 @@ setup_admin_base() {
 
   local droplet_output public_ip droplet_id
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute droplet create ${ADMIN_DROPLET_NAME} --image ubuntu-24-04-x64 --size ${ADMIN_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${ADMIN_TAG},ephemeral,admin --wait"
+    log_cmd "doctl compute droplet create ${ADMIN_DROPLET_NAME} --image ubuntu-24-04-x64 --size ${ADMIN_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${ADMIN_TAG},ephemeral,admin --wait"
     public_ip="198.51.100.43"
     droplet_id="999999992"
   else
@@ -1301,6 +1304,7 @@ setup_admin_base() {
       --size "$ADMIN_SIZE"
       --region "$DO_REGION"
       --vpc-uuid "$vpc_id"
+      --enable-monitoring
       --tag-names "${ADMIN_TAG},ephemeral,admin"
       --wait
       --format ID,PublicIPv4
@@ -1315,7 +1319,7 @@ setup_admin_base() {
   fi
   log_success "Base Droplet B created (ID: ${droplet_id}, IP: ${public_ip})."
 
-  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd alldare-infrastructure/droplet-b-admin && docker compose -f docker-compose.staging.yml pull"
+  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && (systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash) && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd alldare-infrastructure/droplet-b-admin && docker compose -f docker-compose.staging.yml pull"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh ${SSH_USER}@${public_ip} \"${setup_cmd}\""
     log_cmd "doctl compute droplet-action power-off ${droplet_id} --wait"
