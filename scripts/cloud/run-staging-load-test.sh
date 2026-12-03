@@ -295,6 +295,7 @@ CREATE_OUTPUT=$(doctl compute droplet create "$GEN_DROPLET_NAME" \
   --size "$GEN_SIZE" \
   --image "$GEN_IMAGE" \
   --vpc-uuid "$VPC_UUID" \
+  --enable-monitoring \
   --ssh-keys "$SSH_KEYS" \
   --tag-names "alldare-load-generator,ephemeral" \
   --wait \
