@@ -8,6 +8,11 @@ on:
         required: false
         default: 'all'
         type: string
+did       build_mode:
+        description: 'Java container build mode: auto (per-service), jvm, or native'
+        required: false
+        default: 'auto'
+        type: string
   repository_dispatch:
     types: [ publish-container ]
 
@@ -19,12 +24,69 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  build_and_publish:
-    name: Build & Publish Containers (GHCR)
+  prepare_matrix:
+    name: Prepare Build Matrix
+    runs-on: ubuntu-latest
+    outputs:
+      java_services: ${{ steps.matrix.outputs.java_services }}
+      has_java_services: ${{ steps.matrix.outputs.has_java_services }}
+      build_infra_ui: ${{ steps.matrix.outputs.build_infra_ui }}
+    steps:
+      - name: Compute Service Matrices
+        id: matrix
+        run: |
+          TARGET_SVC="${{ inputs.service || github.event.client_payload.service || 'all' }}"
+          ALL_JAVA=(
+            "alldare-auth"
+            "alldare-posts"
+            "alldare-feeds"
+            "alldare-profiles"
+            "alldare-comments"
+            "alldare-media"
+            "alldare-podcasts"
+            "alldare-statistics"
+            "alldare-financial"
+            "alldare-notifications"
+            "alldare-ads"
+            "alldare-api"
+            "alldare-admin"
+            "alldare-admin-api"
+          )
+
+          SELECTED=()
+          for s in "${ALL_JAVA[@]}"; do
+            if [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "$s" ]; then
+              SELECTED+=("\"$s\"")
+            fi
+          done
+
+          if [ ${#SELECTED[@]} -gt 0 ]; then
+            JSON=$(IFS=,; echo "[${SELECTED[*]}]")
+            echo "java_services=${JSON}" >> "$GITHUB_OUTPUT"
+            echo "has_java_services=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "java_services=[]" >> "$GITHUB_OUTPUT"
+            echo "has_java_services=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ "$TARGET_SVC" = "all" ] || [[ "$TARGET_SVC" =~ ^alldare-(gateway|publisher|admin-ui|media|media-worker|alert-twilio)$ ]]; then
+            echo "build_infra_ui=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_infra_ui=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build_java_containers:
+    name: Build Java Container (${{ matrix.service }})
+    needs: [prepare_matrix]
+    if: needs.prepare_matrix.outputs.has_java_services == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.prepare_matrix.outputs.java_services) }}
     steps:
       - name: Checkout Coordinator Repository
         uses: actions/checkout@v5
@@ -32,11 +94,9 @@ jobs:
           fetch-depth: 1
 
       - name: Set up Lowercase Owner Name
-        id: owner
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           echo "IMAGE_PREFIX=${{ env.REGISTRY }}/${OWNER}" >> "$GITHUB_ENV"
-          echo "OWNER=${OWNER}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -48,11 +108,124 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Clone Platform Microservices
+      - name: Clone Foundations & Target Service
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          echo "Cloning platform repositories..."
+          git config --global --unset-all http.https://github.com/.extraheader 2>/dev/null || true
+          SVC="${{ matrix.service }}"
+          REPOS_TO_CLONE=(
+            "alldare-parent-stateless"
+            "alldare-parent"
+            "alldare-common"
+            "alldare-common-stateful"
+            "${SVC}"
+          )
+          for repo in "${REPOS_TO_CLONE[@]}"; do
+            if [ ! -d "$repo" ]; then
+              gh repo clone "BeeHache/${repo}" "${repo}" || git clone "https://x-access-token:${GH_TOKEN}@github.com/BeeHache/${repo}.git" "${repo}"
+            fi
+          done
+
+      - name: Resolve Build Mode
+        id: mode
+        run: |
+          SVC="${{ matrix.service }}"
+          REQ_MODE="${{ inputs.build_mode || github.event.client_payload.build_mode || 'auto' }}"
+          # Services whose Dockerfile supports ARG BUILD_MODE=native (populated across Phases 2-4)
+          NATIVE_SERVICES=()
+
+          MODE="jvm"
+          if [ "$REQ_MODE" = "native" ] || [ "$REQ_MODE" = "jvm" ]; then
+            MODE="$REQ_MODE"
+          else
+            for ns in "${NATIVE_SERVICES[@]}"; do
+              if [ "$ns" = "$SVC" ]; then
+                MODE="native"
+                break
+              fi
+            done
+          fi
+          echo "BUILD_MODE=${MODE}" >> "$GITHUB_OUTPUT"
+          echo "Selected BUILD_MODE=${MODE} for ${SVC}"
+
+      - name: Set up JDK 25 (JVM Mode)
+        if: steps.mode.outputs.BUILD_MODE == 'jvm'
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build & Push Java Container
+        run: |
+          SVC="${{ matrix.service }}"
+          MODE="${{ steps.mode.outputs.BUILD_MODE }}"
+          IMAGE_TAG="latest"
+          SHA_TAG="sha-${{ github.sha }}"
+
+          if [ -f "$SVC/Dockerfile" ] && grep -q "ARG BUILD_MODE" "$SVC/Dockerfile"; then
+            docker build \
+              -f "$SVC/Dockerfile" \
+              --build-arg BUILD_MODE="$MODE" \
+              -t "${IMAGE_PREFIX}/${SVC}:${IMAGE_TAG}" \
+              -t "${IMAGE_PREFIX}/${SVC}:${SHA_TAG}" \
+              .
+          elif [ -f "$SVC/Dockerfile.local" ]; then
+            mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
+            mvn -f alldare-parent/pom.xml install -N -DskipTests
+            mvn -f alldare-common/pom.xml install -DskipTests
+            mvn -f alldare-common-stateful/pom.xml install -DskipTests
+            mvn -f "$SVC/pom.xml" package -DskipTests
+            docker build \
+              -f "$SVC/Dockerfile.local" \
+              -t "${IMAGE_PREFIX}/${SVC}:${IMAGE_TAG}" \
+              -t "${IMAGE_PREFIX}/${SVC}:${SHA_TAG}" \
+              "$SVC/"
+          else
+            docker build \
+              -f "$SVC/Dockerfile" \
+              -t "${IMAGE_PREFIX}/${SVC}:${IMAGE_TAG}" \
+              -t "${IMAGE_PREFIX}/${SVC}:${SHA_TAG}" \
+              .
+          fi
+
+          docker push "${IMAGE_PREFIX}/${SVC}:${IMAGE_TAG}"
+          docker push "${IMAGE_PREFIX}/${SVC}:${SHA_TAG}"
+
+  build_infra_and_ui:
+    name: Build Infra & Web UI Containers
+    needs: [prepare_matrix]
+    if: needs.prepare_matrix.outputs.build_infra_ui == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout Coordinator Repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Set up Lowercase Owner Name
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_PREFIX=${{ env.REGISTRY }}/${OWNER}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Clone Platform Repositories
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+        run: |
           source scripts/repos.sh
           for repo in "${REPOS[@]}"; do
             if [ ! -d "$repo" ]; then
@@ -72,47 +245,10 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Compile Java Shared Foundations
-        run: |
-          echo "Building stateless and stateful parent POMs & common libraries..."
-          mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
-          mvn -f alldare-parent/pom.xml install -N -DskipTests
-          mvn -f alldare-common/pom.xml install -DskipTests
-          mvn -f alldare-common-stateful/pom.xml install -DskipTests
-
-      - name: Package Java Microservices JARs
-        run: |
-          SERVICES=(
-            "alldare-auth"
-            "alldare-posts"
-            "alldare-feeds"
-            "alldare-profiles"
-            "alldare-comments"
-            "alldare-media"
-            "alldare-podcasts"
-            "alldare-statistics"
-            "alldare-financial"
-            "alldare-notifications"
-            "alldare-ads"
-            "alldare-api"
-            "alldare-admin"
-          )
-          TARGET_SVC="${{ inputs.service || github.event.client_payload.service || 'all' }}"
-          for s in "${SERVICES[@]}"; do
-            if [ -d "$s" ]; then
-              if [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "$s" ]; then
-                echo "Packaging $s..."
-                mvn -f "$s/pom.xml" package -DskipTests &
-              fi
-            fi
-          done
-          wait
-
       - name: Build Web UI Clients (Angular)
         run: |
           TARGET_SVC="${{ inputs.service || github.event.client_payload.service || 'all' }}"
           if [ -d "alldare-publisher" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-publisher" ] ); then
-            echo "Building alldare-publisher..."
             cd alldare-publisher
             npm ci --ignore-scripts || npm install
             npm run build
@@ -120,22 +256,19 @@ jobs:
           fi
 
           if [ -d "alldare-admin-ui" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-admin-ui" ] ); then
-            echo "Building alldare-admin-ui..."
             cd alldare-admin-ui
             npm ci --ignore-scripts || npm install
             npm run build
             cd ..
           fi
 
-      - name: Build & Push Service Containers to GHCR
+      - name: Build & Push Infra & UI Containers to GHCR
         run: |
           IMAGE_TAG="latest"
           SHA_TAG="sha-${{ github.sha }}"
           TARGET_SVC="${{ inputs.service || github.event.client_payload.service || 'all' }}"
 
-          # 1. Gateway
           if [ -d "alldare-gateway" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-gateway" ] ); then
-            echo "Building alldare-gateway..."
             docker build -t "${IMAGE_PREFIX}/alldare-gateway:${IMAGE_TAG}" \
                          -t "${IMAGE_PREFIX}/alldare-gateway:${SHA_TAG}" \
                          alldare-gateway/
@@ -143,9 +276,7 @@ jobs:
             docker push "${IMAGE_PREFIX}/alldare-gateway:${SHA_TAG}"
           fi
 
-          # 2. Web Clients
           if [ -d "alldare-publisher" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-publisher" ] ); then
-            echo "Building alldare-publisher..."
             docker build -t "${IMAGE_PREFIX}/alldare-publisher:${IMAGE_TAG}" \
                          -t "${IMAGE_PREFIX}/alldare-publisher:${SHA_TAG}" \
                          alldare-publisher/
@@ -154,7 +285,6 @@ jobs:
           fi
 
           if [ -d "alldare-admin-ui" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-admin-ui" ] ); then
-            echo "Building alldare-admin-ui..."
             docker build -t "${IMAGE_PREFIX}/alldare-admin-ui:${IMAGE_TAG}" \
                          -t "${IMAGE_PREFIX}/alldare-admin-ui:${SHA_TAG}" \
                          alldare-admin-ui/
@@ -162,43 +292,12 @@ jobs:
             docker push "${IMAGE_PREFIX}/alldare-admin-ui:${SHA_TAG}"
           fi
 
-          # 3. Java Microservices
-          JAVA_SERVICES=(
-            "alldare-auth"
-            "alldare-posts"
-            "alldare-feeds"
-            "alldare-profiles"
-            "alldare-comments"
-            "alldare-media"
-            "alldare-podcasts"
-            "alldare-statistics"
-            "alldare-financial"
-            "alldare-notifications"
-            "alldare-ads"
-            "alldare-api"
-            "alldare-admin"
-          )
-          for s in "${JAVA_SERVICES[@]}"; do
-            if [ -d "$s" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "$s" ] ); then
-              DOCKERFILE="$s/Dockerfile.local"
-              if [ ! -f "$DOCKERFILE" ]; then
-                echo "Creating dynamic single-stage Dockerfile for $s..."
-                printf "FROM eclipse-temurin:25-jre\nWORKDIR /app\nRUN apt-get update && apt-get install -y --no-install-recommends wget curl && rm -rf /var/lib/apt/lists/*\nRUN groupadd -g 10001 alldare && useradd -u 10001 -g alldare -d /app -s /sbin/nologin alldare && mkdir -p /app /var/log/alldare /var/log/alldare/outbox && chown -R alldare:alldare /app /var/log/alldare\nCOPY --chown=alldare:alldare target/*.jar app.jar\nUSER alldare:alldare\nEXPOSE 8080 8095 9090 9095\nENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]\n" > "$s/Dockerfile.ci"
-                DOCKERFILE="$s/Dockerfile.ci"
-              fi
-              echo "Building container for $s using $DOCKERFILE..."
-              docker build -f "$DOCKERFILE" \
-                           -t "${IMAGE_PREFIX}/${s}:${IMAGE_TAG}" \
-                           -t "${IMAGE_PREFIX}/${s}:${SHA_TAG}" \
-                           "$s/"
-              docker push "${IMAGE_PREFIX}/${s}:${IMAGE_TAG}"
-              docker push "${IMAGE_PREFIX}/${s}:${SHA_TAG}"
-            fi
-          done
-
-          # 4. Specialized Workers & Infrastructure Containers
           if [ -d "alldare-media" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-media-worker" ] || [ "$TARGET_SVC" = "alldare-media" ] ); then
-            echo "Building alldare-media-worker..."
+            mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
+            mvn -f alldare-parent/pom.xml install -N -DskipTests
+            mvn -f alldare-common/pom.xml install -DskipTests
+            mvn -f alldare-common-stateful/pom.xml install -DskipTests
+            mvn -f alldare-media/pom.xml package -DskipTests
             docker build -f "alldare-media/Dockerfile.worker.local" \
                          -t "${IMAGE_PREFIX}/alldare-media-worker:${IMAGE_TAG}" \
                          -t "${IMAGE_PREFIX}/alldare-media-worker:${SHA_TAG}" \
@@ -208,7 +307,6 @@ jobs:
           fi
 
           if [ -d "alldare-infrastructure/monitoring/alert-twilio" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-alert-twilio" ] ); then
-            echo "Building alldare-alert-twilio..."
             docker build -t "${IMAGE_PREFIX}/alldare-alert-twilio:${IMAGE_TAG}" \
                          -t "${IMAGE_PREFIX}/alldare-alert-twilio:${SHA_TAG}" \
                          "alldare-infrastructure/monitoring/alert-twilio/"
@@ -216,4 +314,4 @@ jobs:
             docker push "${IMAGE_PREFIX}/alldare-alert-twilio:${SHA_TAG}"
           fi
 
-          echo "✅ All requested containers successfully built and pushed to GHCR!"
+          echo "✅ All requested infra & UI containers successfully built and pushed to GHCR!"
