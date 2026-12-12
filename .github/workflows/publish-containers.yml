@@ -8,7 +8,7 @@ on:
         required: false
         default: 'all'
         type: string
-did       build_mode:
+      build_mode:
         description: 'Java container build mode: auto (per-service), jvm, or native'
         required: false
         default: 'auto'
@@ -133,7 +133,7 @@ jobs:
           SVC="${{ matrix.service }}"
           REQ_MODE="${{ inputs.build_mode || github.event.client_payload.build_mode || 'auto' }}"
           # Services whose Dockerfile supports ARG BUILD_MODE=native (populated across Phases 2-4)
-          NATIVE_SERVICES=()
+          NATIVE_SERVICES=("alldare-api" "alldare-admin-api" "alldare-ads" "alldare-notifications")
 
           MODE="jvm"
           if [ "$REQ_MODE" = "native" ] || [ "$REQ_MODE" = "jvm" ]; then
