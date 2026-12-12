@@ -18,6 +18,16 @@ on:
         required: false
         default: 'Dockerfile'
         type: string
+      build_mode:
+        description: 'Container build mode: jvm or native'
+        required: false
+        default: 'jvm'
+        type: string
+      smoke_test_native:
+        description: 'Run native container health smoke test in CI when build_mode is native'
+        required: false
+        default: false
+        type: boolean
     secrets:
       GH_PAT:
         description: 'Personal Access Token with repo scope for cloning private shared dependencies'
@@ -119,6 +129,36 @@ jobs:
       - name: Run Test Suites & JaCoCo Coverage Gate
         if: inputs.service_type == 'java'
         run: mvn -f service/pom.xml test
+
+      - name: Set up Docker Buildx for Native Smoke Test
+        if: inputs.service_type == 'java' && inputs.build_mode == 'native' && inputs.smoke_test_native == true
+        uses: docker/setup-buildx-action@v4
+
+      - name: Native Container Smoke Test
+        if: inputs.service_type == 'java' && inputs.build_mode == 'native' && inputs.smoke_test_native == true
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+        run: |
+          REPO_NAME="${{ github.event.repository.name }}"
+          ln -sfn service "${REPO_NAME}"
+          echo "Running Native Container Smoke Test for ${REPO_NAME}..."
+          docker build \
+            -f "service/${{ inputs.dockerfile_path }}" \
+            --build-arg BUILD_MODE=native \
+            -t "native-smoke:ci" \
+            .
+          CID=$(docker run -d -p 18080:8080 -e SPRING_PROFILES_ACTIVE=ci native-smoke:ci)
+          trap 'docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:18080/actuator/health >/dev/null 2>&1; then
+              echo "✓ Native container passed /actuator/health smoke test"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "❌ Native container failed /actuator/health smoke test"
+          docker logs "$CID" || true
+          exit 1
 
       # ------------------------------------------------------------------------
       # 2. Angular Web Clients
@@ -279,9 +319,10 @@ jobs:
             DOCKERFILE_PATH="${DOCKERFILE_PATH}.ci"
           fi
 
-          echo "Building ${IMAGE_URI}:${IMAGE_TAG} and ${IMAGE_URI}:${SHA_TAG} from ${BUILD_CONTEXT}..."
+          echo "Building ${IMAGE_URI}:${IMAGE_TAG} and ${IMAGE_URI}:${SHA_TAG} from ${BUILD_CONTEXT} (BUILD_MODE=${{ inputs.build_mode }})..."
           docker build \
             -f "${DOCKERFILE_PATH}" \
+            --build-arg BUILD_MODE="${{ inputs.build_mode }}" \
             -t "${IMAGE_URI}:${IMAGE_TAG}" \
             -t "${IMAGE_URI}:${SHA_TAG}" \
             "${BUILD_CONTEXT}"
