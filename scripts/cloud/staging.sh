@@ -406,6 +406,45 @@ ensure_staging_spaces() {
     "${ROOT_DIR}/scripts/cloud/cloudflare.sh" set-record "${STAGING_MEDIA_DOMAIN}" "${STAGING_CDN_DOMAIN}" --type CNAME --proxied "${cf_args[@]}" >/dev/null 2>&1 || log_warn "Failed to set media-staging CNAME in Cloudflare"
     log_success "Cloudflare DNS CNAME configured for ${STAGING_CDN_DOMAIN} and ${STAGING_MEDIA_DOMAIN}."
   fi
+
+  # 4. Seed public DAI test ad MP3 (>=32KB for DAI_MIN_AD_BYTES_IMPRESSION)
+  local sample_mp3="${ROOT_DIR}/tests/load/fixtures/sample.mp3"
+  if [[ "$DRY_RUN" != "true" && -f "$sample_mp3" && -n "${DO_SPACES_KEY:-}" && -n "${DO_SPACES_SECRET:-}" ]]; then
+    python3 - <<PYEOF || log_warn "Failed to seed public/dai-test-ad.mp3 in Spaces"
+import boto3
+s3 = boto3.client(
+    "s3",
+    region_name="${DO_SPACES_REGION}",
+    endpoint_url="https://${DO_SPACES_REGION}.digitaloceanspaces.com",
+    aws_access_key_id="${DO_SPACES_KEY}",
+    aws_secret_access_key="${DO_SPACES_SECRET}",
+)
+with open("${sample_mp3}", "rb") as f:
+    base_bytes = f.read()
+for key, mult in [("public/dai-test-ad.mp3", 3), ("public/dai-test-episode.mp3", 4)]:
+    payload = base_bytes * mult
+    s3.put_object(
+        Bucket="${DO_SPACES_BUCKET}",
+        Key=key,
+        Body=payload,
+        ContentType="audio/mpeg",
+        ACL="public-read",
+    )
+    print(f"Seeded {key} ({len(payload)} bytes)")
+PYEOF
+  fi
+
+  # 5. Deploy & sync Cloudflare Podcast Edge Worker (staging)
+  if [[ -x "${ROOT_DIR}/scripts/cloud/deploy-cloudflare-worker.sh" && -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+    log_info "Deploying Cloudflare Podcast Edge Worker (staging)..."
+    local worker_args=(--env staging)
+    if [[ "$DRY_RUN" == "true" ]]; then
+      worker_args+=(--dry-run)
+    fi
+    EDGE_WORKER_HMAC_SECRET="${EDGE_WORKER_HMAC_SECRET:-${GATEWAY_INTERNAL_SECRET:-}}" \
+      "${ROOT_DIR}/scripts/cloud/deploy-cloudflare-worker.sh" "${worker_args[@]}" \
+      || log_warn "Cloudflare Worker deployment reported warnings."
+  fi
 }
 
 get_latest_snapshot() {
