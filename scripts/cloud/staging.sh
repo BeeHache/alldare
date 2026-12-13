@@ -1241,7 +1241,7 @@ cmd_test() {
   else
     if [[ -z "${EDGE_WORKER_HMAC_SECRET:-}" && -z "${GATEWAY_INTERNAL_SECRET:-}" && "$TARGET_DROPLET" != "admin" ]]; then
       local core_ip
-      core_ip=$(doctl compute droplet list "${DROPLET_NAME}" --format PublicIPv4 --no-header 2>/dev/null | head -n 1 || true)
+      core_ip=$(doctl compute droplet list "${CORE_DROPLET_NAME}" --format PublicIPv4 --no-header 2>/dev/null | head -n 1 || true)
       if [[ -n "$core_ip" ]]; then
         local remote_secret
         remote_secret=$(ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 "root@${core_ip}" \
