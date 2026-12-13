@@ -13,8 +13,7 @@ function signEdgeHmac(secret: string, method: string, path: string, body: string
   signature: string;
 } {
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const bodyHash = crypto.createHash('sha256').update(body, 'utf8').digest('hex');
-  const canonical = `${timestamp}\n${method.toUpperCase()}\n${path}\n${bodyHash}`;
+  const canonical = `${timestamp}:${method.toUpperCase()}:${path}:${body}`;
   const signature = crypto.createHmac('sha256', secret).update(canonical, 'utf8').digest('hex');
   return { timestamp, signature };
 }
