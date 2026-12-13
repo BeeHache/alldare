@@ -407,31 +407,23 @@ ensure_staging_spaces() {
     log_success "Cloudflare DNS CNAME configured for ${STAGING_CDN_DOMAIN} and ${STAGING_MEDIA_DOMAIN}."
   fi
 
-  # 4. Seed public DAI test ad MP3 (>=32KB for DAI_MIN_AD_BYTES_IMPRESSION)
+  # 4. Seed public DAI test MP3 fixtures (>=32KB for DAI_MIN_AD_BYTES_IMPRESSION) via stdlib SigV4
   local sample_mp3="${ROOT_DIR}/tests/load/fixtures/sample.mp3"
-  if [[ "$DRY_RUN" != "true" && -f "$sample_mp3" && -n "${DO_SPACES_KEY:-}" && -n "${DO_SPACES_SECRET:-}" ]]; then
-    python3 - <<PYEOF || log_warn "Failed to seed public/dai-test-ad.mp3 in Spaces"
-import boto3
-s3 = boto3.client(
-    "s3",
-    region_name="${DO_SPACES_REGION}",
-    endpoint_url="https://${DO_SPACES_REGION}.digitaloceanspaces.com",
-    aws_access_key_id="${DO_SPACES_KEY}",
-    aws_secret_access_key="${DO_SPACES_SECRET}",
-)
-with open("${sample_mp3}", "rb") as f:
-    base_bytes = f.read()
-for key, mult in [("public/dai-test-ad.mp3", 3), ("public/dai-test-episode.mp3", 4)]:
-    payload = base_bytes * mult
-    s3.put_object(
-        Bucket="${DO_SPACES_BUCKET}",
-        Key=key,
-        Body=payload,
-        ContentType="audio/mpeg",
-        ACL="public-read",
+  if [[ -f "$sample_mp3" && ( -x "${ROOT_DIR}/scripts/cloud/manage-spaces.py" || -f "${ROOT_DIR}/scripts/cloud/manage-spaces.py" ) ]]; then
+    local seed_args=(
+      "${ROOT_DIR}/scripts/cloud/manage-spaces.py"
+      --bucket "$DO_SPACES_BUCKET"
+      --region "$DO_SPACES_REGION"
+      --action "seed-dai"
+      --sample-mp3 "$sample_mp3"
     )
-    print(f"Seeded {key} ({len(payload)} bytes)")
-PYEOF
+    if [[ -n "$DO_SPACES_KEY" && -n "$DO_SPACES_SECRET" ]]; then
+      seed_args+=(--key "$DO_SPACES_KEY" --secret "$DO_SPACES_SECRET")
+    fi
+    if [[ "$DRY_RUN" == "true" ]]; then
+      seed_args+=(--dry-run)
+    fi
+    python3 "${seed_args[@]}" || log_warn "Failed to seed public DAI fixtures in Spaces"
   fi
 
   # 5. Deploy & sync Cloudflare Podcast Edge Worker (staging)
@@ -1247,6 +1239,18 @@ cmd_test() {
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "${test_cmd[*]}"
   else
+    if [[ -z "${EDGE_WORKER_HMAC_SECRET:-}" && -z "${GATEWAY_INTERNAL_SECRET:-}" && "$TARGET_DROPLET" != "admin" ]]; then
+      local core_ip
+      core_ip=$(doctl compute droplet list "${DROPLET_NAME}" --format PublicIPv4 --no-header 2>/dev/null | head -n 1 || true)
+      if [[ -n "$core_ip" ]]; then
+        local remote_secret
+        remote_secret=$(ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 "root@${core_ip}" \
+          "grep -E '^(EDGE_WORKER_HMAC_SECRET|GATEWAY_INTERNAL_SECRET)=' /opt/alldare/alldare-infrastructure/droplet-a-core/.env 2>/dev/null | head -n 1 | cut -d= -f2-" || true)
+        if [[ -n "$remote_secret" ]]; then
+          export EDGE_WORKER_HMAC_SECRET="$remote_secret"
+        fi
+      fi
+    fi
     "${test_cmd[@]}"
   fi
 }

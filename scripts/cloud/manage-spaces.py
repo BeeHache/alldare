@@ -192,6 +192,18 @@ class SpacesClient:
             return True, "CORS rules applied (allowed origins: https://*.alldare.online, localhost)."
         return False, f"Failed to apply CORS rules (HTTP {status}): {body}"
 
+    def put_public_object(self, key: str, payload: bytes, content_type: str = "audio/mpeg") -> tuple[bool, str]:
+        path = "/" + key.lstrip("/")
+        status, body = self._request(
+            "PUT",
+            path,
+            payload=payload,
+            extra_headers={"Content-Type": content_type, "x-amz-acl": "public-read"},
+        )
+        if 200 <= status < 300:
+            return True, f"Uploaded {key} ({len(payload)} bytes)"
+        return False, f"Failed to upload {key}: HTTP {status} {body}"
+
 
 def main():
     parser = argparse.ArgumentParser(description="Alldare DigitalOcean Spaces S3 Provisioning Utility")
@@ -199,7 +211,8 @@ def main():
     parser.add_argument("--region", default=os.getenv("DO_SPACES_REGION", "nyc3"), help="DigitalOcean Spaces region")
     parser.add_argument("--key", default=os.getenv("DO_SPACES_KEY", os.getenv("SPACES_KEY", "")), help="Spaces Access Key")
     parser.add_argument("--secret", default=os.getenv("DO_SPACES_SECRET", os.getenv("SPACES_SECRET", "")), help="Spaces Secret Key")
-    parser.add_argument("--action", default="all", choices=["check", "create", "policy", "lifecycle", "cors", "all"], help="Action to perform")
+    parser.add_argument("--action", default="all", choices=["check", "create", "policy", "lifecycle", "cors", "seed-dai", "all"], help="Action to perform")
+    parser.add_argument("--sample-mp3", default="", help="Path to sample.mp3 for seed-dai action")
     parser.add_argument("--dry-run", action="store_true", help="Simulate requests without network execution")
     parser.add_argument("--json", action="store_true", help="Output JSON results")
     args = parser.parse_args()
@@ -261,6 +274,27 @@ def main():
         results["cors"] = {"success": ok, "message": msg}
         if not args.json:
             print(f"{'✓' if ok else '✗'} CORS: {msg}")
+
+    if args.action == "seed-dai":
+        sample_path = args.sample_mp3 or os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+            "tests",
+            "load",
+            "fixtures",
+            "sample.mp3",
+        )
+        if not os.path.isfile(sample_path):
+            print(f"ERROR: sample MP3 not found: {sample_path}", file=sys.stderr)
+            sys.exit(1)
+        with open(sample_path, "rb") as f:
+            base_bytes = f.read()
+        seed_results = []
+        for obj_key, mult in [("public/dai-test-ad.mp3", 3), ("public/dai-test-episode.mp3", 4)]:
+            ok, msg = client.put_public_object(obj_key, base_bytes * mult, "audio/mpeg")
+            seed_results.append({"key": obj_key, "success": ok, "message": msg})
+            if not args.json:
+                print(f"{'✓' if ok else '✗'} DAI fixture: {msg}")
+        results["seed-dai"] = seed_results
 
     if args.json:
         print(json.dumps(results, indent=2))

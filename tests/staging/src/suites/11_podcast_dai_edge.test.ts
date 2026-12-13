@@ -51,7 +51,7 @@ describe('Suite 11: Podcast DAI Edge Stitching & Telemetry', () => {
     }
 
     if (createdShowId) {
-      const epRes = await clientA.post('/api/v1/podcasts/episodes', {
+      const epPayload = {
         showId: createdShowId,
         title: `DAI Episode 1 - ${runId}`,
         description: 'Cloudflare Worker DAI stitch validation',
@@ -60,7 +60,12 @@ describe('Suite 11: Podcast DAI Edge Stitching & Telemetry', () => {
         durationSeconds: 15,
         fileSizeBytes: EXPECTED_EPISODE_BYTES,
         isDraft: false,
-      });
+      };
+      let epRes = await clientA.post('/api/v1/podcasts/episodes', epPayload);
+      if (epRes.status !== 201 && epRes.status !== 200) {
+        // Retry once in case alldare-podcasts hit a 5s cold-start gRPC deadline on first write
+        epRes = await clientA.post('/api/v1/podcasts/episodes', epPayload);
+      }
       if (epRes.status === 201 || epRes.status === 200) {
         createdEpisodeId = epRes.data?.id;
         await clientA.post(`/api/v1/podcasts/episodes/${createdEpisodeId}/publish`);
