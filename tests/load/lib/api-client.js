@@ -56,9 +56,107 @@ export function getTargetConfig() {
   };
 }
 
+function resolveOidcTarget(baseUrl, defaultHostHeader, location) {
+  const match = location.match(/^https?:\/\/([^/]+)(\/.*)$/);
+  if (match) {
+    return {
+      url: `${baseUrl}${match[2]}`,
+      host: defaultHostHeader || match[1],
+    };
+  }
+  return {
+    url: `${baseUrl}${location.startsWith('/') ? '' : '/'}${location}`,
+    host: defaultHostHeader || '',
+  };
+}
+
+function getHeaderCaseInsensitive(headers, name) {
+  if (!headers) return '';
+  const target = name.toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === target) {
+      const val = headers[key];
+      return Array.isArray(val) ? val[0] : val;
+    }
+  }
+  return '';
+}
+
+function loginWithMockOidc(config, baseHeaders, login) {
+  const startHeaders = Object.assign({}, baseHeaders);
+  delete startHeaders['Content-Type'];
+
+  const startRes = http.get(`${config.apiUrl}/oauth2/authorization/google`, {
+    headers: startHeaders,
+    redirects: 0,
+    tags: { type: 'auth_setup', expected_failure: 'false' },
+  });
+
+  const authorizeLocation = getHeaderCaseInsensitive(startRes.headers, 'location');
+  if (startRes.status < 300 || startRes.status >= 400 || !authorizeLocation || !authorizeLocation.includes('/mock-oauth2/')) {
+    return '';
+  }
+
+  const authorizeTarget = resolveOidcTarget(config.apiUrl, config.apiHostHeader, authorizeLocation);
+  const formHeaders = Object.assign({}, startHeaders, {
+    'Content-Type': 'application/x-www-form-urlencoded',
+  });
+  if (authorizeTarget.host) {
+    formHeaders['Host'] = authorizeTarget.host;
+  }
+
+  const claims = JSON.stringify({
+    email: `${login}@staging.alldare.online`,
+    name: login,
+    email_verified: true,
+  });
+
+  const mockAuthRes = http.post(
+    authorizeTarget.url,
+    { username: login, claims },
+    {
+      headers: formHeaders,
+      redirects: 0,
+      tags: { type: 'auth_setup', expected_failure: 'false' },
+    }
+  );
+
+  const callbackLocation = getHeaderCaseInsensitive(mockAuthRes.headers, 'location');
+  if (mockAuthRes.status < 300 || mockAuthRes.status >= 400 || !callbackLocation) {
+    return '';
+  }
+
+  const callbackTarget = resolveOidcTarget(config.apiUrl, config.apiHostHeader, callbackLocation);
+  const callbackHeaders = Object.assign({}, startHeaders);
+  if (callbackTarget.host) {
+    callbackHeaders['Host'] = callbackTarget.host;
+  }
+
+  const callbackRes = http.get(callbackTarget.url, {
+    headers: callbackHeaders,
+    redirects: 0,
+    tags: { type: 'auth_setup', expected_failure: 'false' },
+  });
+
+  const finalLocation = getHeaderCaseInsensitive(callbackRes.headers, 'location');
+  if (finalLocation) {
+    const tokenMatch = finalLocation.match(/[?&]token=([^&]+)/);
+    if (tokenMatch && tokenMatch[1]) {
+      return decodeURIComponent(tokenMatch[1]);
+    }
+  }
+
+  const cookieToken = callbackRes.cookies && callbackRes.cookies.alldare_auth_token && callbackRes.cookies.alldare_auth_token[0];
+  if (cookieToken && cookieToken.value) {
+    return cookieToken.value;
+  }
+
+  return '';
+}
+
 /**
- * Ensures a valid 15-minute JWT is present on config (minting a run-scoped account via
- * /api/v1/auth/register + /api/v1/auth/login when AUTH_BEARER_TOKEN is omitted).
+ * Ensures a valid 15-minute JWT is present on config (using mock-oauth2 OIDC in staging,
+ * falling back to /api/v1/auth/register + /api/v1/auth/login when AUTH_BEARER_TOKEN is omitted).
  */
 export function ensureAuthConfig(config) {
   if (config.hasAuth && config.bearerToken) {
@@ -81,6 +179,17 @@ export function ensureAuthConfig(config) {
   const stamp = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
   const login = `k6_bench_${stamp}`;
   const password = 'K6BenchPass123!#';
+
+  const oidcToken = loginWithMockOidc(config, apiHeaders, login);
+  if (oidcToken) {
+    return Object.assign({}, config, {
+      headers: Object.assign({}, config.headers, {
+        Authorization: `Bearer ${oidcToken}`,
+      }),
+      bearerToken: oidcToken,
+      hasAuth: true,
+    });
+  }
 
   const regRes = http.post(
     `${config.apiUrl}/api/v1/auth/register`,
