@@ -167,6 +167,103 @@ async function loginOrRegister(
   }
 }
 
+function mergeCookies(existing: Map<string, string>, setCookieHeaders: string[]): void {
+  for (const header of setCookieHeaders) {
+    const pair = header.split(';')[0]?.trim();
+    if (!pair) continue;
+    const eqIndex = pair.indexOf('=');
+    if (eqIndex > 0) {
+      existing.set(pair.slice(0, eqIndex).trim(), pair.slice(eqIndex + 1).trim());
+    }
+  }
+}
+
+function formatCookieHeader(cookies: Map<string, string>): string {
+  return Array.from(cookies.entries())
+    .map(([k, v]) => `${k}=${v}`)
+    .join('; ');
+}
+
+function resolveRedirectUrl(baseUrl: string, location: string): string {
+  return new URL(location, baseUrl).toString();
+}
+
+async function loginWithMockOidc(baseUrl: string, username: string): Promise<string | null> {
+  const normalizedBase = baseUrl.replace(/\/$/, '');
+  const subject = username.includes('@') ? username.split('@')[0] : username;
+  const email = username.includes('@') ? username : `${username}@staging.alldare.online`;
+  const cookies = new Map<string, string>();
+
+  const startRes = await fetch(`${normalizedBase}/oauth2/authorization/google`, {
+    method: 'GET',
+    redirect: 'manual',
+  });
+  mergeCookies(cookies, startRes.headers.getSetCookie?.() ?? []);
+
+  const authorizeLocation = startRes.headers.get('location');
+  if (startRes.status < 300 || startRes.status >= 400 || !authorizeLocation) {
+    console.warn(`[authHelper] OIDC initiation failed (${startRes.status}) at ${normalizedBase}/oauth2/authorization/google`);
+    return null;
+  }
+
+  const authorizeUrl = resolveRedirectUrl(normalizedBase, authorizeLocation);
+  if (!authorizeUrl.includes('/mock-oauth2/')) {
+    console.warn(`[authHelper] OIDC provider is not mock-oauth2 (${authorizeUrl}); skipping mock OIDC login`);
+    return null;
+  }
+
+  const claims = JSON.stringify({
+    email,
+    name: subject,
+    email_verified: true,
+  });
+  const formBody = new URLSearchParams({
+    username: subject,
+    claims,
+  });
+
+  const mockAuthRes = await fetch(authorizeUrl, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...(cookies.size > 0 ? { Cookie: formatCookieHeader(cookies) } : {}),
+    },
+    body: formBody.toString(),
+  });
+  mergeCookies(cookies, mockAuthRes.headers.getSetCookie?.() ?? []);
+
+  const callbackLocation = mockAuthRes.headers.get('location');
+  if (mockAuthRes.status < 300 || mockAuthRes.status >= 400 || !callbackLocation) {
+    console.warn(`[authHelper] mock-oauth2 login failed (${mockAuthRes.status}) at ${authorizeUrl}`);
+    return null;
+  }
+
+  const callbackUrl = resolveRedirectUrl(normalizedBase, callbackLocation);
+  const callbackRes = await fetch(callbackUrl, {
+    method: 'GET',
+    redirect: 'manual',
+    headers: cookies.size > 0 ? { Cookie: formatCookieHeader(cookies) } : {},
+  });
+  mergeCookies(cookies, callbackRes.headers.getSetCookie?.() ?? []);
+
+  const finalLocation = callbackRes.headers.get('location');
+  if (finalLocation) {
+    const token = new URL(resolveRedirectUrl(normalizedBase, finalLocation)).searchParams.get('token');
+    if (token) {
+      return token;
+    }
+  }
+
+  const cookieToken = cookies.get('alldare_auth_token');
+  if (cookieToken) {
+    return cookieToken;
+  }
+
+  console.warn(`[authHelper] OIDC callback did not yield a JWT (${callbackRes.status}) at ${callbackUrl}`);
+  return null;
+}
+
 async function resolveAuthClientsInternal(config: StagingEnvironmentConfig): Promise<ResolvedAuth> {
   const releaseLock = await acquireFileLock();
   try {
@@ -191,11 +288,15 @@ async function resolveAuthClientsInternal(config: StagingEnvironmentConfig): Pro
     const passB = config.userBPassword || 'StagingPass123!#';
 
     if (!tokenA) {
-      tokenA = await loginOrRegister(anonymousClient, userA, passA, !hasExplicitA);
+      tokenA =
+        (await loginWithMockOidc(config.baseUrl, userA)) ??
+        (await loginOrRegister(anonymousClient, userA, passA, !hasExplicitA));
     }
 
     if (!tokenB) {
-      tokenB = await loginOrRegister(anonymousClient, userB, passB, !hasExplicitB);
+      tokenB =
+        (await loginWithMockOidc(config.baseUrl, userB)) ??
+        (await loginOrRegister(anonymousClient, userB, passB, !hasExplicitB));
     }
 
     if (!tokenA) {
