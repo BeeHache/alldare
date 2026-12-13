@@ -61,7 +61,12 @@ fi
 
 if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
   CLOUDFLARE_ACCOUNT_ID="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-    "https://api.cloudflare.com/client/v4/accounts?per_page=1" | jq -r '.result[0].id // empty')"
+    "https://api.cloudflare.com/client/v4/accounts?per_page=1" 2>/dev/null | jq -r '.result[0].id // empty' || true)"
+fi
+
+if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+  CLOUDFLARE_ACCOUNT_ID="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+    "https://api.cloudflare.com/client/v4/zones?name=alldare.online" 2>/dev/null | jq -r '.result[0].account.id // empty' || true)"
 fi
 
 if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
