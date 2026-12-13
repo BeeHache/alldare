@@ -84,7 +84,7 @@ describe.skipIf(!coreDroplet)(
 
       const adminChecks = adminDroplet
         ? [
-            `ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 root@${adminDroplet.privateIp} '`,
+            `ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 root@${adminDroplet.privateIp} '`,
             `echo "ADMIN_DO_AGENT=$(systemctl is-active do-agent)";`,
             `printf "PROM_TARGETS=";`,
             `docker exec alldare-prometheus-staging wget -qO- http://127.0.0.1:9090/api/v1/targets`,
@@ -105,7 +105,11 @@ describe.skipIf(!coreDroplet)(
           '-o',
           'BatchMode=yes',
           '-o',
-          'StrictHostKeyChecking=accept-new',
+          'StrictHostKeyChecking=no',
+          '-o',
+          'UserKnownHostsFile=/dev/null',
+          '-o',
+          'LogLevel=ERROR',
           '-o',
           'ConnectTimeout=10',
           `root@${coreDroplet!.publicIp}`,
