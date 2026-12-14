@@ -108,8 +108,8 @@ describe('Suite 11: Podcast DAI Edge Stitching & Telemetry', () => {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        'X-Alldare-Edge-Timestamp': timestamp,
-        'X-Alldare-Edge-Signature': signature,
+        'X-Edge-Timestamp': timestamp,
+        'X-Edge-Signature': signature,
       },
     });
 
@@ -200,8 +200,8 @@ describe('Suite 11: Podcast DAI Edge Stitching & Telemetry', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Alldare-Edge-Timestamp': timestamp,
-        'X-Alldare-Edge-Signature': signature,
+        'X-Edge-Timestamp': timestamp,
+        'X-Edge-Signature': signature,
       },
       body: payload,
     });
