@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
-import { getTargetConfig, discoverOrSeedShow } from '../lib/api-client.js';
+import { getTargetConfig, discoverOrSeedShow, logUnexpectedResponse } from '../lib/api-client.js';
 import { rssThresholds } from '../lib/thresholds.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
@@ -38,6 +38,7 @@ export default function (data) {
     'Status is 200 or 404': (r) => r.status === 200 || r.status === 404,
     'No 5xx server error': (r) => r.status < 500,
   });
+  logUnexpectedResponse(res, 'rss-syndication', [200, 404]);
 
   sleep(0.1 + Math.random() * 0.2);
 }

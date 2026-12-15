@@ -1251,7 +1251,26 @@ cmd_test() {
         fi
       fi
     fi
-    "${test_cmd[@]}"
+    local test_exit=0
+    "${test_cmd[@]}" || test_exit=$?
+    if [[ $test_exit -ne 0 && "$TARGET_DROPLET" != "admin" ]]; then
+      local diag_core_ip
+      diag_core_ip=$(doctl compute droplet list "${CORE_DROPLET_NAME}" --format PublicIPv4 --no-header 2>/dev/null | head -n 1 || true)
+      if [[ -n "$diag_core_ip" ]]; then
+        mkdir -p "${ROOT_DIR}/tests/staging/reports"
+        local diag_log="${ROOT_DIR}/tests/staging/reports/staging-failure-logs-$(date +%s).log"
+        log_warn "Functional tests failed (exit ${test_exit}). Capturing Droplet A container logs to ${diag_log}..."
+        ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 "root@${diag_core_ip}" \
+          "for c in alldare-gateway-staging alldare-podcasts-staging alldare-api-staging alldare-auth-staging alldare-ads-staging; do
+             if docker ps -a --format '{{.Names}}' | grep -qx \"\$c\"; then
+               echo \"===== \$c (last 10m, tail 200) =====\"
+               docker logs --since 10m --tail 200 \"\$c\" 2>&1 || true
+             fi
+           done" > "${diag_log}" 2>/dev/null || true
+        grep -E "ERROR|Exception|timed out|\" (500|502|503|504) " "${diag_log}" | tail -n 25 || true
+      fi
+    fi
+    return $test_exit
   fi
 }
 

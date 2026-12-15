@@ -284,7 +284,7 @@ if [[ "$DRY_RUN" == "true" ]]; then
     resolve_scenario_routing "$s"
     log_info "[DRY-RUN] Would execute ${s}.js against ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
   done
-  log_info "[DRY-RUN] Would download reports to tests/load/reports/ and destroy droplet '${GEN_DROPLET_NAME}'"
+  log_info "[DRY-RUN] Would download reports to tests/load/reports/, inspect Droplet A container logs, and destroy droplet '${GEN_DROPLET_NAME}'"
   exit 0
 fi
 
@@ -391,6 +391,30 @@ scp "${SSH_OPTS[@]}" -r "root@${GEN_PUBLIC_IP}:/root/load/reports/*" "${LOAD_TES
 
 if [[ -f "${LOAD_TESTS_DIR}/reports/k6-report.html" ]]; then
   log_success "Reports downloaded to: ${LOAD_TESTS_DIR}/reports/"
+fi
+
+# Capture Droplet A container logs before any droplet teardown so 5xx/latency anomalies can be diagnosed
+if [[ -n "${CORE_PUBLIC_IP:-}" ]]; then
+  STAGING_LOG_FILE="${LOAD_TESTS_DIR}/reports/staging-container-logs-${TIMESTAMP}.log"
+  log_info "Capturing Droplet A container logs (${CORE_PUBLIC_IP}) to ${STAGING_LOG_FILE}..."
+  if ssh "${SSH_OPTS[@]}" "root@${CORE_PUBLIC_IP}" \
+    "for c in alldare-gateway-staging alldare-podcasts-staging alldare-api-staging alldare-auth-staging alldare-ads-staging; do
+       if docker ps -a --format '{{.Names}}' | grep -qx \"\$c\"; then
+         echo \"===== \$c (last 15m, tail 400) =====\"
+         docker logs --since 15m --tail 400 \"\$c\" 2>&1 || true
+       fi
+     done" > "${STAGING_LOG_FILE}" 2>/dev/null; then
+    log_success "Saved Droplet A container logs to: ${STAGING_LOG_FILE}"
+    ERROR_SUMMARY=$(grep -E "ERROR|Exception|timed out|upstream prematurely closed|no live upstreams|\" (500|502|503|504) " "${STAGING_LOG_FILE}" | tail -n 30 || true)
+    if [[ -n "$ERROR_SUMMARY" ]]; then
+      log_warn "Detected error/5xx lines in Droplet A container logs:"
+      echo "$ERROR_SUMMARY"
+    else
+      log_info "No ERROR/5xx lines detected in captured Droplet A container log window."
+    fi
+  else
+    log_warn "Could not capture Droplet A container logs from ${CORE_PUBLIC_IP}."
+  fi
 fi
 
 if [[ "${TEST_FAILED}" == "true" ]]; then

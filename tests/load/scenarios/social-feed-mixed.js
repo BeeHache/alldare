@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
-import { getTargetConfig, ensureAuthConfig } from '../lib/api-client.js';
+import { getTargetConfig, ensureAuthConfig, logUnexpectedResponse } from '../lib/api-client.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
 // Treat 200, 201, 204, and 429 (expected edge write/read rate-limiting under burst) as valid non-5xx responses
@@ -77,6 +77,7 @@ export default function (data) {
     check(feedRes, {
       'Feed read returns 200 or 429 without 5xx': (r) => r.status === 200 || r.status === 429,
     });
+    logUnexpectedResponse(feedRes, 'social-feed-read', [200, 429]);
   } else if (roll < 0.9) {
     // 30%: Profile Read (BFF -> Profiles)
     const profRes = http.get(`${baseUrl}/api/v1/profiles/me`, {
@@ -86,6 +87,7 @@ export default function (data) {
     check(profRes, {
       'Profile read returns 200 or 429 without 5xx': (r) => r.status === 200 || r.status === 429,
     });
+    logUnexpectedResponse(profRes, 'social-profile-read', [200, 429]);
   } else if (authorId) {
     // 10%: Post Creation Write (BFF -> Posts -> Chronicle Outbox -> Valkey Stream -> Feeds)
     const payload = JSON.stringify({
@@ -107,6 +109,7 @@ export default function (data) {
       'Post write returns 200/201 or 429 throttle without 5xx': (r) =>
         r.status === 200 || r.status === 201 || r.status === 429,
     });
+    logUnexpectedResponse(postRes, 'social-post-write', [200, 201, 429]);
   }
 
   sleep(0.25 + Math.random() * 0.25);

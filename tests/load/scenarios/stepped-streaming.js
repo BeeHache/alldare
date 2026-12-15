@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
-import { getTargetConfig, discoverOrSeedShow } from '../lib/api-client.js';
+import { getTargetConfig, discoverOrSeedShow, logUnexpectedResponse } from '../lib/api-client.js';
 import { standardThresholds } from '../lib/thresholds.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
@@ -51,6 +51,7 @@ export default function (data) {
       'RSS feed status is 200 or 404': (r) => r.status === 200 || r.status === 404,
       'RSS response has no 5xx error': (r) => r.status < 500,
     });
+    logUnexpectedResponse(rssRes, 'rss-feed', [200, 404]);
   }
 
   // 2. Stream Audio Chunk (Strategy B Live Chunked MP3 Streaming via /podcasts/stream/{id}.mp3) (60% weight)
@@ -71,6 +72,7 @@ export default function (data) {
         return r.status === 404 || ct.includes('audio') || ct.includes('octet-stream');
       },
     });
+    logUnexpectedResponse(streamRes, 'podcast-stream', [200, 206, 404]);
   }
 
   // User pacing / think-time (200ms - 500ms)
