@@ -74,7 +74,16 @@ if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
   exit 1
 fi
 
-export CLOUDFLARE_API_TOKEN
+if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+  workers_ok="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+    "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts" 2>/dev/null | jq -r '.success // false' || echo "false")"
+  if [[ "$workers_ok" == "true" ]]; then
+    export CLOUDFLARE_API_TOKEN
+  else
+    echo "[INFO] CLOUDFLARE_API_TOKEN lacks Workers Scripts permission; falling back to Wrangler OAuth session."
+    unset CLOUDFLARE_API_TOKEN
+  fi
+fi
 export CLOUDFLARE_ACCOUNT_ID
 
 cd "$WORKER_DIR"
