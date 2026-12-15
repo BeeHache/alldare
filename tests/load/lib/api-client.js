@@ -7,6 +7,31 @@ try {
   SAMPLE_MP3_BYTES = null;
 }
 
+const MAX_LOGGED_FAILURES_PER_VU = 10;
+let loggedFailuresInVu = 0;
+
+/**
+ * Logs unexpected HTTP responses (capped per VU) so exact status codes,
+ * transport errors, and upstream error snippets are preserved in k6 output.
+ */
+export function logUnexpectedResponse(res, label, allowedStatuses = [200]) {
+  if (!res) return;
+  const status = res.status;
+  if (allowedStatuses.includes(status) && status !== 0) {
+    return;
+  }
+  if (loggedFailuresInVu >= MAX_LOGGED_FAILURES_PER_VU) {
+    return;
+  }
+  loggedFailuresInVu += 1;
+  const rawBody = typeof res.body === 'string' ? res.body.replace(/\s+/g, ' ').slice(0, 200) : '';
+  const errDetail = res.error ? ` error="${res.error}"` : '';
+  const url = res.url || '';
+  console.warn(
+    `[k6 failure #${loggedFailuresInVu} vu=${__VU}] ${label} status=${status}${errDetail} url=${url} body="${rawBody}"`
+  );
+}
+
 function normalizeBearerToken(rawToken) {
   if (!rawToken) {
     return '';
