@@ -452,6 +452,12 @@ fi
 LOAD_END_TS=$(date +%s)
 PROM_OUT_FILE="${LOAD_TESTS_DIR}/reports/prometheus-metrics-${TIMESTAMP}.json"
 ADMIN_SSH_HOST="${ADMIN_INTERNAL_HOST:-alldare-admin-staging-node}"
+if command -v tailscale >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+  DISCOVERED_ADMIN_TS_IP=$(tailscale status --json 2>/dev/null | jq -r '.Peer[] | select(.HostName=="alldare-admin-staging-node" or .HostName=="alldare-admin-node") | .TailscaleIPs[0]' 2>/dev/null | head -n 1 || true)
+  if [[ -n "${DISCOVERED_ADMIN_TS_IP}" ]]; then
+    ADMIN_SSH_HOST="${DISCOVERED_ADMIN_TS_IP}"
+  fi
+fi
 log_info "Exporting Prometheus range metrics (${LOAD_START_TS}..${LOAD_END_TS}) from ${ADMIN_SSH_HOST}..."
 if ssh "${SSH_OPTS[@]}" "root@${ADMIN_SSH_HOST}" bash -s -- "${LOAD_START_TS}" "${LOAD_END_TS}" > "${PROM_OUT_FILE}" 2>/dev/null <<'EOF'
 set -euo pipefail
@@ -478,7 +484,11 @@ query_prom "container_net_rx_bps" 'sum by (name) (rate(container_network_receive
 query_prom "container_net_tx_bps" 'sum by (name) (rate(container_network_transmit_bytes_total{name!=""}[1m]))'; printf ','
 query_prom "jvm_process_cpu" 'process_cpu_usage{node="droplet-a"}'; printf ','
 query_prom "hikari_active" 'hikaricp_connections_active{node="droplet-a"}'; printf ','
-query_prom "hikari_pending" 'hikaricp_connections_pending{node="droplet-a"}'
+query_prom "hikari_pending" 'hikaricp_connections_pending{node="droplet-a"}'; printf ','
+query_prom "pg_connections_by_state" 'sum by (state) (pg_stat_activity_count)'; printf ','
+query_prom "pg_tx_rate" 'sum by (datname) (rate(pg_stat_database_xact_commit[1m]) + rate(pg_stat_database_xact_rollback[1m]))'; printf ','
+query_prom "pg_cache_hit_ratio" 'sum(rate(pg_stat_database_blks_hit[1m])) / (sum(rate(pg_stat_database_blks_hit[1m])) + sum(rate(pg_stat_database_blks_read[1m])))'; printf ','
+query_prom "pg_locks" 'sum by (mode) (pg_locks_count)'
 printf '}\n'
 EOF
 then
