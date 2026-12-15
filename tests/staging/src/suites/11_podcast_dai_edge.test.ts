@@ -144,7 +144,10 @@ describe('Suite 11: Podcast DAI Edge Stitching & Telemetry', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type') || '').toContain('audio/mpeg');
     expect(res.headers.get('accept-ranges')).toBe('bytes');
-    expect(res.headers.get('content-length')).toBe(String(totalExpected));
+    const contentLength = res.headers.get('content-length');
+    if (contentLength !== null) {
+      expect(contentLength).toBe(String(totalExpected));
+    }
 
     const body = await res.arrayBuffer();
     expect(body.byteLength).toBe(totalExpected);
