@@ -342,6 +342,7 @@ scp "${SSH_OPTS[@]}" -r "${LOAD_TESTS_DIR}"/* "root@${GEN_PUBLIC_IP}:/root/load/
 ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports && chmod -R 777 /root/load/reports"
 
 # Execute k6 load scenario(s) inside Docker on the single generator droplet
+LOAD_START_TS=$(date +%s)
 TEST_FAILED=false
 FAILED_SCENARIOS=()
 
@@ -415,6 +416,46 @@ if [[ -n "${CORE_PUBLIC_IP:-}" ]]; then
   else
     log_warn "Could not capture Droplet A container logs from ${CORE_PUBLIC_IP}."
   fi
+fi
+
+# Export Prometheus time-series metrics from Droplet B over the exact k6 test window
+LOAD_END_TS=$(date +%s)
+PROM_OUT_FILE="${LOAD_TESTS_DIR}/reports/prometheus-metrics-${TIMESTAMP}.json"
+ADMIN_SSH_HOST="${ADMIN_INTERNAL_HOST:-alldare-admin-staging-node}"
+log_info "Exporting Prometheus range metrics (${LOAD_START_TS}..${LOAD_END_TS}) from ${ADMIN_SSH_HOST}..."
+if ssh "${SSH_OPTS[@]}" "root@${ADMIN_SSH_HOST}" bash -s -- "${LOAD_START_TS}" "${LOAD_END_TS}" > "${PROM_OUT_FILE}" 2>/dev/null <<'EOF'
+set -euo pipefail
+START_TS="$1"
+END_TS="$2"
+if ! docker ps --format '{{.Names}}' | grep -qx 'alldare-prometheus-staging'; then
+  exit 1
+fi
+query_prom() {
+  local name="$1"
+  local expr="$2"
+  local encoded
+  encoded=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$expr")
+  printf '"%s":' "$name"
+  docker exec alldare-prometheus-staging wget -qO- \
+    "http://localhost:9090/api/v1/query_range?query=${encoded}&start=${START_TS}&end=${END_TS}&step=15s" || echo 'null'
+}
+printf '{'
+query_prom "node_cpu_utilization" '1 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m]))'; printf ','
+query_prom "node_mem_used_ratio" '1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)'; printf ','
+query_prom "container_cpu_cores" 'sum by (name) (rate(container_cpu_usage_seconds_total{name!=""}[1m]))'; printf ','
+query_prom "container_mem_bytes" 'container_memory_working_set_bytes{name!=""}'; printf ','
+query_prom "container_net_rx_bps" 'sum by (name) (rate(container_network_receive_bytes_total{name!=""}[1m]))'; printf ','
+query_prom "container_net_tx_bps" 'sum by (name) (rate(container_network_transmit_bytes_total{name!=""}[1m]))'; printf ','
+query_prom "jvm_process_cpu" 'process_cpu_usage{node="droplet-a"}'; printf ','
+query_prom "hikari_active" 'hikaricp_connections_active{node="droplet-a"}'; printf ','
+query_prom "hikari_pending" 'hikaricp_connections_pending{node="droplet-a"}'
+printf '}\n'
+EOF
+then
+  log_success "Saved Prometheus range metrics to: ${PROM_OUT_FILE}"
+else
+  rm -f "${PROM_OUT_FILE}"
+  log_warn "Could not export Prometheus range metrics from ${ADMIN_SSH_HOST} (Tailscale/Droplet B unavailable)."
 fi
 
 if [[ "${TEST_FAILED}" == "true" ]]; then
