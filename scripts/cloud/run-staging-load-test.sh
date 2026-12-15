@@ -50,6 +50,7 @@ STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.alldare.onl
 DRY_RUN=false
 GEN_DROPLET_ID=""
 GEN_DROPLET_NAME=""
+RESOURCE_SAMPLER_PID=""
 
 show_help() {
   echo -e "${CLR_BOLD}Alldare Platform — Ephemeral Staging k6 Load Testing Orchestrator${CLR_RESET}
@@ -120,6 +121,11 @@ else
 fi
 
 cleanup() {
+  if [[ -n "${RESOURCE_SAMPLER_PID:-}" ]]; then
+    kill "${RESOURCE_SAMPLER_PID}" 2>/dev/null || true
+    wait "${RESOURCE_SAMPLER_PID}" 2>/dev/null || true
+    RESOURCE_SAMPLER_PID=""
+  fi
   if [[ -n "$GEN_DROPLET_ID" ]]; then
     log_info "Cleaning up ephemeral load generator droplet (ID: ${GEN_DROPLET_ID})..."
     doctl compute droplet delete "$GEN_DROPLET_ID" --force 2>/dev/null || true
@@ -342,6 +348,21 @@ scp "${SSH_OPTS[@]}" -r "${LOAD_TESTS_DIR}"/* "root@${GEN_PUBLIC_IP}:/root/load/
 ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports && chmod -R 777 /root/load/reports"
 
 # Execute k6 load scenario(s) inside Docker on the single generator droplet
+mkdir -p "${LOAD_TESTS_DIR}/reports"
+RESOURCE_LOG_FILE="${LOAD_TESTS_DIR}/reports/droplet-a-resources-${TIMESTAMP}.log"
+if [[ -n "${CORE_PUBLIC_IP:-}" ]]; then
+  log_info "Starting 15s Droplet A resource sampler (${CORE_PUBLIC_IP}) -> ${RESOURCE_LOG_FILE}..."
+  (
+    while true; do
+      ssh "${SSH_OPTS[@]}" "root@${CORE_PUBLIC_IP}" \
+        "echo \"=== \$(date -Iseconds) ===\"; uptime; free -m; grep -E 'eth0|eth1' /proc/net/dev || true; docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.PIDs}}' | head -n 25" \
+        >> "${RESOURCE_LOG_FILE}" 2>/dev/null || true
+      sleep 15
+    done
+  ) &
+  RESOURCE_SAMPLER_PID=$!
+fi
+
 LOAD_START_TS=$(date +%s)
 TEST_FAILED=false
 FAILED_SCENARIOS=()
@@ -384,6 +405,15 @@ for current_scenario in "${SCENARIOS_TO_RUN[@]}"; do
     "cp -f /root/load/reports/k6-report.html /root/load/reports/${current_scenario}-report.html 2>/dev/null || true; \
      cp -f /root/load/reports/k6-metrics.json /root/load/reports/${current_scenario}-metrics.json 2>/dev/null || true"
 done
+
+if [[ -n "${RESOURCE_SAMPLER_PID:-}" ]]; then
+  kill "${RESOURCE_SAMPLER_PID}" 2>/dev/null || true
+  wait "${RESOURCE_SAMPLER_PID}" 2>/dev/null || true
+  RESOURCE_SAMPLER_PID=""
+  if [[ -s "${RESOURCE_LOG_FILE}" ]]; then
+    log_success "Saved Droplet A resource samples to: ${RESOURCE_LOG_FILE}"
+  fi
+fi
 
 # Download test reports back to local machine
 mkdir -p "${LOAD_TESTS_DIR}/reports"
