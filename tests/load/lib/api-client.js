@@ -1,4 +1,5 @@
 import http from 'k6/http';
+import { sleep } from 'k6';
 
 let SAMPLE_MP3_BYTES = null;
 try {
@@ -254,8 +255,25 @@ function isStreamReachable(baseUrl, headers, episodeId) {
   return res.status === 206 || res.status === 200;
 }
 
+function requestWithRetry(requestFn, label, maxAttempts = 3, delaySeconds = 2) {
+  let lastRes = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    lastRes = requestFn();
+    if (lastRes && lastRes.status >= 200 && lastRes.status < 500 && lastRes.status !== 0) {
+      return lastRes;
+    }
+    const status = lastRes ? lastRes.status : 0;
+    console.warn(`[k6 setup] ${label} attempt ${attempt}/${maxAttempts} failed (status=${status}); retrying in ${delaySeconds}s...`);
+    if (attempt < maxAttempts) {
+      sleep(delaySeconds);
+    }
+  }
+  return lastRes;
+}
+
 /**
  * Discovers an existing live-streamable show/episode or automatically seeds one via the BFF API.
+ * Retries transient cold-start 5xx/timeouts and fails fast instead of benchmarking a 404 fallback.
  */
 export function discoverOrSeedShow(config) {
   const { baseUrl } = config;
@@ -272,143 +290,163 @@ export function discoverOrSeedShow(config) {
   }
 
   const authConfig = ensureAuthConfig(config);
+  if (!authConfig.hasAuth) {
+    throw new Error('[k6 setup] Social OIDC auth failed and no AUTH_BEARER_TOKEN or PODCAST_EPISODE_ID was provided.');
+  }
 
-  // 2. Discover an existing public show with a live 200/206 streamable episode
-  if (authConfig.hasAuth) {
-    const apiHeaders = buildApiHeaders(authConfig);
-    const listRes = http.get(`${authConfig.apiUrl}/api/v1/podcasts/shows`, {
-      headers: apiHeaders,
-      tags: { type: 'metadata', expected_failure: 'false' },
-    });
-
-    if (listRes.status === 200) {
-      try {
-        const data = JSON.parse(listRes.body);
-        const items = Array.isArray(data) ? data : data.content || [];
-        for (const candidate of items) {
-          if (!candidate.slug) continue;
-          const episodesRes = http.get(
-            `${authConfig.apiUrl}/api/v1/podcasts/shows/${candidate.id}/episodes`,
-            { headers: apiHeaders, tags: { type: 'metadata', expected_failure: 'false' } }
-          );
-          if (episodesRes.status !== 200) continue;
-          const epData = JSON.parse(episodesRes.body);
-          const episodes = Array.isArray(epData) ? epData : epData.content || [];
-          const publishedEp = episodes.find((e) => !e.isDraft) || episodes[0];
-          if (publishedEp && isStreamReachable(baseUrl, config.headers, publishedEp.id)) {
-            return {
-              showId: candidate.id,
-              showSlug: candidate.slug,
-              episodeId: publishedEp.id,
-              rssUrl: `${baseUrl}/podcasts/shows/${candidate.slug}/rss.xml`,
-              streamUrl: `${baseUrl}/podcasts/stream/${publishedEp.id}.mp3`,
-            };
-          }
-        }
-      } catch (_) {
-        // Proceed to auto-seed
-      }
-    }
-
-    // 3. Auto-seed a public show + published episode backed by live Spaces audio
-    const stamp = `${Date.now().toString(36)}`;
-    const slug = `k6-auto-${stamp}`;
-    let mediaUrl =
-      __ENV.PODCAST_BENCHMARK_MEDIA_URL ||
-      'https://alldare-media-staging.nyc3.digitaloceanspaces.com/public/load-benchmark.mp3';
-    let fileSizeBytes = SAMPLE_MP3_BYTES ? SAMPLE_MP3_BYTES.byteLength : 262144;
-
-    if (SAMPLE_MP3_BYTES && !__ENV.PODCAST_BENCHMARK_MEDIA_URL) {
-      const presignRes = http.get(
-        `${authConfig.apiUrl}/api/v1/storage/presigned-url?contentType=audio/mpeg`,
-        { headers: apiHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
-      );
-      if (presignRes.status === 200) {
-        try {
-          const presign = JSON.parse(presignRes.body);
-          if (presign.uploadUrl) {
-            const putRes = http.put(presign.uploadUrl, SAMPLE_MP3_BYTES, {
-              headers: { 'Content-Type': 'audio/mpeg' },
-              tags: { type: 'setup_seed', expected_failure: 'false' },
-            });
-            if ((putRes.status === 200 || putRes.status === 204) && presign.fileName) {
-              const cleanUrl = presign.uploadUrl.split('?')[0];
-              const headProbe = http.head(cleanUrl);
-              if (headProbe.status === 200) {
-                mediaUrl = cleanUrl;
-              }
-            }
-          }
-        } catch (_) {
-          // Keep default benchmark media URL
-        }
-      }
-    }
-
-    const jsonHeaders = buildApiHeaders(authConfig, { 'Content-Type': 'application/json' });
-    const showRes = http.post(
-      `${authConfig.apiUrl}/api/v1/podcasts/shows`,
-      JSON.stringify({
-        title: `k6 Benchmark Show ${stamp}`,
-        slug,
-        description: 'Automated k6 load benchmark show',
-        category: 'Technology',
-        authorName: 'Alldare Benchmark',
-        email: 'benchmark@alldare.online',
-        isPublic: true,
-        showType: 'AUDIO',
+  const apiHeaders = buildApiHeaders(authConfig);
+  const listRes = requestWithRetry(
+    () =>
+      http.get(`${authConfig.apiUrl}/api/v1/podcasts/shows`, {
+        headers: apiHeaders,
+        tags: { type: 'setup_probe', expected_failure: 'false' },
       }),
-      { headers: jsonHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
-    );
+    'GET /api/v1/podcasts/shows'
+  );
 
-    if (showRes.status === 201 || showRes.status === 200) {
-      try {
-        const createdShow = JSON.parse(showRes.body);
-        const actualSlug = createdShow.slug || slug;
-        const epRes = http.post(
-          `${authConfig.apiUrl}/api/v1/podcasts/episodes`,
-          JSON.stringify({
-            showId: createdShow.id,
-            title: `k6 Benchmark Episode ${stamp}`,
-            description: 'Automated k6 streaming fixture',
-            mediaUrl,
-            mediaType: 'audio/mpeg',
-            durationSeconds: 60,
-            fileSizeBytes,
-            isDraft: false,
-          }),
-          { headers: jsonHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
+  if (listRes && listRes.status === 200) {
+    try {
+      const data = JSON.parse(listRes.body);
+      const items = Array.isArray(data) ? data : data.content || [];
+      for (const candidate of items) {
+        if (!candidate.slug) continue;
+        const episodesRes = http.get(
+          `${authConfig.apiUrl}/api/v1/podcasts/shows/${candidate.id}/episodes`,
+          { headers: apiHeaders, tags: { type: 'setup_probe', expected_failure: 'false' } }
         );
-        if (epRes.status === 201 || epRes.status === 200) {
-          const createdEp = JSON.parse(epRes.body);
-          http.post(
-            `${authConfig.apiUrl}/api/v1/podcasts/episodes/${createdEp.id}/publish`,
-            null,
-            { headers: jsonHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
-          );
+        if (episodesRes.status !== 200) continue;
+        const epData = JSON.parse(episodesRes.body);
+        const episodes = Array.isArray(epData) ? epData : epData.content || [];
+        const publishedEp = episodes.find((e) => !e.isDraft) || episodes[0];
+        if (publishedEp && isStreamReachable(baseUrl, config.headers, publishedEp.id)) {
           return {
-            showId: createdShow.id,
-            showSlug: actualSlug,
-            episodeId: createdEp.id,
-            rssUrl: `${baseUrl}/podcasts/shows/${actualSlug}/rss.xml`,
-            streamUrl: `${baseUrl}/podcasts/stream/${createdEp.id}.mp3`,
+            showId: candidate.id,
+            showSlug: candidate.slug,
+            episodeId: publishedEp.id,
+            rssUrl: `${baseUrl}/podcasts/shows/${candidate.slug}/rss.xml`,
+            streamUrl: `${baseUrl}/podcasts/stream/${publishedEp.id}.mp3`,
           };
         }
+      }
+    } catch (_) {
+      // Proceed to auto-seed
+    }
+  }
+
+  // 3. Auto-seed a public show + published episode backed by live Spaces audio
+  const stamp = `${Date.now().toString(36)}`;
+  const slug = `k6-auto-${stamp}`;
+  let mediaUrl =
+    __ENV.PODCAST_BENCHMARK_MEDIA_URL ||
+    'https://alldare-media-staging.nyc3.digitaloceanspaces.com/public/load-benchmark.mp3';
+  let fileSizeBytes = SAMPLE_MP3_BYTES ? SAMPLE_MP3_BYTES.byteLength : 262144;
+
+  if (SAMPLE_MP3_BYTES && !__ENV.PODCAST_BENCHMARK_MEDIA_URL) {
+    const presignRes = requestWithRetry(
+      () =>
+        http.get(`${authConfig.apiUrl}/api/v1/storage/presigned-url?contentType=audio/mpeg`, {
+          headers: apiHeaders,
+          tags: { type: 'setup_seed', expected_failure: 'false' },
+        }),
+      'GET /api/v1/storage/presigned-url'
+    );
+    if (presignRes && presignRes.status === 200) {
+      try {
+        const presign = JSON.parse(presignRes.body);
+        if (presign.uploadUrl) {
+          const putRes = http.put(presign.uploadUrl, SAMPLE_MP3_BYTES, {
+            headers: { 'Content-Type': 'audio/mpeg' },
+            tags: { type: 'setup_seed', expected_failure: 'false' },
+          });
+          if ((putRes.status === 200 || putRes.status === 204) && presign.fileName) {
+            const cleanUrl = presign.uploadUrl.split('?')[0];
+            const headProbe = http.head(cleanUrl);
+            if (headProbe.status === 200) {
+              mediaUrl = cleanUrl;
+            }
+          }
+        }
       } catch (_) {
-        // Fall through to static fallback
+        // Keep default benchmark media URL
       }
     }
   }
 
-  const fallbackShowId = __ENV.PODCAST_SHOW_ID || '11111111-1111-1111-1111-111111111111';
-  const fallbackShowSlug = __ENV.PODCAST_SHOW_SLUG || 'alldare-load-benchmark';
-  const fallbackEpisodeId = __ENV.PODCAST_EPISODE_ID || '22222222-2222-2222-2222-222222222222';
+  const jsonHeaders = buildApiHeaders(authConfig, { 'Content-Type': 'application/json' });
+  const showRes = requestWithRetry(
+    () =>
+      http.post(
+        `${authConfig.apiUrl}/api/v1/podcasts/shows`,
+        JSON.stringify({
+          title: `k6 Benchmark Show ${stamp}`,
+          slug,
+          description: 'Automated k6 load benchmark show',
+          category: 'Technology',
+          authorName: 'Alldare Benchmark',
+          email: 'benchmark@alldare.online',
+          isPublic: true,
+          showType: 'AUDIO',
+        }),
+        { headers: jsonHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
+      ),
+    'POST /api/v1/podcasts/shows'
+  );
+
+  if (!showRes || (showRes.status !== 201 && showRes.status !== 200)) {
+    throw new Error(
+      `[k6 setup] Failed to create benchmark show (status=${showRes ? showRes.status : 0}): ${showRes ? String(showRes.body).slice(0, 200) : ''}`
+    );
+  }
+
+  const createdShow = JSON.parse(showRes.body);
+  const actualSlug = createdShow.slug || slug;
+  const epRes = requestWithRetry(
+    () =>
+      http.post(
+        `${authConfig.apiUrl}/api/v1/podcasts/episodes`,
+        JSON.stringify({
+          showId: createdShow.id,
+          title: `k6 Benchmark Episode ${stamp}`,
+          description: 'Automated k6 streaming fixture',
+          mediaUrl,
+          mediaType: 'audio/mpeg',
+          durationSeconds: 60,
+          fileSizeBytes,
+          isDraft: false,
+        }),
+        { headers: jsonHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
+      ),
+    'POST /api/v1/podcasts/episodes'
+  );
+
+  if (!epRes || (epRes.status !== 201 && epRes.status !== 200)) {
+    throw new Error(
+      `[k6 setup] Failed to create benchmark episode (status=${epRes ? epRes.status : 0}): ${epRes ? String(epRes.body).slice(0, 200) : ''}`
+    );
+  }
+
+  const createdEp = JSON.parse(epRes.body);
+  const pubRes = requestWithRetry(
+    () =>
+      http.post(
+        `${authConfig.apiUrl}/api/v1/podcasts/episodes/${createdEp.id}/publish`,
+        null,
+        { headers: jsonHeaders, tags: { type: 'setup_seed', expected_failure: 'false' } }
+      ),
+    'POST /api/v1/podcasts/episodes/publish'
+  );
+
+  if (!pubRes || pubRes.status < 200 || pubRes.status >= 300) {
+    throw new Error(
+      `[k6 setup] Failed to publish benchmark episode ${createdEp.id} (status=${pubRes ? pubRes.status : 0})`
+    );
+  }
 
   return {
-    showId: fallbackShowId,
-    showSlug: fallbackShowSlug,
-    episodeId: fallbackEpisodeId,
-    rssUrl: `${baseUrl}/podcasts/shows/${fallbackShowSlug}/rss.xml`,
-    streamUrl: `${baseUrl}/podcasts/stream/${fallbackEpisodeId}.mp3`,
+    showId: createdShow.id,
+    showSlug: actualSlug,
+    episodeId: createdEp.id,
+    rssUrl: `${baseUrl}/podcasts/shows/${actualSlug}/rss.xml`,
+    streamUrl: `${baseUrl}/podcasts/stream/${createdEp.id}.mp3`,
   };
 }
