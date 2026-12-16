@@ -119,6 +119,9 @@ function loginWithMockOidc(config, baseHeaders, login) {
 
   const authorizeLocation = getHeaderCaseInsensitive(startRes.headers, 'location');
   if (startRes.status < 300 || startRes.status >= 400 || !authorizeLocation || !authorizeLocation.includes('/mock-oauth2/')) {
+    console.warn(
+      `[k6 auth] OIDC start failed: status=${startRes.status} location="${authorizeLocation}" url=${config.apiUrl}/oauth2/authorization/google`
+    );
     return '';
   }
 
@@ -148,6 +151,9 @@ function loginWithMockOidc(config, baseHeaders, login) {
 
   const callbackLocation = getHeaderCaseInsensitive(mockAuthRes.headers, 'location');
   if (mockAuthRes.status < 300 || mockAuthRes.status >= 400 || !callbackLocation) {
+    console.warn(
+      `[k6 auth] mock-oauth2 login failed: status=${mockAuthRes.status} location="${callbackLocation}" url=${authorizeTarget.url}`
+    );
     return '';
   }
 
@@ -176,12 +182,15 @@ function loginWithMockOidc(config, baseHeaders, login) {
     return cookieToken.value;
   }
 
+  console.warn(
+    `[k6 auth] OIDC callback returned no token: status=${callbackRes.status} location="${finalLocation}" url=${callbackTarget.url}`
+  );
   return '';
 }
 
 /**
- * Ensures a valid 15-minute JWT is present on config (using mock-oauth2 OIDC in staging,
- * falling back to /api/v1/auth/register + /api/v1/auth/login when AUTH_BEARER_TOKEN is omitted).
+ * Ensures a valid 15-minute JWT is present on config using mock-oauth2 Social OIDC
+ * (or AUTH_BEARER_TOKEN when provided). Public users never authenticate via password.
  */
 export function ensureAuthConfig(config) {
   if (config.hasAuth && config.bearerToken) {
@@ -193,7 +202,6 @@ export function ensureAuthConfig(config) {
   }
 
   const apiHeaders = {
-    'Content-Type': 'application/json',
     Accept: 'application/json',
     'User-Agent': 'Alldare-k6-LoadTest/1.0',
   };
@@ -203,7 +211,6 @@ export function ensureAuthConfig(config) {
 
   const stamp = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
   const login = `k6_bench_${stamp}`;
-  const password = 'K6BenchPass123!#';
 
   const oidcToken = loginWithMockOidc(config, apiHeaders, login);
   if (oidcToken) {
@@ -216,42 +223,7 @@ export function ensureAuthConfig(config) {
     });
   }
 
-  const regRes = http.post(
-    `${config.apiUrl}/api/v1/auth/register`,
-    JSON.stringify({
-      login,
-      password,
-      email: `${login}@staging.alldare.online`,
-      displayName: login,
-    }),
-    { headers: apiHeaders, tags: { type: 'auth_setup', expected_failure: 'false' } }
-  );
-
-  if (regRes.status === 201 || regRes.status === 200 || regRes.status === 409) {
-    const loginRes = http.post(
-      `${config.apiUrl}/api/v1/auth/login`,
-      JSON.stringify({ login, password }),
-      { headers: apiHeaders, tags: { type: 'auth_setup', expected_failure: 'false' } }
-    );
-    if (loginRes.status === 200) {
-      try {
-        const token = JSON.parse(loginRes.body).accessToken;
-        if (token) {
-          const updatedHeaders = Object.assign({}, config.headers, {
-            Authorization: `Bearer ${token}`,
-          });
-          return Object.assign({}, config, {
-            headers: updatedHeaders,
-            bearerToken: token,
-            hasAuth: true,
-          });
-        }
-      } catch (_) {
-        // Keep unauthenticated fallback
-      }
-    }
-  }
-
+  console.warn('[k6 auth] Social OIDC login did not yield a token; continuing unauthenticated.');
   return config;
 }
 
