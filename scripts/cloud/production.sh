@@ -37,7 +37,8 @@
 
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd -P)"
 # shellcheck source=/dev/null
 source "${SCRIPT_DIR}/lib-managed-db.sh"
 if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
