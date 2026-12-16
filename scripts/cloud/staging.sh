@@ -883,21 +883,44 @@ up_core_droplet() {
     done
 
     if [[ "$ssh_retries" -ge 12 ]]; then
-      log_warn "SSH connection timed out. Staging node is up, but auto-pull could not be executed."
+      log_error "SSH connection timed out. Droplet A auto-deploy could not be executed."
+      return 1
     else
+      # Wait for cloud-init to finish so sshd/network do not bounce mid-deploy
+      ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${SSH_USER}@${public_ip}" \
+        "command -v cloud-init >/dev/null 2>&1 && timeout 90 cloud-init status --wait >/dev/null 2>&1 || true" || true
+
       if [[ "$STACK_TYPE" != "phase0" && -f "${ROOT_DIR}/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" ]]; then
-        scp -o StrictHostKeyChecking=accept-new "${ROOT_DIR}/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" \
-          "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" >/dev/null 2>&1 || true
+        scp -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${ROOT_DIR}/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" \
+          "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" >/dev/null
       fi
       if [[ "$STACK_TYPE" != "phase0" ]]; then
         inject_postgres_exporter_dsn "$public_ip"
       fi
-      remote_ghcr_login "$public_ip"
-      ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd" || true
-      remote_ghcr_logout "$public_ip"
+
+      local deploy_attempt=0
+      local deploy_rc=0
+      while true; do
+        deploy_attempt=$((deploy_attempt + 1))
+        remote_ghcr_login "$public_ip" || true
+        deploy_rc=0
+        ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${SSH_USER}@${public_ip}" "$deploy_cmd" || deploy_rc=$?
+        remote_ghcr_logout "$public_ip" || true
+        if [[ "$deploy_rc" -eq 0 ]]; then
+          break
+        fi
+        if [[ "$deploy_rc" -eq 255 && "$deploy_attempt" -lt 4 ]]; then
+          log_warn "Droplet A SSH connection dropped during deploy (attempt ${deploy_attempt}/4); retrying in 5s..."
+          sleep 5
+          continue
+        fi
+        log_error "Droplet A deploy failed with exit code ${deploy_rc}."
+        return 1
+      done
+
       if [[ -f "${SCRIPT_DIR}/sync-cloudflare-ufw.sh" ]]; then
         log_info "Synchronizing Cloudflare + VPC + Tailscale UFW perimeter rules on Droplet A..."
-        ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "bash -s -- --allow-all-ssh" < "${SCRIPT_DIR}/sync-cloudflare-ufw.sh" >/dev/null 2>&1 || true
+        ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${SSH_USER}@${public_ip}" "bash -s -- --allow-all-ssh" < "${SCRIPT_DIR}/sync-cloudflare-ufw.sh" >/dev/null 2>&1 || true
       fi
       log_success "Droplet A master trunk deployed and containers launched."
     fi
