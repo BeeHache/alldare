@@ -40,6 +40,8 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=/dev/null
+source "${SCRIPT_DIR}/lib-managed-db.sh"
 if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
   ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
 else
@@ -228,20 +230,6 @@ get_vpc_uuid() {
     exit 1
   fi
   echo "$vpc_id"
-}
-
-get_managed_db_cluster_id() {
-  if [[ "$DRY_RUN" == "true" ]]; then
-    echo "mock-cluster-id-alldare-postgres-prod"
-    return 0
-  fi
-  local cluster_id
-  cluster_id=$(doctl databases list --format ID,Name --no-header 2>/dev/null \
-    | awk '$2 ~ /alldare-postgres/ {print $1}' | head -n 1 || true)
-  if [[ -z "$cluster_id" ]]; then
-    cluster_id=$(doctl databases list --format ID --no-header 2>/dev/null | head -n 1 || true)
-  fi
-  echo "$cluster_id"
 }
 
 ensure_staging_databases() {
@@ -881,6 +869,9 @@ up_core_droplet() {
   fi
   deploy_cmd+=" && if [ -f docker-compose.staging.yml ]; then (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d --remove-orphans; else (docker compose -f docker-compose.prod.yml pull || true) && docker compose -f docker-compose.prod.yml up -d --remove-orphans; fi"
   if [[ "$DRY_RUN" == "true" ]]; then
+    if [[ "$STACK_TYPE" != "phase0" ]]; then
+      log_cmd "Inject POSTGRES_EXPORTER_DSN from DO Managed PostgreSQL private_connection.uri into droplet-a-core/.env"
+    fi
     log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
   else
     log_info "Waiting for SSH to become responsive on ${public_ip}..."
@@ -896,6 +887,9 @@ up_core_droplet() {
       if [[ "$STACK_TYPE" != "phase0" && -f "${ROOT_DIR}/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" ]]; then
         scp -o StrictHostKeyChecking=accept-new "${ROOT_DIR}/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" \
           "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" >/dev/null 2>&1 || true
+      fi
+      if [[ "$STACK_TYPE" != "phase0" ]]; then
+        inject_postgres_exporter_dsn "$public_ip"
       fi
       remote_ghcr_login "$public_ip"
       ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd" || true
@@ -1034,6 +1028,9 @@ up_admin_droplet() {
   deploy_cmd+=" && (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d --remove-orphans"
 
   if [[ "$DRY_RUN" == "true" ]]; then
+    if [[ "$STACK_TYPE" != "phase0" ]]; then
+      log_cmd "Inject POSTGRES_EXPORTER_DSN from DO Managed PostgreSQL private_connection.uri into droplet-a-core/.env"
+    fi
     log_cmd "ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${public_ip} \"${deploy_cmd}\""
     log_success "Droplet B master trunk deployed and containers launched! (Dry-Run simulated)"
   else

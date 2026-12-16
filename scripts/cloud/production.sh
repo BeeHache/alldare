@@ -38,6 +38,8 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=/dev/null
+source "${SCRIPT_DIR}/lib-managed-db.sh"
 if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
   ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
 else
@@ -537,8 +539,14 @@ cmd_deploy() {
 
     local deploy_cmd="cd /opt/alldare && git pull origin master && docker compose -f ${compose_rel_path} pull && docker compose -f ${compose_rel_path} up -d"
     if [[ "$DRY_RUN" == "true" ]]; then
+      if [[ "$STACK_TYPE" != "phase0" ]]; then
+        log_cmd "Inject POSTGRES_EXPORTER_DSN from DO Managed PostgreSQL private_connection.uri into droplet-a-core/.env"
+      fi
       log_cmd "ssh ${SSH_USER}@${droplet_a_ip} \"${deploy_cmd}\""
     else
+      if [[ "$STACK_TYPE" != "phase0" ]]; then
+        inject_postgres_exporter_dsn "$droplet_a_ip" "$SSH_USER"
+      fi
       ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${droplet_a_ip}" "$deploy_cmd"
       log_success "Droplet A containers successfully deployed."
     fi
