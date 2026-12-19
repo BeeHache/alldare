@@ -4,9 +4,7 @@ export interface StagingEnvironmentConfig {
   authTokenA?: string;
   authTokenB?: string;
   userAEmail?: string;
-  userAPassword?: string;
   userBEmail?: string;
-  userBPassword?: string;
   stripeWebhookSecret?: string;
 }
 
@@ -23,9 +21,7 @@ export function loadConfig(): StagingEnvironmentConfig {
     authTokenA: process.env.STAGING_AUTH_TOKEN_A,
     authTokenB: process.env.STAGING_AUTH_TOKEN_B,
     userAEmail: process.env.STAGING_USER_A_EMAIL,
-    userAPassword: process.env.STAGING_USER_A_PASSWORD,
     userBEmail: process.env.STAGING_USER_B_EMAIL,
-    userBPassword: process.env.STAGING_USER_B_PASSWORD,
     stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
   };
 }

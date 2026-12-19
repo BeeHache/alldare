@@ -23,17 +23,9 @@ describe('Suite 01: Health & Edge Routing', () => {
   });
 
   it('BFF Actuator Health returns UP status or verifies edge protection', async () => {
-    // If auth credentials are provided, authenticate to inspect actuator UP status
+    // If an auth token is provided, authenticate to inspect actuator UP status
     if (config.authTokenA) {
       client.setToken(config.authTokenA);
-    } else if (config.userAEmail && config.userAPassword) {
-      const loginRes = await client.post('/api/v1/auth/login', {
-        login: config.userAEmail,
-        password: config.userAPassword,
-      });
-      if (loginRes.status === 200 && loginRes.data?.accessToken) {
-        client.setToken(loginRes.data.accessToken);
-      }
     }
 
     const res = await client.get('/actuator/health');

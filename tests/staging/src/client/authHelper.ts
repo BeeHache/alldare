@@ -83,90 +83,6 @@ async function acquireFileLock(timeoutMs = 25000): Promise<() => void> {
   return () => {};
 }
 
-async function loginWithRetry(
-  client: ApiClient,
-  login: string,
-  pass: string,
-  maxRetries = 4
-): Promise<string> {
-  let attempt = 0;
-  while (attempt < maxRetries) {
-    attempt++;
-    const res = await client.post('/api/v1/auth/login', {
-      login,
-      password: pass,
-    });
-
-    if (res.status === 200 && res.data?.accessToken) {
-      return res.data.accessToken;
-    }
-
-    if ((res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxRetries) {
-      const delay = attempt * 1500 + Math.floor(Math.random() * 500);
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      continue;
-    }
-
-    throw new Error(`Failed to authenticate ${login}: HTTP ${res.status} ${res.rawText}`);
-  }
-  throw new Error(`Authentication timed out for ${login} after ${maxRetries} attempts`);
-}
-
-async function loginOrRegister(
-  client: ApiClient,
-  login: string,
-  pass: string,
-  allowEphemeralFallback: boolean
-): Promise<string> {
-  try {
-    return await loginWithRetry(client, login, pass, 2);
-  } catch (err: any) {
-    const email = login.includes('@') ? login : `${login}@staging.alldare.online`;
-    const regRes = await client.post('/api/v1/auth/register', {
-      login,
-      password: pass,
-      email,
-      displayName: login,
-    });
-
-    if (regRes.status === 201 || regRes.status === 200) {
-      return await loginWithRetry(client, login, pass, 3);
-    }
-
-    if (allowEphemeralFallback) {
-      const dayStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const fallbackLogin = `${login}_${dayStamp}`;
-      try {
-        return await loginWithRetry(client, fallbackLogin, pass, 1);
-      } catch {
-        const fbReg = await client.post('/api/v1/auth/register', {
-          login: fallbackLogin,
-          password: pass,
-          email: `${fallbackLogin}@staging.alldare.online`,
-          displayName: fallbackLogin,
-        });
-        if (fbReg.status === 201 || fbReg.status === 200) {
-          return await loginWithRetry(client, fallbackLogin, pass, 2);
-        }
-      }
-
-      // If both base and day-stamped accounts exist with a prior password, provision a run-scoped account once
-      const runStamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-      const runScopedLogin = `${login}_${runStamp}`.slice(0, 48);
-      const runReg = await client.post('/api/v1/auth/register', {
-        login: runScopedLogin,
-        password: pass,
-        email: `${runScopedLogin}@staging.alldare.online`,
-        displayName: runScopedLogin,
-      });
-      if (runReg.status === 201 || runReg.status === 200) {
-        return await loginWithRetry(client, runScopedLogin, pass, 3);
-      }
-    }
-    throw err;
-  }
-}
-
 function mergeCookies(existing: Map<string, string>, setCookieHeaders: string[]): void {
   for (const header of setCookieHeaders) {
     const pair = header.split(';')[0]?.trim();
@@ -278,36 +194,26 @@ async function resolveAuthClientsInternal(config: StagingEnvironmentConfig): Pro
       tokenB = cached.tokenB;
     }
 
-    const anonymousClient = new ApiClient(config.baseUrl);
-    const hasExplicitA = Boolean(config.userAEmail);
-    const hasExplicitB = Boolean(config.userBEmail);
-
     const userA = config.userAEmail || 'staging_tenant_a';
-    const passA = config.userAPassword || 'StagingPass123!#';
     const userB = config.userBEmail || 'staging_tenant_b';
-    const passB = config.userBPassword || 'StagingPass123!#';
 
     if (!tokenA) {
-      tokenA =
-        (await loginWithMockOidc(config.baseUrl, userA)) ??
-        (await loginOrRegister(anonymousClient, userA, passA, !hasExplicitA));
+      tokenA = (await loginWithMockOidc(config.baseUrl, userA)) ?? undefined;
     }
 
     if (!tokenB) {
-      tokenB =
-        (await loginWithMockOidc(config.baseUrl, userB)) ??
-        (await loginOrRegister(anonymousClient, userB, passB, !hasExplicitB));
+      tokenB = (await loginWithMockOidc(config.baseUrl, userB)) ?? undefined;
     }
 
     if (!tokenA) {
       throw new Error(
-        'Missing credentials for User A: Provide STAGING_AUTH_TOKEN_A or STAGING_USER_A_EMAIL & STAGING_USER_A_PASSWORD'
+        'Failed to authenticate User A via Social OIDC (mock-oauth2). Provide STAGING_AUTH_TOKEN_A or ensure mock-oauth2 is reachable (optionally with STAGING_USER_A_EMAIL).'
       );
     }
 
     if (!tokenB) {
       throw new Error(
-        'Missing credentials for User B: Provide STAGING_AUTH_TOKEN_B or STAGING_USER_B_EMAIL & STAGING_USER_B_PASSWORD'
+        'Failed to authenticate User B via Social OIDC (mock-oauth2). Provide STAGING_AUTH_TOKEN_B or ensure mock-oauth2 is reachable (optionally with STAGING_USER_B_EMAIL).'
       );
     }
 
