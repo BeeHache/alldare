@@ -498,10 +498,10 @@ printf '}\n'
 PROM_EOF
 )
 
-ADMIN_SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes)
+ADMIN_SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -o BatchMode=yes)
 PROM_EXPORT_OK=false
 log_info "Exporting Prometheus range metrics (${LOAD_START_TS}..${LOAD_END_TS}) from ${ADMIN_SSH_HOST}..."
-if printf '%s\n' "${PROM_EXPORT_SCRIPT}" | ssh "${ADMIN_SSH_OPTS[@]}" "root@${ADMIN_SSH_HOST}" bash -s -- "${LOAD_START_TS}" "${LOAD_END_TS}" > "${PROM_OUT_FILE}" 2> "${PROM_ERR_FILE}"; then
+if printf '%s\n' "${PROM_EXPORT_SCRIPT}" | timeout 30 ssh "${ADMIN_SSH_OPTS[@]}" "root@${ADMIN_SSH_HOST}" bash -s -- "${LOAD_START_TS}" "${LOAD_END_TS}" > "${PROM_OUT_FILE}" 2> "${PROM_ERR_FILE}"; then
   PROM_EXPORT_OK=true
 elif command -v tailscale >/dev/null 2>&1; then
   log_info "Direct SSH to ${ADMIN_SSH_HOST} failed; retrying via 'tailscale ssh' (${ADMIN_TS_FALLBACK_NAME})..."

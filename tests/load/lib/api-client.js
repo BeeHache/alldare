@@ -136,6 +136,9 @@ function loginWithMockOidc(config, baseHeaders, login) {
   });
   if (authorizeTarget.host) {
     formHeaders['Host'] = authorizeTarget.host;
+  } else {
+    delete formHeaders['Host'];
+    delete formHeaders['Accept'];
   }
 
   const claims = JSON.stringify({
@@ -143,10 +146,11 @@ function loginWithMockOidc(config, baseHeaders, login) {
     name: login,
     email_verified: true,
   });
+  const formBody = `username=${encodeURIComponent(login)}&claims=${encodeURIComponent(claims)}`;
 
   const mockAuthRes = http.post(
     authorizeTarget.url,
-    { username: login, claims },
+    formBody,
     {
       headers: formHeaders,
       redirects: 0,
