@@ -355,7 +355,7 @@ if [[ -n "${CORE_PUBLIC_IP:-}" ]]; then
   (
     while true; do
       ssh "${SSH_OPTS[@]}" "root@${CORE_PUBLIC_IP}" \
-        "echo \"=== \$(date -Iseconds) ===\"; uptime; free -m; grep -E 'eth0|eth1' /proc/net/dev || true; docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.PIDs}}' | head -n 25" \
+        "echo \"=== \$(date -Iseconds) ===\"; uptime; free -m; grep -E 'eth0|eth1' /proc/net/dev || true; docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.PIDs}}'" \
         >> "${RESOURCE_LOG_FILE}" 2>/dev/null || true
       sleep 15
     done
@@ -451,19 +451,24 @@ fi
 # Export Prometheus time-series metrics from Droplet B over the exact k6 test window
 LOAD_END_TS=$(date +%s)
 PROM_OUT_FILE="${LOAD_TESTS_DIR}/reports/prometheus-metrics-${TIMESTAMP}.json"
+PROM_ERR_FILE="${LOAD_TESTS_DIR}/reports/prometheus-metrics-${TIMESTAMP}.err"
 ADMIN_SSH_HOST="${ADMIN_INTERNAL_HOST:-alldare-admin-staging-node}"
+ADMIN_TS_FALLBACK_NAME="${ADMIN_SSH_HOST}"
 if command -v tailscale >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-  DISCOVERED_ADMIN_TS_IP=$(tailscale status --json 2>/dev/null | jq -r '.Peer[] | select(.HostName=="alldare-admin-staging-node" or .HostName=="alldare-admin-node") | .TailscaleIPs[0]' 2>/dev/null | head -n 1 || true)
+  DISCOVERED_ADMIN_TS_IP=$(tailscale status --json 2>/dev/null \
+    | jq -r '.Peer[]? | select((.HostName=="alldare-admin-staging-node" or .HostName=="alldare-admin-node") and .Online==true) | .TailscaleIPs[]? | select(test("^[0-9]+\\."))' 2>/dev/null \
+    | head -n 1 || true)
   if [[ -n "${DISCOVERED_ADMIN_TS_IP}" ]]; then
     ADMIN_SSH_HOST="${DISCOVERED_ADMIN_TS_IP}"
   fi
 fi
-log_info "Exporting Prometheus range metrics (${LOAD_START_TS}..${LOAD_END_TS}) from ${ADMIN_SSH_HOST}..."
-if ssh "${SSH_OPTS[@]}" "root@${ADMIN_SSH_HOST}" bash -s -- "${LOAD_START_TS}" "${LOAD_END_TS}" > "${PROM_OUT_FILE}" 2>/dev/null <<'EOF'
+
+PROM_EXPORT_SCRIPT=$(cat <<'PROM_EOF'
 set -euo pipefail
 START_TS="$1"
 END_TS="$2"
 if ! docker ps --format '{{.Names}}' | grep -qx 'alldare-prometheus-staging'; then
+  echo "Container 'alldare-prometheus-staging' is not running on $(hostname)." >&2
   exit 1
 fi
 query_prom() {
@@ -490,12 +495,28 @@ query_prom "pg_tx_rate" 'sum by (datname) (rate(pg_stat_database_xact_commit[1m]
 query_prom "pg_cache_hit_ratio" 'sum(rate(pg_stat_database_blks_hit[1m])) / (sum(rate(pg_stat_database_blks_hit[1m])) + sum(rate(pg_stat_database_blks_read[1m])))'; printf ','
 query_prom "pg_locks" 'sum by (mode) (pg_locks_count)'
 printf '}\n'
-EOF
-then
+PROM_EOF
+)
+
+ADMIN_SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes)
+PROM_EXPORT_OK=false
+log_info "Exporting Prometheus range metrics (${LOAD_START_TS}..${LOAD_END_TS}) from ${ADMIN_SSH_HOST}..."
+if printf '%s\n' "${PROM_EXPORT_SCRIPT}" | ssh "${ADMIN_SSH_OPTS[@]}" "root@${ADMIN_SSH_HOST}" bash -s -- "${LOAD_START_TS}" "${LOAD_END_TS}" > "${PROM_OUT_FILE}" 2> "${PROM_ERR_FILE}"; then
+  PROM_EXPORT_OK=true
+elif command -v tailscale >/dev/null 2>&1; then
+  log_info "Direct SSH to ${ADMIN_SSH_HOST} failed; retrying via 'tailscale ssh' (${ADMIN_TS_FALLBACK_NAME})..."
+  if printf '%s\n' "${PROM_EXPORT_SCRIPT}" | timeout 30 tailscale ssh "root@${ADMIN_TS_FALLBACK_NAME}" bash -s -- "${LOAD_START_TS}" "${LOAD_END_TS}" > "${PROM_OUT_FILE}" 2>> "${PROM_ERR_FILE}"; then
+    PROM_EXPORT_OK=true
+  fi
+fi
+
+if [[ "${PROM_EXPORT_OK}" == "true" && -s "${PROM_OUT_FILE}" ]]; then
+  rm -f "${PROM_ERR_FILE}"
   log_success "Saved Prometheus range metrics to: ${PROM_OUT_FILE}"
 else
-  rm -f "${PROM_OUT_FILE}"
-  log_warn "Could not export Prometheus range metrics from ${ADMIN_SSH_HOST} (Tailscale/Droplet B unavailable)."
+  PROM_ERR_MSG=$(tail -n 5 "${PROM_ERR_FILE}" 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g' || true)
+  rm -f "${PROM_OUT_FILE}" "${PROM_ERR_FILE}"
+  log_warn "Could not export Prometheus range metrics from ${ADMIN_SSH_HOST}${PROM_ERR_MSG:+ (reason: ${PROM_ERR_MSG})}."
 fi
 
 if [[ "${TEST_FAILED}" == "true" ]]; then
