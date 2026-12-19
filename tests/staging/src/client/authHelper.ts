@@ -207,7 +207,7 @@ async function loginWithMockOidc(baseUrl: string, username: string): Promise<str
   }
 
   const authorizeUrl = resolveRedirectUrl(normalizedBase, authorizeLocation);
-  if (!authorizeUrl.includes('/mock-oauth2/')) {
+  if (!authorizeUrl.includes('mock-oauth2')) {
     console.warn(`[authHelper] OIDC provider is not mock-oauth2 (${authorizeUrl}); skipping mock OIDC login`);
     return null;
   }

@@ -119,14 +119,18 @@ function loginWithMockOidc(config, baseHeaders, login) {
   });
 
   const authorizeLocation = getHeaderCaseInsensitive(startRes.headers, 'location');
-  if (startRes.status < 300 || startRes.status >= 400 || !authorizeLocation || !authorizeLocation.includes('/mock-oauth2/')) {
+  if (startRes.status < 300 || startRes.status >= 400 || !authorizeLocation || !authorizeLocation.includes('mock-oauth2')) {
     console.warn(
       `[k6 auth] OIDC start failed: status=${startRes.status} location="${authorizeLocation}" url=${config.apiUrl}/oauth2/authorization/google`
     );
     return '';
   }
 
-  const authorizeTarget = resolveOidcTarget(config.apiUrl, config.apiHostHeader, authorizeLocation);
+  const isExternalMockHost =
+    /^https?:\/\//i.test(authorizeLocation) && !authorizeLocation.startsWith(config.apiUrl);
+  const authorizeTarget = isExternalMockHost
+    ? { url: authorizeLocation, host: '' }
+    : resolveOidcTarget(config.apiUrl, config.apiHostHeader, authorizeLocation);
   const formHeaders = Object.assign({}, startHeaders, {
     'Content-Type': 'application/x-www-form-urlencoded',
   });

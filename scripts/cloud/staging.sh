@@ -88,6 +88,12 @@ ADMIN_SIZE="${STAGING_ADMIN_SIZE:-s-2vcpu-4gb-intel}"
 ADMIN_INTERNAL_HOST="${STAGING_ADMIN_INTERNAL_HOST:-alldare-admin-staging-node}"
 STAGING_ADMIN_URL="${STAGING_ADMIN_URL:-http://alldare-admin-staging-node}"
 
+# Ephemeral Staging Mocks Droplet (Hosts mock-oauth2 outside Droplet A & B)
+MOCKS_DROPLET_NAME="${STAGING_MOCKS_DROPLET_NAME:-alldare-mocks-staging}"
+MOCKS_TAG="${STAGING_MOCKS_TAG:-alldare-mocks-staging}"
+MOCKS_SIZE="${STAGING_MOCKS_SIZE:-s-1vcpu-1gb}"
+MOCKS_IMAGE="${STAGING_MOCKS_IMAGE:-ubuntu-24-04-x64}"
+
 # Network & Cloud Settings
 DO_REGION="${DO_REGION:-nyc3}"
 DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
@@ -97,6 +103,7 @@ STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.alldare.online}"
 STAGING_MEDIA_DOMAIN="${STAGING_MEDIA_DOMAIN:-media-staging.alldare.online}"
 STAGING_CDN_DOMAIN="${STAGING_CDN_DOMAIN:-cdn-staging.alldare.online}"
 STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.alldare.online}"
+STAGING_MOCK_OAUTH2_DOMAIN="${STAGING_MOCK_OAUTH2_DOMAIN:-mock-oauth2-staging.alldare.online}"
 
 # DNS & Security
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
@@ -481,15 +488,16 @@ get_ssh_key_ids() {
 update_cloudflare_dns() {
   local ip="$1"
   local domain="$2"
+  local proxied="${3:-true}"
 
   if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ZONE_ID" ]]; then
     log_warn "Cloudflare API credentials not configured (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ZONE_ID)."
     log_info "Please ensure Cloudflare DNS points to new IP: ${BOLD}${ip}${NC}"
-    log_info "  DNS A record: ${domain} -> ${ip} (Proxied ☁️)"
+    log_info "  DNS A record: ${domain} -> ${ip} (Proxied: ${proxied})"
     return 0
   fi
 
-  log_info "Updating Cloudflare DNS A record for ${BOLD}${domain}${NC} to ${BOLD}${ip}${NC}..."
+  log_info "Updating Cloudflare DNS A record for ${BOLD}${domain}${NC} to ${BOLD}${ip}${NC} (proxied=${proxied})..."
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "curl -s -X PUT \"https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records/<record_id>\" ..."
     return 0
@@ -506,13 +514,13 @@ update_cloudflare_dns() {
     curl -s -X PUT "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records/${record_id}" \
       -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
       -H "Content-Type: application/json" \
-      --data "{\"type\":\"A\",\"name\":\"${domain}\",\"content\":\"${ip}\",\"ttl\":1,\"proxied\":true}" >/dev/null
+      --data "{\"type\":\"A\",\"name\":\"${domain}\",\"content\":\"${ip}\",\"ttl\":1,\"proxied\":${proxied}}" >/dev/null
     log_success "Updated Cloudflare DNS A record for ${domain}."
   else
     curl -s -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records" \
       -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
       -H "Content-Type: application/json" \
-      --data "{\"type\":\"A\",\"name\":\"${domain}\",\"content\":\"${ip}\",\"ttl\":1,\"proxied\":true}" >/dev/null
+      --data "{\"type\":\"A\",\"name\":\"${domain}\",\"content\":\"${ip}\",\"ttl\":1,\"proxied\":${proxied}}" >/dev/null
     log_success "Created Cloudflare DNS A record for ${domain}."
   fi
 }
@@ -896,6 +904,9 @@ up_core_droplet() {
       fi
       if [[ "$STACK_TYPE" != "phase0" ]]; then
         inject_postgres_exporter_dsn "$public_ip"
+        if [[ -n "${MOCKS_VPC_IP:-}" ]]; then
+          inject_mock_oauth2_env "$public_ip" "$MOCKS_VPC_IP"
+        fi
       fi
 
       local deploy_attempt=0
@@ -1092,21 +1103,129 @@ up_admin_droplet() {
 }
 
 # ------------------------------------------------------------------------------
+# Ephemeral Staging Mocks Droplet (mock-oauth2 outside Droplet A & B)
+# ------------------------------------------------------------------------------
+inject_mock_oauth2_env() {
+  local core_public_ip="$1"
+  local mocks_vpc_ip="$2"
+  log_info "Injecting MOCK_OAUTH2_* VPC URIs (${mocks_vpc_ip}) into droplet-a-core/.env..."
+  ssh -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR "${SSH_USER}@${core_public_ip}" bash -s -- "$mocks_vpc_ip" "$STAGING_MOCK_OAUTH2_DOMAIN" <<'EOF'
+set -euo pipefail
+MOCKS_IP="$1"
+MOCKS_DOMAIN="$2"
+ENV_FILE="/opt/alldare/alldare-infrastructure/droplet-a-core/.env"
+if [[ -f "$ENV_FILE" ]]; then
+  grep -v '^MOCK_OAUTH2_' "$ENV_FILE" > "${ENV_FILE}.tmp" || true
+  {
+    echo "MOCK_OAUTH2_ISSUER_URI=http://${MOCKS_IP}:8080/google"
+    echo "MOCK_OAUTH2_AUTHORIZATION_URI=https://${MOCKS_DOMAIN}/google/authorize"
+    echo "MOCK_OAUTH2_TOKEN_URI=http://${MOCKS_IP}:8080/google/token"
+    echo "MOCK_OAUTH2_JWK_SET_URI=http://${MOCKS_IP}:8080/google/jwks"
+    echo "MOCK_OAUTH2_USER_INFO_URI=http://${MOCKS_IP}:8080/google/userinfo"
+  } >> "${ENV_FILE}.tmp"
+  mv "${ENV_FILE}.tmp" "$ENV_FILE"
+fi
+EOF
+  log_success "Injected MOCK_OAUTH2_* endpoints into droplet-a-core/.env."
+}
+
+up_mocks_droplet() {
+  log_info "Initiating Ephemeral Mocks Droplet (${BOLD}${MOCKS_DROPLET_NAME}${NC}) Spin-Up..."
+  local existing
+  existing=$(get_active_droplet "$MOCKS_TAG")
+  if [[ -n "$existing" && "$DRY_RUN" != "true" ]]; then
+    MOCKS_VPC_IP=$(echo "$existing" | awk '{print $4}')
+    local existing_pub
+    existing_pub=$(echo "$existing" | awk '{print $3}')
+    log_warn "Mocks droplet is already running (Public: ${existing_pub}, VPC: ${MOCKS_VPC_IP})."
+    update_cloudflare_dns "$existing_pub" "$STAGING_MOCK_OAUTH2_DOMAIN" "false"
+    return 0
+  fi
+
+  local vpc_id ssh_keys mocks_output mocks_id mocks_public_ip
+  vpc_id=$(get_vpc_uuid)
+  ssh_keys=$(get_ssh_key_ids)
+
+  log_info "Creating Droplet '${BOLD}${MOCKS_DROPLET_NAME}${NC}' (${MOCKS_SIZE}, ${MOCKS_IMAGE} in ${DO_REGION})..."
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "doctl compute droplet create ${MOCKS_DROPLET_NAME} --image ${MOCKS_IMAGE} --size ${MOCKS_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --tag-names ${MOCKS_TAG},ephemeral,mocks --wait"
+    mocks_id="999999993"
+    mocks_public_ip="198.51.100.44"
+    MOCKS_VPC_IP="10.108.0.4"
+  else
+    local create_args=(
+      compute droplet create "$MOCKS_DROPLET_NAME"
+      --image "$MOCKS_IMAGE"
+      --size "$MOCKS_SIZE"
+      --region "$DO_REGION"
+      --vpc-uuid "$vpc_id"
+      --tag-names "${MOCKS_TAG},ephemeral,mocks"
+      --wait
+      --format ID,PublicIPv4,PrivateIPv4
+      --no-header
+    )
+    if [[ -n "$ssh_keys" ]]; then
+      create_args+=(--ssh-keys "$ssh_keys")
+    fi
+    mocks_output=$(doctl "${create_args[@]}")
+    mocks_id=$(echo "$mocks_output" | awk '{print $1}')
+    mocks_public_ip=$(echo "$mocks_output" | awk '{print $2}')
+    MOCKS_VPC_IP=$(echo "$mocks_output" | awk '{print $3}')
+  fi
+
+  log_success "Mocks droplet created! (ID: ${mocks_id}, Public: ${mocks_public_ip}, VPC: ${MOCKS_VPC_IP})"
+  # DNS-only (proxied=false) so Caddy automatically provisions a valid Let's Encrypt TLS cert
+  update_cloudflare_dns "$mocks_public_ip" "$STAGING_MOCK_OAUTH2_DOMAIN" "false"
+
+  local mocks_dir="${ROOT_DIR}/alldare-infrastructure/staging-mocks"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log_cmd "Install Docker on ${mocks_public_ip}, upload staging-mocks/{docker-compose.yml,Caddyfile}, configure UFW (80, 443, VPC 8080), and run docker compose up -d"
+    return 0
+  fi
+
+  log_info "Waiting for SSH on mocks droplet ${mocks_public_ip}..."
+  local ssh_retries=0
+  until ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "${SSH_USER}@${mocks_public_ip}" "true" 2>/dev/null || [[ "$ssh_retries" -ge 18 ]]; do
+    ssh_retries=$((ssh_retries + 1))
+    sleep 5
+  done
+  if [[ "$ssh_retries" -ge 18 ]]; then
+    log_error "Timed out waiting for SSH on mocks droplet ${mocks_public_ip}."
+    return 1
+  fi
+
+  ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${mocks_public_ip}" \
+    "command -v cloud-init >/dev/null 2>&1 && timeout 90 cloud-init status --wait >/dev/null 2>&1 || true; \
+     command -v docker >/dev/null 2>&1 || (export DEBIAN_FRONTEND=noninteractive && apt-get -o DPkg::Lock::Timeout=120 update -qq && apt-get -o DPkg::Lock::Timeout=120 install -y -qq docker.io docker-compose-v2 >/dev/null); \
+     mkdir -p /opt/alldare-mocks"
+  scp -o StrictHostKeyChecking=accept-new \
+    "${mocks_dir}/docker-compose.yml" "${mocks_dir}/Caddyfile" \
+    "${SSH_USER}@${mocks_public_ip}:/opt/alldare-mocks/" >/dev/null
+  ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${mocks_public_ip}" \
+    "if command -v ufw >/dev/null 2>&1; then ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw allow in from 10.0.0.0/8 to any port 8080 proto tcp >/dev/null; fi; \
+     cd /opt/alldare-mocks && printf 'MOCKS_VPC_IP=%s\nSTAGING_MOCK_OAUTH2_DOMAIN=%s\n' '${MOCKS_VPC_IP}' '${STAGING_MOCK_OAUTH2_DOMAIN}' > .env && docker compose up -d"
+  log_success "Ephemeral mocks droplet online: https://${STAGING_MOCK_OAUTH2_DOMAIN} (VPC back-channel http://${MOCKS_VPC_IP}:8080)"
+}
+
+# ------------------------------------------------------------------------------
 # Command: up (Target dispatcher)
 # ------------------------------------------------------------------------------
 cmd_up() {
   ensure_staging_databases
   ensure_staging_spaces
+  MOCKS_VPC_IP=""
 
   case "$TARGET_DROPLET" in
     core)
+      up_mocks_droplet
       up_core_droplet
       ;;
     admin)
       up_admin_droplet ""
       ;;
     both)
-      log_info "Spinning up dual-droplet staging cluster (Core Platform + Staff Admin Enclave)..."
+      log_info "Spinning up staging cluster (Mocks + Core Platform + Staff Admin Enclave)..."
+      up_mocks_droplet
       up_core_droplet
       local core_vpc_ip=""
       local core_droplet
@@ -1117,7 +1236,7 @@ cmd_up() {
         core_vpc_ip="10.108.0.2"
       fi
       up_admin_droplet "$core_vpc_ip"
-      log_success "Dual-droplet staging cluster is online and linked via VPC (${DO_VPC_NAME})!"
+      log_success "Staging cluster is online and linked via VPC (${DO_VPC_NAME})!"
       ;;
     *)
       log_error "Invalid target droplet '${TARGET_DROPLET}'. Must be 'core', 'admin', or 'both'."
@@ -1151,8 +1270,8 @@ destroy_droplet() {
     droplet_name=$(echo "$active_droplet" | awk '{print $2}')
   fi
 
-  # Snapshot before destroy
-  if [[ "$SAVE_SNAPSHOT" == "true" ]]; then
+  # Snapshot before destroy (skip for stateless droplets with empty snapshot prefix)
+  if [[ "$SAVE_SNAPSHOT" == "true" && -n "$s_prefix" ]]; then
     local new_snapshot_name="${s_prefix}$(date +%Y%m%d-%H%M%S)"
     log_info "Powering off Droplet and capturing golden snapshot: ${BOLD}${new_snapshot_name}${NC}..."
     if [[ "$DRY_RUN" == "true" ]]; then
@@ -1198,6 +1317,7 @@ cmd_down() {
   case "$TARGET_DROPLET" in
     core)
       destroy_droplet "$CORE_TAG" "$CORE_DROPLET_NAME" "$CORE_SNAPSHOT_PREFIX"
+      destroy_droplet "$MOCKS_TAG" "$MOCKS_DROPLET_NAME" ""
       ;;
     admin)
       destroy_droplet "$ADMIN_TAG" "$ADMIN_DROPLET_NAME" "$ADMIN_SNAPSHOT_PREFIX"
@@ -1205,6 +1325,7 @@ cmd_down() {
     both)
       destroy_droplet "$ADMIN_TAG" "$ADMIN_DROPLET_NAME" "$ADMIN_SNAPSHOT_PREFIX"
       destroy_droplet "$CORE_TAG" "$CORE_DROPLET_NAME" "$CORE_SNAPSHOT_PREFIX"
+      destroy_droplet "$MOCKS_TAG" "$MOCKS_DROPLET_NAME" ""
       ;;
     *)
       log_error "Invalid target droplet '${TARGET_DROPLET}'. Must be 'core', 'admin', or 'both'."
