@@ -37,7 +37,9 @@ describe.skipIf(!config.adminUrl)('Suite 08: Droplet B Staff Admin Operations & 
 
   it('Staff Admin can query audit logs and system status', async () => {
     let testClient = adminClient;
-    if (config.userAEmail && config.userAPassword) {
+    if (config.authTokenA) {
+      testClient = new ApiClient(adminUrl, config.authTokenA);
+    } else if (config.userAEmail) {
       try {
         const auth = await resolveAuthClients(config);
         testClient = new ApiClient(adminUrl, auth.tokenA);

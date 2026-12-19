@@ -13,10 +13,8 @@
 #   STAGING_ADMIN_URL        Base URL of staging Admin Gateway on Tailscale (e.g. http://alldare-admin-staging-node)
 #   STAGING_AUTH_TOKEN_A     Pre-minted JWT bearer token for Creator A
 #   STAGING_AUTH_TOKEN_B     Pre-minted JWT bearer token for Creator B
-#   STAGING_USER_A_EMAIL     User A login email (fallback if token not provided)
-#   STAGING_USER_A_PASSWORD  User A login password
-#   STAGING_USER_B_EMAIL     User B login email (fallback if token not provided)
-#   STAGING_USER_B_PASSWORD  User B login password
+#   STAGING_USER_A_EMAIL     User A subject/email for mock-oauth2 Social OIDC (optional)
+#   STAGING_USER_B_EMAIL     User B subject/email for mock-oauth2 Social OIDC (optional)
 #   STRIPE_WEBHOOK_SECRET    Stripe webhook signing secret for test simulation
 #
 # Options:
@@ -90,10 +88,8 @@ ${BOLD}Environment Variables:${NC}
   STAGING_ADMIN_URL        Target Admin API base URL (e.g. http://alldare-admin-staging-node)
   STAGING_AUTH_TOKEN_A     Bearer token for Tenant A
   STAGING_AUTH_TOKEN_B     Bearer token for Tenant B
-  STAGING_USER_A_EMAIL     Tenant A login email (fallback)
-  STAGING_USER_A_PASSWORD  Tenant A login password (fallback)
-  STAGING_USER_B_EMAIL     Tenant B login email (fallback)
-  STAGING_USER_B_PASSWORD  Tenant B login password (fallback)
+  STAGING_USER_A_EMAIL     Tenant A subject/email for mock-oauth2 Social OIDC (optional)
+  STAGING_USER_B_EMAIL     Tenant B subject/email for mock-oauth2 Social OIDC (optional)
 
 ${BOLD}Examples:${NC}
   ./scripts/run-staging-tests.sh
