@@ -4,7 +4,7 @@ Alldare Platform — Concurrent Rate & Connection Limit Stress Test Suite
 
 Validates OpenResty Edge Gateway behavior under true multi-threaded concurrency:
   1. Concurrent Burst Throttling:
-     - 25 threads firing simultaneously at /api/v1/auth/login
+     - 20 threads firing simultaneously at /api/v1/auth/phone/verify
      - Proves OpenResty leaky bucket handles race-free concurrency
   2. Connection Concurrency Limiting (limit_conn):
      - Concurrently holding >5 active uploads on /api/v1/storage
@@ -75,16 +75,16 @@ class RateLimitTester:
                 print(f"      {CLR_YELLOW}Connection exception: {e}{CLR_RESET}")
             return 0
 
-    def test_concurrent_burst_login(self) -> bool:
+    def test_concurrent_burst_phone_verify(self) -> bool:
         """
-        Fires 20 threads simultaneously against /api/v1/auth/login.
-        Login rate is 5r/m with burst=10 nodelay (capacity = 11).
-        Expects exactly ~11 requests allowed (non-429) and remaining requests throttled with 429.
+        Fires 20 threads simultaneously against /api/v1/auth/phone/verify.
+        Rate is 5r/m with burst=5 nodelay (capacity = 6).
+        Expects ~6 requests allowed (non-429) and remaining requests throttled with 429.
         """
-        endpoint = "/api/v1/auth/login"
+        endpoint = "/api/v1/auth/phone/verify"
         client_ip = f"198.51.{self.session_id}.50"
         num_threads = 20
-        payload = json.dumps({"login": "stress_user", "password": "bad_password"}).encode("utf-8")
+        payload = json.dumps({"phoneNumber": "+14155550100", "code": "000000"}).encode("utf-8")
 
         start_event = concurrent.futures.Future()
 
@@ -103,12 +103,12 @@ class RateLimitTester:
         c429 = codes.count(429)
         c_passed = len(codes) - c429
 
-        success = c429 >= 5 and (9 <= c_passed <= 13)
+        success = c429 >= 10 and (4 <= c_passed <= 8)
         status_clr = CLR_GREEN if success else CLR_RED
         status_txt = "[PASS]" if success else "[FAIL]"
 
         print(
-            f"  {status_clr}{status_txt}{CLR_RESET} Concurrent Login Burst (20 threads simultaneous):\n"
+            f"  {status_clr}{status_txt}{CLR_RESET} Concurrent Phone OTP Verify Burst (20 threads simultaneous):\n"
             f"         Allowed: {c_passed}, Throttled (429): {c429} (Codes: {codes})"
         )
         return success
@@ -189,7 +189,7 @@ class RateLimitTester:
         print()
 
         results = [
-            self.test_concurrent_burst_login(),
+            self.test_concurrent_burst_phone_verify(),
             self.test_concurrent_posts_write(),
             self.test_concurrent_read_allowance(),
         ]

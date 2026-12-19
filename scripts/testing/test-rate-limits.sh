@@ -4,8 +4,8 @@
 #
 # Validates OpenResty Edge Gateway Ingress Rate Limiting:
 #   1. Sensitive Auth Endpoints (Client IP-Keyed):
-#      - /api/v1/auth/login    (5 req/min, burst=10 nodelay)
-#      - /api/v1/auth/register (3 req/min, burst=5 nodelay)
+#      - /api/v1/auth/phone/request (3 req/min, burst=3 nodelay)
+#      - /api/v1/auth/phone/verify  (5 req/min, burst=5 nodelay)
 #      - /api/v1/auth general  (30 req/min, burst=10 nodelay)
 #   2. Client IP Isolation (Multi-tenant CGNAT isolation)
 #   3. Posts Method-Aware Throttling:
@@ -140,43 +140,43 @@ count_codes() {
 # ==============================================================================
 echo -e "${CLR_BOLD}Suite 1: Sensitive Auth Endpoint Rate Limiting${CLR_RESET}"
 
-# 1.1: Login Rate Limit (5 req/min, burst=10)
-# Total capacity before throttling: 11 requests (burst 10 + current 1).
-# Requests 12+ must be throttled with HTTP 429.
-IP_LOGIN="198.51.$SESSION_ID.10"
-RESPONSES_LOGIN=$(send_rapid_requests 15 "$BASE_URL/api/v1/auth/login" "POST" "$IP_LOGIN" "" '{"login":"test","password":"bad"}')
-READ_ARRAY=($RESPONSES_LOGIN)
-C429_LOGIN=$(count_codes 429 "${READ_ARRAY[@]}")
-FIRST_429_LOGIN=-1
+# 1.1: Phone OTP Request Rate Limit (3 req/min, burst=3)
+# Total capacity before throttling: 4 requests (burst 3 + current 1).
+# Requests 5+ must be throttled with HTTP 429.
+IP_OTP_REQ="198.51.$SESSION_ID.10"
+RESPONSES_OTP_REQ=$(send_rapid_requests 10 "$BASE_URL/api/v1/auth/phone/request" "POST" "$IP_OTP_REQ" "" '{"phoneNumber":"+14155550100"}')
+READ_ARRAY=($RESPONSES_OTP_REQ)
+C429_OTP_REQ=$(count_codes 429 "${READ_ARRAY[@]}")
+FIRST_429_OTP_REQ=-1
 for i in "${!READ_ARRAY[@]}"; do
     if [ "${READ_ARRAY[$i]}" = "429" ]; then
-        FIRST_429_LOGIN=$((i + 1))
+        FIRST_429_OTP_REQ=$((i + 1))
         break
     fi
 done
 
-assert_test "Login (/api/v1/auth/login): Throttles after burst=10 exhaustion" \
-    "[ $C429_LOGIN -ge 3 ] && [ $FIRST_429_LOGIN -ge 10 ] && [ $FIRST_429_LOGIN -le 13 ]" \
-    "15 requests yielded $C429_LOGIN x 429 responses (first 429 at request #$FIRST_429_LOGIN). Codes: $RESPONSES_LOGIN"
+assert_test "Phone OTP Request (/api/v1/auth/phone/request): Throttles after burst=3 exhaustion" \
+    "[ $C429_OTP_REQ -ge 3 ] && [ $FIRST_429_OTP_REQ -ge 3 ] && [ $FIRST_429_OTP_REQ -le 6 ]" \
+    "10 requests yielded $C429_OTP_REQ x 429 responses (first 429 at request #$FIRST_429_OTP_REQ). Codes: $RESPONSES_OTP_REQ"
 
-# 1.2: Register Rate Limit (3 req/min, burst=5)
+# 1.2: Phone OTP Verify Rate Limit (5 req/min, burst=5)
 # Total capacity before throttling: 6 requests (burst 5 + current 1).
 # Requests 7+ must be throttled with HTTP 429.
-IP_REGISTER="198.51.$SESSION_ID.11"
-RESPONSES_REG=$(send_rapid_requests 10 "$BASE_URL/api/v1/auth/register" "POST" "$IP_REGISTER" "" '{"login":"test","password":"bad"}')
-READ_ARRAY=($RESPONSES_REG)
-C429_REG=$(count_codes 429 "${READ_ARRAY[@]}")
-FIRST_429_REG=-1
+IP_OTP_VERIFY="198.51.$SESSION_ID.11"
+RESPONSES_OTP_VERIFY=$(send_rapid_requests 10 "$BASE_URL/api/v1/auth/phone/verify" "POST" "$IP_OTP_VERIFY" "" '{"phoneNumber":"+14155550100","code":"000000"}')
+READ_ARRAY=($RESPONSES_OTP_VERIFY)
+C429_OTP_VERIFY=$(count_codes 429 "${READ_ARRAY[@]}")
+FIRST_429_OTP_VERIFY=-1
 for i in "${!READ_ARRAY[@]}"; do
     if [ "${READ_ARRAY[$i]}" = "429" ]; then
-        FIRST_429_REG=$((i + 1))
+        FIRST_429_OTP_VERIFY=$((i + 1))
         break
     fi
 done
 
-assert_test "Register (/api/v1/auth/register): Throttles after burst=5 exhaustion" \
-    "[ $C429_REG -ge 3 ] && [ $FIRST_429_REG -ge 5 ] && [ $FIRST_429_REG -le 8 ]" \
-    "10 requests yielded $C429_REG x 429 responses (first 429 at request #$FIRST_429_REG). Codes: $RESPONSES_REG"
+assert_test "Phone OTP Verify (/api/v1/auth/phone/verify): Throttles after burst=5 exhaustion" \
+    "[ $C429_OTP_VERIFY -ge 3 ] && [ $FIRST_429_OTP_VERIFY -ge 5 ] && [ $FIRST_429_OTP_VERIFY -le 8 ]" \
+    "10 requests yielded $C429_OTP_VERIFY x 429 responses (first 429 at request #$FIRST_429_OTP_VERIFY). Codes: $RESPONSES_OTP_VERIFY"
 
 # 1.3: General Auth Rate Limit (/api/v1/auth - 30 req/min, burst=10)
 IP_AUTH_GEN="198.51.$SESSION_ID.12"
@@ -189,16 +189,16 @@ assert_test "General Auth (/api/v1/auth): Throttles after burst=10 exhaustion" \
     "15 requests yielded $C429_AUTH x 429 responses. Codes: $RESPONSES_AUTH"
 
 # 1.4: Client IP Isolation (Multi-tenant / CGNAT check)
-# Even though IP_LOGIN is currently throttled, IP_FRESH should NOT be throttled.
+# Even though IP_OTP_REQ is currently throttled, IP_FRESH should NOT be throttled.
 IP_FRESH="198.51.$SESSION_ID.13"
-CODE_FRESH=$(curl -k -s -o /dev/null -w "%{http_code}" -X POST "$BASE_URL/api/v1/auth/login" \
+CODE_FRESH=$(curl -k -s -o /dev/null -w "%{http_code}" -X POST "$BASE_URL/api/v1/auth/phone/request" \
     -H "CF-Connecting-IP: $IP_FRESH" \
     -H "Content-Type: application/json" \
-    -d '{"login":"test","password":"bad"}')
+    -d '{"phoneNumber":"+14155550101"}')
 
 assert_test "IP Isolation: Throttling IP A does not affect legitimate IP B" \
     "[ \"$CODE_FRESH\" != \"429\" ]" \
-    "IP B ($IP_FRESH) received HTTP $CODE_FRESH while IP A ($IP_LOGIN) is throttled."
+    "IP B ($IP_FRESH) received HTTP $CODE_FRESH while IP A ($IP_OTP_REQ) is throttled."
 
 echo ""
 

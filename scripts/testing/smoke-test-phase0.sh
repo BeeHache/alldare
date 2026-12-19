@@ -422,60 +422,38 @@ fi
 # ==============================================================================
 print_header "3. Authentication & API BFF (gRPC) Verification"
 
-# Test: Register New User via alldare-api gRPC Bridge
-REG_PAYLOAD=$(printf '{"login":"%s","password":"%s","email":"%s","displayName":"Smoke User"}' \
-    "$TEST_LOGIN" "$TEST_PASS" "$TEST_EMAIL")
+# Test: Verify Identity Providers endpoint via alldare-api gRPC Bridge (Social SSO)
+PROVIDERS_RES=$(docker exec "$GATEWAY_CONTAINER" curl -s -w "\n%{http_code}" \
+    "$API_SERVICE_URL/api/v1/auth/providers" \
+    -H "X-Gateway-Secret: $GATEWAY_SECRET" 2>/dev/null || echo -e "\n000")
 
-REG_RES=$(docker exec "$GATEWAY_CONTAINER" curl -s -w "\n%{http_code}" \
-    -X POST "$API_SERVICE_URL/api/v1/auth/register" \
-    -H "Content-Type: application/json" \
-    -H "X-Gateway-Secret: $GATEWAY_SECRET" \
-    -d "$REG_PAYLOAD" 2>/dev/null || echo -e "\n000")
-
-REG_CODE=$(echo "$REG_RES" | tail -n1)
-REG_BODY=$(echo "$REG_RES" | sed '$d')
-REG_USER_ID=$(echo "$REG_BODY" | json_get "id")
-
-if [ "$REG_CODE" = "201" ] && [ -n "$REG_USER_ID" ]; then
-    record_pass "BFF gRPC User Registration (alldare-api -> alldare-auth)" "User ID: $REG_USER_ID"
+PROVIDERS_CODE=$(echo "$PROVIDERS_RES" | tail -n1)
+if [ "$PROVIDERS_CODE" = "200" ]; then
+    record_pass "BFF gRPC Identity Providers (alldare-api -> alldare-auth)" "HTTP 200 OK"
 else
-    record_fail "BFF gRPC User Registration" "Expected HTTP 201 with UUID, got HTTP $REG_CODE ($REG_BODY)"
+    record_fail "BFF gRPC Identity Providers" "Expected HTTP 200, got HTTP $PROVIDERS_CODE"
 fi
 
-# Test: Admin Authentication via alldare-api gRPC Bridge
-LOGIN_PAYLOAD=$(printf '{"login":"%s","password":"%s"}' "$ADMIN_USER" "$ADMIN_PASS")
+# Test: Verify legacy password login & registration endpoints are removed (404/405/401)
+for retired_path in /api/v1/auth/login /api/v1/auth/register; do
+    RETIRED_CODE=$(curl -s -k -o /dev/null -w "%{http_code}" \
+        -X POST "$BASE_URL$retired_path" \
+        -H "Content-Type: application/json" \
+        -d '{"login":"retired","password":"ignored"}' 2>/dev/null || echo "000")
+    if [ "$RETIRED_CODE" = "404" ] || [ "$RETIRED_CODE" = "405" ] || [ "$RETIRED_CODE" = "401" ]; then
+        record_pass "Retired Password Endpoint Blocked ($retired_path)" "HTTP $RETIRED_CODE"
+    else
+        record_fail "Retired Password Endpoint Blocked ($retired_path)" "Expected 404/405/401, got HTTP $RETIRED_CODE"
+    fi
+done
 
-LOGIN_RES=$(docker exec "$GATEWAY_CONTAINER" curl -s -w "\n%{http_code}" \
-    -X POST "$API_SERVICE_URL/api/v1/auth/login" \
-    -H "Content-Type: application/json" \
-    -H "X-Gateway-Secret: $GATEWAY_SECRET" \
-    -d "$LOGIN_PAYLOAD" 2>/dev/null || echo -e "\n000")
-
-LOGIN_CODE=$(echo "$LOGIN_RES" | tail -n1)
-LOGIN_BODY=$(echo "$LOGIN_RES" | sed '$d')
-BFF_TOKEN=$(echo "$LOGIN_BODY" | json_get "accessToken")
-
-if [ "$LOGIN_CODE" = "200" ] && [ -n "$BFF_TOKEN" ]; then
-    record_pass "BFF gRPC Admin Authentication (alldare-api -> alldare-auth)" "JWT Token Acquired"
+# Use pre-minted AUTH_TOKEN (via Social SSO / mock-oauth2) for authenticated smoke checks
+BFF_TOKEN="${AUTH_TOKEN:-}"
+ACCESS_TOKEN="${AUTH_TOKEN:-}"
+if [ -n "$ACCESS_TOKEN" ]; then
+    record_pass "Authenticated Smoke Token Provided (AUTH_TOKEN)" "Bearer JWT loaded"
 else
-    record_fail "BFF gRPC Admin Authentication" "Expected HTTP 200 with accessToken, got HTTP $LOGIN_CODE"
-fi
-
-# Test: Ingress Gateway Admin Authentication
-GW_LOGIN_RES=$(curl -s -k -w "\n%{http_code}" \
-    -X POST "$BASE_URL/api/v1/auth/login" \
-    -H "Content-Type: application/json" \
-    -d "$LOGIN_PAYLOAD" 2>/dev/null || echo -e "\n000")
-
-GW_LOGIN_CODE=$(echo "$GW_LOGIN_RES" | tail -n1)
-GW_LOGIN_BODY=$(echo "$GW_LOGIN_RES" | sed '$d')
-ACCESS_TOKEN=$(echo "$GW_LOGIN_BODY" | json_get "accessToken")
-
-if [ "$GW_LOGIN_CODE" = "200" ] && [ -n "$ACCESS_TOKEN" ]; then
-    record_pass "Ingress Gateway Admin Login (/api/v1/auth/login)" "HTTP 200, JWT Validated"
-else
-    record_fail "Ingress Gateway Admin Login (/api/v1/auth/login)" "Expected HTTP 200, got $GW_LOGIN_CODE"
-    ACCESS_TOKEN="$BFF_TOKEN"
+    echo -e "  [${CLR_YELLOW:-}WARN${CLR_RESET:-}] AUTH_TOKEN not set (Social SSO JWT). Authenticated smoke routes will not be exercised."
 fi
 
 # Test: Gateway Zero-Trust Lua JWT Validation (Unauthenticated Request)
