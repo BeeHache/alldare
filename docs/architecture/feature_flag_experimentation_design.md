@@ -3,7 +3,7 @@
 > **Target Topology:** Droplet B Control Plane (`unleash-server`) + Droplet A Runtime Evaluation (`alldare-api` & Unleash Java SDK)  
 > **Classification:** Operations, Platform Reliability, Release Engineering, and Growth Telemetry  
 > **Security Baseline:** Staff Flag Management Air-Gapped via Tailscale (`tailscale0`); Public Client Evaluation via `alldare-api` BFF  
-> **Master References:** [`docs/infrastructure/admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md), [`docs/infrastructure/master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md), & [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)
+> **Master References:** [`docs/infrastructure/admin_droplet_infrastructure_design.md`](../infrastructure/admin_droplet_infrastructure_design.md), [`docs/infrastructure/master_infrastructure_plan.md`](../infrastructure/master_infrastructure_plan.md), & [`AGENTS.md`](../../AGENTS.md)
 
 ---
 

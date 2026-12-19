@@ -19,8 +19,8 @@ flowchart TD
         SNAP_B -->|2. Boot Admin| BOOT_B["Droplet B: Staff Enclave<br/>(s-2vcpu-4gb, Zero Public Ports)"]
         BOOT_A <-->|VPC Link 10.x.x.x| BOOT_B
         BOOT_B <-->|Tailscale Mesh| STAFF["Staff Operations<br/>Unleash, Dozzle, Audit Logs"]
-        BOOT_A -->|3. Run Test Suite| RUN["./scripts/staging.sh test --droplet both<br/>(8 Suites, 31 Tests)"]
-        RUN -->|4. Test Results Validated| VERIF["✅ Staging Passes All 31 Checks"]
+        BOOT_A -->|3. Run Test Suite| RUN["./scripts/staging.sh test --droplet both<br/>(11 Suites, 45 Tests)"]
+        RUN -->|4. Test Results Validated| VERIF["✅ Staging Passes All 45 Checks"]
     end
 
     subgraph TeardownState ["Teardown & Cost Elimination"]
@@ -34,7 +34,7 @@ flowchart TD
 
 ## Ephemeral Staging Lifecycle CLI (`scripts/staging.sh`)
 
-The platform provides a unified CLI helper script, [`scripts/staging.sh`](file:///home/ben/Projects/alldare/scripts/staging.sh), which automates all procedures in this runbook:
+The platform provides a unified CLI helper script, [`scripts/staging.sh`](../../scripts/staging.sh), which automates all procedures in this runbook:
 
 ```bash
 # Display active status, IPs, DNS, and snapshots for both Core and Admin droplets
@@ -80,7 +80,7 @@ The platform provides a unified CLI helper script, [`scripts/staging.sh`](file:/
    - **Droplet B:** Create Droplet `alldare-admin-staging` (`s-2vcpu-4gb`) in `nyc3` attached to `alldare-vpc-nyc3` with **0 open public ports** (Tailscale WireGuard only).
 2. **Pre-Cache Docker Images & Dependencies:**
    - Clone platform repositories and build/pull all service containers.
-   - Run [`scripts/run-staging-tests.sh`](file:///home/ben/Projects/alldare/scripts/run-staging-tests.sh) to confirm 100% test pass rate.
+   - Run [`scripts/run-staging-tests.sh`](../../scripts/run-staging-tests.sh) to confirm 100% test pass rate.
 3. **Capture Initial Golden Snapshot:**
    - Power off the Droplet: `poweroff`.
    - In DigitalOcean Console $\rightarrow$ **Images** $\rightarrow$ **Snapshots** (or via `doctl compute droplet-action snapshot <ID> --snapshot-name <prefix>v1`).
@@ -101,7 +101,7 @@ When a release or infrastructure change requires pre-production staging verifica
 ```
 
 ### Cloudflare DNS Configuration
-When Droplet A boots, [`scripts/staging.sh`](file:///home/ben/Projects/alldare/scripts/staging.sh) automatically points Cloudflare DNS `A` records to the new Core Droplet public IP:
+When Droplet A boots, [`scripts/staging.sh`](../../scripts/staging.sh) automatically points Cloudflare DNS `A` records to the new Core Droplet public IP:
 - `staging.alldare.online` $\rightarrow$ Web Landing & Angular SPA Shell
 - `api-staging.alldare.online` $\rightarrow$ OpenResty Gateway & BFF
 - `podcasts-staging.alldare.online` $\rightarrow$ RSS 2.0 / Atom 1.0 Syndication Feeds
@@ -119,7 +119,7 @@ Droplet B maintains **Zero Open Public Ports**. Access is restricted strictly to
 
 ## 3. Automated Functional & Multi-Tenant Test Suite
 
-The staging test suite located in [`tests/staging`](file:///home/ben/Projects/alldare/tests/staging) validates 8 functional suites covering 31 end-to-end assertions:
+The staging test suite located in [`tests/staging`](../../tests/staging) validates 8 functional suites covering 31 end-to-end assertions:
 
 ```bash
 # Run against staging API gateway
@@ -185,12 +185,12 @@ Operators can schedule an hourly cron job on a management host or local workstat
 ```
 
 ### GitHub Actions Workflow Automation
-The [`staging-lifecycle.yml`](file:///.github/workflows/staging-lifecycle.yml) workflow runs on an automated hourly cron (`0 * * * *`) and supports manual invocation with `action: reap`, ensuring dangling droplets are terminated and golden snapshots preserved automatically.
+The [`staging-lifecycle.yml`](../../.github/workflows/staging-lifecycle.yml) workflow runs on an automated hourly cron (`0 * * * *`) and supports manual invocation with `action: reap`, ensuring dangling droplets are terminated and golden snapshots preserved automatically.
 
 ---
 
 ## Related References
-- Production Provisioning Runbook: [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)
-- Admin Droplet Architecture: [`admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md)
-- Master Infrastructure Plan: [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md)
-- Deployment Strategy Design: [`deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)
+- Production Provisioning Runbook: [`production_cloud_provisioning_runbook.md`](production_cloud_provisioning_runbook.md)
+- Admin Droplet Architecture: [`admin_droplet_infrastructure_design.md`](../infrastructure/admin_droplet_infrastructure_design.md)
+- Master Infrastructure Plan: [`master_infrastructure_plan.md`](../infrastructure/master_infrastructure_plan.md)
+- Deployment Strategy Design: [`deployment_design.md`](../infrastructure/deployment_design.md)

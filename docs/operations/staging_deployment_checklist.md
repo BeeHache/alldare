@@ -2,7 +2,7 @@
 
 This operational checklist defines the required verification steps, configuration requirements, and execution procedures to deploy and validate the Alldare Platform in the **DigitalOcean Ephemeral Staging Environment**.
 
-The staging environment implements the **Snapshot & Destroy** pattern documented in [`ephemeral_staging_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md). It supports independent or joint provisioning of:
+The staging environment implements the **Snapshot & Destroy** pattern documented in [`ephemeral_staging_runbook.md`](ephemeral_staging_runbook.md). It supports independent or joint provisioning of:
 - **Droplet A (Core Platform: `alldare-staging`)**: Edge OpenResty Gateway, Public BFF (`alldare-api`), Auth, Media Library, Podcasts Syndication, Financial/Billing, and backing datastores.
 - **Droplet B (Staff Enclave: `alldare-admin-staging`)**: Air-gapped back-office node with **0 open public ports**, Staff Admin Gateway, Unleash Feature Flag control plane, Dozzle log streamer, and Staff BFF (`alldare-admin-api`) accessible strictly over Tailscale WireGuard.
 
@@ -66,7 +66,7 @@ Verify that shared backing cloud resources are provisioned and accessible:
   - Fully automated in `scripts/staging.sh` (`ensure_staging_databases` executed on `up`, `setup`, or standalone via `./scripts/staging.sh databases`).
 - [x] **DigitalOcean Spaces S3 Bucket & CDN Provisioned**:
   - Dedicated staging media bucket `alldare-media-staging` created in `nyc3`.
-  - Security & lifecycle policies applied via [`scripts/manage-spaces.py`](file:///home/ben/Projects/alldare/scripts/manage-spaces.py):
+  - Security & lifecycle policies applied via [`scripts/manage-spaces.py`](../../scripts/manage-spaces.py):
     - Bucket Policy: Default private root with public read under `/public/*`.
     - Lifecycle Configuration: Automated 24h purge for `temp/` uploads and 7-day abort for incomplete multipart uploads.
     - CORS Configuration: Cross-origin access enabled for `https://alldare.online`, `https://*.alldare.online`, and local development origins.
@@ -146,7 +146,7 @@ Choose the target scope matching your testing objectives:
 
 ## 5. Verification & Automated Remote Functional Testing
 
-Execute the remote functional test suite in [`tests/staging`](file:///home/ben/Projects/alldare/tests/staging) using [`scripts/staging.sh test`](file:///home/ben/Projects/alldare/scripts/staging.sh) or [`scripts/run-staging-tests.sh`](file:///home/ben/Projects/alldare/scripts/run-staging-tests.sh):
+Execute the remote functional test suite in [`tests/staging`](../../tests/staging) using [`scripts/staging.sh test`](../../scripts/staging.sh) or [`scripts/run-staging-tests.sh`](../../scripts/run-staging-tests.sh):
 
 ```bash
 # Test Core Public Platform only (Suites 01-07: 27 tests)
@@ -155,11 +155,11 @@ Execute the remote functional test suite in [`tests/staging`](file:///home/ben/P
 # Test Staff Admin Enclave only (Suite 08 over Tailscale)
 ./scripts/staging.sh test --droplet admin
 
-# Test Full Platform (8 Suites: 31 tests)
+# Test Full Platform (11 Suites: 45 tests; Suite 08 & 10 conditionally skipped if targets omitted)
 ./scripts/staging.sh test --droplet both
 ```
 
-### Verification Criteria (31 Assertions across 8 Suites)
+### Verification Criteria (45 Assertions across 11 Suites)
 - [x] **Suite 01: Health & Edge Routing** *(3/3 passed)*
   - Gateway ping (`GET /health`) returns `200 OK` with `X-Request-ID`.
   - Auth JWKS discovery (`GET /oauth2/jwks`) returns active RSA public keys.
@@ -194,9 +194,12 @@ Execute the remote functional test suite in [`tests/staging`](file:///home/ben/P
   - Unleash Feature Flag control plane access control (`GET /flags/`).
   - Staff Admin API audit log inspection (`GET /api/v1/admin/audit-logs`).
   - Fleet system status probe (`GET /api/v1/admin/system/status`).
+- [ ] **Suite 09: Core Social Graph, Timeline Fan-Out & Comments** *(6 tests)*
+- [ ] **Suite 10: Full-Mesh Prometheus Observability & DigitalOcean Metrics Agent** *(3 tests; skipped when Droplet A SSH target is omitted)*
+- [ ] **Suite 11: Podcast DAI Edge Stitching & Telemetry** *(5 tests)*
 
 > [!NOTE]
-> Automated functional verification executed against `api-staging.alldare.online` on 2026-11-10: **27 passed / 27 executed (100% pass rate)**, 4 skipped (Suite 08 air-gapped Tailscale node).
+> The historical run executed against `api-staging.alldare.online` on 2026-11-10 predated Suites 09–11: **27 passed / 27 executed (100% pass rate)**, 4 skipped (Suite 08 air-gapped Tailscale node).
 
 ---
 
@@ -225,8 +228,8 @@ Once testing is complete, destroy active Droplets to eliminate running compute c
 ---
 
 ## Related References
-- Ephemeral Staging Runbook: [`ephemeral_staging_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md)
-- Operational Verification Runbook: [`operational_verification_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/operational_verification_runbook.md)
-- Production Provisioning Runbook: [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)
-- Master Infrastructure Plan: [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md)
-- Admin Droplet Architecture: [`admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md)
+- Ephemeral Staging Runbook: [`ephemeral_staging_runbook.md`](ephemeral_staging_runbook.md)
+- Operational Verification Runbook: [`operational_verification_runbook.md`](operational_verification_runbook.md)
+- Production Provisioning Runbook: [`production_cloud_provisioning_runbook.md`](production_cloud_provisioning_runbook.md)
+- Master Infrastructure Plan: [`master_infrastructure_plan.md`](../infrastructure/master_infrastructure_plan.md)
+- Admin Droplet Architecture: [`admin_droplet_infrastructure_design.md`](../infrastructure/admin_droplet_infrastructure_design.md)

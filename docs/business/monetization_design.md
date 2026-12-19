@@ -103,7 +103,7 @@ In Alldare's Signal Protocol End-to-End Encrypted (E2EE) messaging architecture 
 Alldare rejects third-party behavioral tracking pixels, cross-site cookies, and data brokers. Advertising is executed strictly using **Contextual Signals** (hashtags, content categories, coarse location) `[1]`.
 
 > [!NOTE]
-> Detailed ad architecture, auction mechanics, AdButler SaaS integrations, and the native `alldare-ads` microservice specification are documented in **[`docs/features/ads_design.md`](file:///home/ben/Projects/alldare/docs/features/ads_design.md)**.
+> Detailed ad architecture, auction mechanics, AdButler SaaS integrations, and the native `alldare-ads` microservice specification are documented in **[`docs/features/ads_design.md`](../features/ads_design.md)**.
 
 ### 3.1 Macro Ad Architecture Summary
 
@@ -505,7 +505,7 @@ CREATE INDEX idx_escrow_profile ON viral_escrow_balances(profile_id, status);
 E-Commerce functionality is decoupled into a dedicated microservice: **`alldare-commerce`**. It supports a **Dual E-Commerce Operating Model**: syncing with creators' external stores (Shopify, WooCommerce, Gumroad) OR providing a native out-of-the-box storefront powered by an off-the-shelf headless engine (**MedusaJS** or **Shopizer Java Spring Boot**).
 
 > [!NOTE]
-> Detailed e-commerce architecture, headless engine evaluations (MedusaJS vs Shopizer), event-driven order routing, database schemas, and PCI security specifications are fully documented in **[`docs/features/commerce_design.md`](file:///home/ben/Projects/alldare/docs/features/commerce_design.md)**.
+> Detailed e-commerce architecture, headless engine evaluations (MedusaJS vs Shopizer), event-driven order routing, database schemas, and PCI security specifications are fully documented in **[`docs/features/commerce_design.md`](../features/commerce_design.md)**.
 
 ```mermaid
 flowchart TD

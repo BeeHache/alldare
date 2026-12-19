@@ -66,7 +66,7 @@ To prevent premature orchestration complexity while ensuring a seamless, uninter
 3. **Phase 3+ (Hyper-Scale): DigitalOcean Kubernetes (Option B):** Adopted when traffic and organizational scale warrant dynamic Horizontal Pod Autoscaling (HPA) and multi-region clusters.
 
 > [!TIP]
-> **Ephemeral Staging Environment (Snapshot & Destroy):** Staging runs on an on-demand Droplet provisioned from an immutable golden snapshot (`alldare-staging-golden-vX`) and destroyed immediately after pre-release verification. This preserves 1:1 production parity while dropping staging compute costs from $48.00/mo to **~$0.60–$1.20/mo** in snapshot storage. See the [Ephemeral Staging Environment Runbook](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md).
+> **Ephemeral Staging Environment (Snapshot & Destroy):** Staging runs on an on-demand Droplet provisioned from an immutable golden snapshot (`alldare-staging-golden-vX`) and destroyed immediately after pre-release verification. This preserves 1:1 production parity while dropping staging compute costs from $48.00/mo to **~$0.60–$1.20/mo** in snapshot storage. See the [Ephemeral Staging Environment Runbook](../operations/ephemeral_staging_runbook.md).
 
 ---
 
@@ -252,7 +252,7 @@ All Alldare repositories (backend microservices, frontend SPAs, mobile applicati
 Under Trunk-Based Development, code is deployed continuously to staging and production environments, but functionality is released to users on demand:
 
 * **Dark Merges:** Incomplete, canary, or experimental features are merged into `master` and deployed to Droplets behind feature flags.
-* **Control Plane Integration:** Using the [Unleash Feature Flag & Experimentation Engine](file:///home/ben/Projects/alldare/docs/architecture/feature_flag_experimentation_design.md), platform engineers toggle features, adjust percentage rollout sliders (0–100%), and restrict subscription tiers without cutting release branches or executing emergency redeployments.
+* **Control Plane Integration:** Using the [Unleash Feature Flag & Experimentation Engine](../architecture/feature_flag_experimentation_design.md), platform engineers toggle features, adjust percentage rollout sliders (0–100%), and restrict subscription tiers without cutting release branches or executing emergency redeployments.
 * **Emergency Kill Switches:** Any regression or incident can be neutralized immediately by flipping the toggle in Unleash, propagating to microservices via in-memory polling and SSE events from `alldare-notifications`.
 
 ### 4.3 Automated Quality & Verification Gates
@@ -261,7 +261,7 @@ To ensure `master` remains stable and releasable at all times, every commit and 
 
 1. **Coverage Threshold ($\ge 80\%$ JaCoCo):** `mvn verify` in `alldare-parent-stateless` verifies code coverage across all active backend services (e.g. `alldare-podcasts` at 87%, `alldare-statistics` at 95%).
 2. **Datastore Integration Testing:** Testcontainers spinning up real PostgreSQL and Valkey instances validate transactional flows and transactional outbox claims (`SELECT FOR UPDATE SKIP LOCKED`).
-3. **Contract Verification:** OpenAPI specifications ([`alldare-mobile/api-contract.yaml`](file:///home/ben/Projects/alldare/alldare-mobile/api-contract.yaml)) validate API backward compatibility.
+3. **Contract Verification:** OpenAPI specifications ([`alldare-mobile/api-contract.yaml`](../../alldare-mobile/api-contract.yaml)) validate API backward compatibility.
 4. **Environment Manifest Validation:** Docker Compose profiles (`local`, `staging`, `prod`) are verified via `docker compose config` across `droplet-a-core` and `droplet-b-admin`.
 
 ### 4.4 Automated DAST Security Gate with OWASP ZAP (Active CI/CD Gate)
@@ -270,7 +270,7 @@ To ensure continuous security posture and enforce zero-trust network boundaries 
 
 #### Objectives & Security Audit Scope
 1. **OpenResty Ingress & TLS Verification:** Audit edge proxy TLS configurations, CORS preflight boundaries, security response headers (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`), and cookie flags (`Secure`, `HttpOnly`, `SameSite`).
-2. **Contract-Driven API Fuzzing:** Ingest the OpenAPI contract ([`alldare-mobile/api-contract.yaml`](file:///home/ben/Projects/alldare/alldare-mobile/api-contract.yaml)) into ZAP's API scanner (`zap-api-scan.py`) to systematically test route security with and without Bearer JWT tokens.
+2. **Contract-Driven API Fuzzing:** Ingest the OpenAPI contract ([`alldare-mobile/api-contract.yaml`](../../alldare-mobile/api-contract.yaml)) into ZAP's API scanner (`zap-api-scan.py`) to systematically test route security with and without Bearer JWT tokens.
 3. **Broken Access Control & IDOR Detection:** Verify that creator-scoped routes (e.g. `/api/v1/statistics/podcasts/{showId}/overview`, `/api/v1/podcasts/shows`) strictly reject unauthorized access attempts or IDOR parameter tampering.
 4. **Information Disclosure Prevention:** Validate that backend 500 exceptions, bad SQL queries, or internal gRPC failures never leak raw Java stack traces, database schema details, or connection strings to clients.
 5. **Automated CI/CD Quality Gate:** Automatically block builds and pull requests if **High** or **Medium** severity alerts (e.g. SQLi, auth bypass, IDOR, SSRF) are discovered.
@@ -285,9 +285,9 @@ To ensure continuous security posture and enforce zero-trust network boundaries 
 ```
 
 #### Active Implementation Artifacts
-* **Runner Script:** [`scripts/security-scan-phase0.sh`](file:///home/ben/Projects/alldare/scripts/security-scan-phase0.sh) executing containerized ZAP API and baseline scans against OpenResty edge gateway and microservices.
-* **Rules & Exemption Config:** [`.zap/rules.tsv`](file:///home/ben/Projects/alldare/.zap/rules.tsv) configuring alert thresholds and suppressing known local development artifacts (e.g. local self-signed certificate warnings).
-* **CI/CD Workflow:** [`.github/workflows/security-scan.yml`](file:///home/ben/Projects/alldare/.github/workflows/security-scan.yml) running on pull requests targeting `master` and scheduled nightly audits.
+* **Runner Script:** [`scripts/security-scan-phase0.sh`](../../scripts/security-scan-phase0.sh) executing containerized ZAP API and baseline scans against OpenResty edge gateway and microservices.
+* **Rules & Exemption Config:** [`.zap/rules.tsv`](../../.zap/rules.tsv) configuring alert thresholds and suppressing known local development artifacts (e.g. local self-signed certificate warnings).
+* **CI/CD Workflow:** [`.github/workflows/security-scan.yml`](../../.github/workflows/security-scan.yml) running on pull requests targeting `master` and scheduled nightly audits.
 
 ---
 
@@ -398,7 +398,7 @@ These costs scale directly with user growth and active engagement:
 Prior to opening public DNS and promoting traffic to the production cluster, all items in the Master Pre-Launch Checklist must be verified:
 
 > [!IMPORTANT]
-> Refer to the complete task tracking document: [Master Pre-Public Launch Security & Operational Checklist](./pre_launch_checklist.md).
+> Refer to the complete task tracking document: [Master Pre-Public Launch Security & Operational Checklist](../operations/pre_launch_checklist.md).
 >
 > Critical launch gates include:
 > - **Inbound Identity Header Sanitization & Spoof Detection:** OpenResty edge logging and automatic dropping of spoofed `X-User-Id` / `X-User-Roles` headers with security event streaming to Loki.

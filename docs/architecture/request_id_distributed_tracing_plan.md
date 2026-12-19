@@ -3,7 +3,7 @@
 > **Target Platform:** Alldare Microservices Ecosystem  
 > **Scope:** OpenResty Edge Gateway, REST BFF (`alldare-api`), gRPC Microservices, Transactional Outbox, Redis Streams, and Grafana Loki  
 > **Key Standard:** `X-Request-ID` / W3C Trace Context / SLF4J MDC Logging  
-> **Master Reference:** [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md) & [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)
+> **Master Reference:** [`AGENTS.md`](../../AGENTS.md) & [`docs/infrastructure/deployment_design.md`](../infrastructure/deployment_design.md)
 
 ---
 
@@ -12,9 +12,9 @@
 In a distributed microservices platform with 9+ services, asynchronous workers, and Redis Streams, debugging an issue without an end-to-end trace ID requires searching across multiple container logs guessing timestamps and user IDs.
 
 This initiative introduces a **Unified Request ID Lifecycle** standardized on the industry-wide **`X-Request-ID`** convention:
-1. **Edge Ingress Generation:** The OpenResty Ingress Gateway ([`alldare-gateway`](file:///home/ben/Projects/alldare/alldare-gateway)) captures any client-provided `X-Request-ID` or automatically generates one using Nginx's native C-level `$request_id` variable (16-byte random hex string). It propagates this upstream and echoes it back in HTTP response headers.
-2. **Context Propagation (HTTP &rarr; gRPC):** The BFF gateway ([`alldare-api`](file:///home/ben/Projects/alldare/alldare-api)) captures the ID into SLF4J's `MDC` (Mapped Diagnostic Context as `requestId`) and forwards it across internal gRPC service calls via gRPC client/server metadata interceptors (`x-request-id`).
-3. **Asynchronous Event Continuity:** The Transactional Outbox (`OutboxWorker` in [`alldare-common-stateful`](file:///home/ben/Projects/alldare/alldare-common-stateful)) and Redis Streams ([`alldare-common`](file:///home/ben/Projects/alldare/alldare-common)) preserve the `requestId` inside event payloads so background consumers and ClickHouse rollups maintain the exact same trace.
+1. **Edge Ingress Generation:** The OpenResty Ingress Gateway ([`alldare-gateway`](../../alldare-gateway)) captures any client-provided `X-Request-ID` or automatically generates one using Nginx's native C-level `$request_id` variable (16-byte random hex string). It propagates this upstream and echoes it back in HTTP response headers.
+2. **Context Propagation (HTTP &rarr; gRPC):** The BFF gateway ([`alldare-api`](../../alldare-api)) captures the ID into SLF4J's `MDC` (Mapped Diagnostic Context as `requestId`) and forwards it across internal gRPC service calls via gRPC client/server metadata interceptors (`x-request-id`).
+3. **Asynchronous Event Continuity:** The Transactional Outbox (`OutboxWorker` in [`alldare-common-stateful`](../../alldare-common-stateful)) and Redis Streams ([`alldare-common`](../../alldare-common)) preserve the `requestId` inside event payloads so background consumers and ClickHouse rollups maintain the exact same trace.
 4. **Log Observability & Client Support:** Every log line written across all containers prints `[reqId=...]`, allowing platform engineers to paste a single ID into Grafana Loki and see the entire distributed request journey in seconds.
 
 ---
@@ -61,7 +61,7 @@ sequenceDiagram
 
 ## 3. Detailed Architecture Specifications
 
-### 3.1 Edge Ingress Gateway ([`alldare-gateway/conf.d/gateway.conf`](file:///home/ben/Projects/alldare/alldare-gateway/conf.d/gateway.conf))
+### 3.1 Edge Ingress Gateway ([`alldare-gateway/conf.d/gateway.conf`](../../alldare-gateway/conf.d/gateway.conf))
 OpenResty natively provides the high-performance `$request_id` variable (16-byte random hex string). We preserve client-provided headers or fallback to `$request_id`:
 
 ```nginx
@@ -80,7 +80,7 @@ add_header X-Request-ID $req_id always;
 
 ---
 
-### 3.2 REST API BFF Layer ([`alldare-api`](file:///home/ben/Projects/alldare/alldare-api))
+### 3.2 REST API BFF Layer ([`alldare-api`](../../alldare-api))
 Add `RequestIdFilter` (`OncePerRequestFilter`):
 1. Extracts `X-Request-ID` header (generates UUID fallback if absent).
 2. Populates SLF4J MDC: `MDC.put("requestId", reqId)`.
@@ -115,7 +115,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
 
 ---
 
-### 3.3 Shared gRPC Interceptors ([`alldare-common`](file:///home/ben/Projects/alldare/alldare-common))
+### 3.3 Shared gRPC Interceptors ([`alldare-common`](../../alldare-common))
 In gRPC, HTTP headers do not automatically bridge to RPC calls. We introduce two reusable interceptors in `alldare-common`:
 
 1. **`RequestIdClientInterceptor` (Used by callers, e.g. `alldare-api`):**
@@ -149,7 +149,7 @@ public class RequestIdServerInterceptor implements ServerInterceptor {
 
 ---
 
-### 3.4 Asynchronous Messaging & Outbox Pattern ([`alldare-common-stateful`](file:///home/ben/Projects/alldare/alldare-common-stateful))
+### 3.4 Asynchronous Messaging & Outbox Pattern ([`alldare-common-stateful`](../../alldare-common-stateful))
 Asynchronous event publishing must not lose the trace:
 
 1. **Outbox Schema Migration:**
@@ -175,7 +175,7 @@ Asynchronous event publishing must not lose the trace:
 ---
 
 ### 3.5 Logging Pattern & Grafana Loki Integration
-Update the shared Logback logging pattern in [`alldare-parent-stateless/pom.xml`](file:///home/ben/Projects/alldare/alldare-parent-stateless/pom.xml) or default Spring Boot configuration:
+Update the shared Logback logging pattern in [`alldare-parent-stateless/pom.xml`](../../alldare-parent-stateless/pom.xml) or default Spring Boot configuration:
 
 ```properties
 logging.pattern.level=%5p [reqId=%X{requestId:-NONE}]
@@ -192,7 +192,7 @@ A developer searching `{container=~".+"} |= "c94c0519a71348da"` in Grafana Loki 
 ---
 
 ### 3.6 Frontend User Experience & Error Diagnostics
-In [`alldare-web`](file:///home/ben/Projects/alldare/alldare-web) and [`alldare-publisher`](file:///home/ben/Projects/alldare/alldare-publisher):
+In [`alldare-web`](../../alldare-web) and [`alldare-publisher`](../../alldare-publisher):
 * Add an Angular `HttpInterceptor` that records `event.headers.get('X-Request-ID')`.
 * On any HTTP error (500, 503, 400), display the Reference ID directly in the toast:
   > **"Failed to upload media. Please try again. (Reference ID: `c94c0519a71348da`)"**
@@ -250,9 +250,9 @@ flowchart TD
 
 | Step | Component | Status | Details |
 |---|---|---|---|
-| **Step 1** | [`alldare-common`](file:///home/ben/Projects/alldare/alldare-common) | **Completed** | Added `REQUEST_ID_HEADER`, `MDC_REQUEST_ID_KEY`, `GRPC_REQUEST_ID_HEADER` to [`LoggingConstants`](file:///home/ben/Projects/alldare/alldare-common/src/main/java/online/alldare/common/logging/LoggingConstants.java); implemented [`RequestIdClientInterceptor`](file:///home/ben/Projects/alldare/alldare-common/src/main/java/online/alldare/common/grpc/interceptor/RequestIdClientInterceptor.java), [`RequestIdServerInterceptor`](file:///home/ben/Projects/alldare/alldare-common/src/main/java/online/alldare/common/grpc/interceptor/RequestIdServerInterceptor.java), [`CorrelationIdFilter`](file:///home/ben/Projects/alldare/alldare-common/src/main/java/online/alldare/common/logging/CorrelationIdFilter.java), and [`TracingAutoConfiguration`](file:///home/ben/Projects/alldare/alldare-common/src/main/java/online/alldare/common/logging/TracingAutoConfiguration.java). Tested with 56 unit tests. |
-| **Step 2** | [`alldare-gateway`](file:///home/ben/Projects/alldare/alldare-gateway) | **Completed** | Configured OpenResty native `$request_id` mapping via `map $http_x_request_id $req_id` in [`nginx.conf`](file:///home/ben/Projects/alldare/alldare-gateway/nginx.conf). Configured `proxy_set_header X-Request-ID $req_id;`, `ngx.header["X-Request-ID"] = ngx.var.req_id;`, and CORS header exposure across all 5 virtual server blocks in [`gateway.conf`](file:///home/ben/Projects/alldare/alldare-gateway/conf.d/gateway.conf). |
-| **Step 3** | [`alldare-api`](file:///home/ben/Projects/alldare/alldare-api) & Microservices | **Completed** | Integrated `TracingAutoConfiguration`, adjusted [`GatewaySecretFilter`](file:///home/ben/Projects/alldare/alldare-api/src/main/java/online/alldare/api/config/GatewaySecretFilter.java) to `Ordered.HIGHEST_PRECEDENCE + 10`, added [`TracingIntegrationTest`](file:///home/ben/Projects/alldare/alldare-api/src/test/java/online/alldare/api/config/TracingIntegrationTest.java) (passed), configured `LOGGING_PATTERN_LEVEL` in [`docker-compose.phase0.local.yml`](file:///home/ben/Projects/alldare/alldare-infrastructure/docker/docker-compose.phase0.local.yml) and [`application.yaml`](file:///home/ben/Projects/alldare/alldare-api/src/main/resources/application.yaml). Verified test suites across `alldare-posts` (70/70 passed), `alldare-podcasts` (149/149 passed), `alldare-statistics` (31/31 passed). |
-| **Step 4** | [`alldare-common-stateful`](file:///home/ben/Projects/alldare/alldare-common-stateful) | **Completed** | Updated [`OutboxMessagePublisher`](file:///home/ben/Projects/alldare/alldare-common-stateful/src/main/java/online/alldare/common/stateful/messaging/OutboxMessagePublisher.java) to inject `requestId` into outbox event JSON payloads. Updated [`OutboxWorker`](file:///home/ben/Projects/alldare/alldare-common-stateful/src/main/java/online/alldare/common/stateful/messaging/OutboxWorker.java) to bind `requestId` to MDC during batch claiming and Redis Stream publishing. All 10 unit tests passed. |
-| **Step 5** | Frontend & Smoke Suite | **Completed** | Updated [`jwt.interceptor.ts`](file:///home/ben/Projects/alldare/alldare-publisher/src/app/core/interceptors/jwt.interceptor.ts) in `alldare-publisher` to extract `X-Request-ID` and bind `error.requestId`. Added Section 8 Distributed Tracing validation to [`smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh). Verified 34/34 smoke tests passed. |
+| **Step 1** | [`alldare-common`](../../alldare-common) | **Completed** | Added `REQUEST_ID_HEADER`, `MDC_REQUEST_ID_KEY`, `GRPC_REQUEST_ID_HEADER` to [`LoggingConstants`](../../alldare-common/src/main/java/online/alldare/common/logging/LoggingConstants.java); implemented [`RequestIdClientInterceptor`](../../alldare-common/src/main/java/online/alldare/common/grpc/interceptor/RequestIdClientInterceptor.java), [`RequestIdServerInterceptor`](../../alldare-common/src/main/java/online/alldare/common/grpc/interceptor/RequestIdServerInterceptor.java), [`CorrelationIdFilter`](../../alldare-common/src/main/java/online/alldare/common/logging/CorrelationIdFilter.java), and [`TracingAutoConfiguration`](../../alldare-common/src/main/java/online/alldare/common/logging/TracingAutoConfiguration.java). Tested with 56 unit tests. |
+| **Step 2** | [`alldare-gateway`](../../alldare-gateway) | **Completed** | Configured OpenResty native `$request_id` mapping via `map $http_x_request_id $req_id` in [`nginx.conf`](../../alldare-gateway/nginx.conf). Configured `proxy_set_header X-Request-ID $req_id;`, `ngx.header["X-Request-ID"] = ngx.var.req_id;`, and CORS header exposure across all 5 virtual server blocks in [`gateway.conf`](../../alldare-gateway/conf.d/gateway.conf). |
+| **Step 3** | [`alldare-api`](../../alldare-api) & Microservices | **Completed** | Integrated `TracingAutoConfiguration`, adjusted [`GatewaySecretFilter`](../../alldare-api/src/main/java/online/alldare/api/config/GatewaySecretFilter.java) to `Ordered.HIGHEST_PRECEDENCE + 10`, added [`TracingIntegrationTest`](../../alldare-api/src/test/java/online/alldare/api/config/TracingIntegrationTest.java) (passed), configured `LOGGING_PATTERN_LEVEL` in [`docker-compose.phase0.local.yml`](../../alldare-infrastructure/docker/docker-compose.phase0.local.yml) and [`application.yaml`](../../alldare-api/src/main/resources/application.yaml). Verified test suites across `alldare-posts` (70/70 passed), `alldare-podcasts` (149/149 passed), `alldare-statistics` (31/31 passed). |
+| **Step 4** | [`alldare-common-stateful`](../../alldare-common-stateful) | **Completed** | Updated [`OutboxMessagePublisher`](../../alldare-common-stateful/src/main/java/online/alldare/common/stateful/messaging/OutboxMessagePublisher.java) to inject `requestId` into outbox event JSON payloads. Updated [`OutboxWorker`](../../alldare-common-stateful/src/main/java/online/alldare/common/stateful/messaging/OutboxWorker.java) to bind `requestId` to MDC during batch claiming and Redis Stream publishing. All 10 unit tests passed. |
+| **Step 5** | Frontend & Smoke Suite | **Completed** | Updated [`jwt.interceptor.ts`](../../alldare-publisher/src/app/core/interceptors/jwt.interceptor.ts) in `alldare-publisher` to extract `X-Request-ID` and bind `error.requestId`. Added Section 8 Distributed Tracing validation to [`smoke-test-phase0.sh`](../../scripts/smoke-test-phase0.sh). Verified 34/34 smoke tests passed. |
 

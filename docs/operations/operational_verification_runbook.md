@@ -2,7 +2,7 @@
 
 This runbook defines the operational verification commands, testing workflows, and local execution procedures for validating the Alldare Platform across both development environments and production rollouts.
 
-For production cloud provisioning instructions, refer to [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md). For staging operations, refer to [`ephemeral_staging_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md).
+For production cloud provisioning instructions, refer to [`production_cloud_provisioning_runbook.md`](production_cloud_provisioning_runbook.md). For staging operations, refer to [`ephemeral_staging_runbook.md`](ephemeral_staging_runbook.md).
 
 ---
 
@@ -40,7 +40,7 @@ docker logs alldare-gateway --tail 50
 
 ## 2. Production Deployment Execution Checklist
 
-When executing a production deployment, follow this sequence using the automated CLI helper [`scripts/production.sh`](file:///home/ben/Projects/alldare/scripts/production.sh) in conjunction with [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md):
+When executing a production deployment, follow this sequence using the automated CLI helper [`scripts/production.sh`](../../scripts/production.sh) in conjunction with [`production_cloud_provisioning_runbook.md`](production_cloud_provisioning_runbook.md):
 
 1. **Automated Cloud Provisioning:**
    - Execute multi-phase cloud provisioning:
@@ -66,6 +66,6 @@ When executing a production deployment, follow this sequence using the automated
 ---
 
 ## Related Documentation
-- Master Infrastructure Plan: [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md)
-- Production Provisioning Runbook: [`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)
-- Rollback & Disaster Recovery Runbook: [`rollback_and_disaster_recovery_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/rollback_and_disaster_recovery_runbook.md)
+- Master Infrastructure Plan: [`master_infrastructure_plan.md`](../infrastructure/master_infrastructure_plan.md)
+- Production Provisioning Runbook: [`production_cloud_provisioning_runbook.md`](production_cloud_provisioning_runbook.md)
+- Rollback & Disaster Recovery Runbook: [`rollback_and_disaster_recovery_runbook.md`](rollback_and_disaster_recovery_runbook.md)

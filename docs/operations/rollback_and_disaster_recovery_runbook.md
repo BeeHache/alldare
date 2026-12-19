@@ -111,7 +111,7 @@ flowchart TD
 5. Once provisioned, point Droplet A's `.env.prod` connection string to the restored VPC endpoint.
 
 #### Option B: Fast Snapshot Restore via `restore-db.sh` (Staging / Local Drills)
-1. Locate the pre-migration snapshot created by [`backup-db.sh`](file:///home/ben/Projects/alldare/alldare-infrastructure/scripts/backup-db.sh):
+1. Locate the pre-migration snapshot created by [`backup-db.sh`](../../alldare-infrastructure/scripts/backup-db.sh):
    ```bash
    ls -la /opt/alldare/alldare-infrastructure/backups/
    ```
@@ -127,13 +127,13 @@ flowchart TD
 ### Tier 5: Complete Node Disaster Recovery (RTO < 30 min)
 *When to use:* Catastrophic Droplet A hardware failure, hypervisor destruction, or host compromise.
 * **Procedure:**
-  1. Refer to the [Master Production Cloud Provisioning Runbook](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md).
+  1. Refer to the [Master Production Cloud Provisioning Runbook](production_cloud_provisioning_runbook.md).
   2. Spin up a replacement Droplet A (`s-4vcpu-8gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
   3. Run `sync-cloudflare-ufw.sh` to enforce edge shielding.
   4. Mount existing secrets, keys, and DigitalOcean Managed Postgres connection strings.
   5. Launch the compose stack (`docker compose -f docker-compose.prod.yml up -d`).
   6. Update Cloudflare DNS `A` record to point `alldare.online` to the new Droplet IP.
-  7. Run [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) to certify operational recovery.
+  7. Run [`scripts/smoke-test-phase0.sh`](../../scripts/smoke-test-phase0.sh) to certify operational recovery.
 
 ---
 

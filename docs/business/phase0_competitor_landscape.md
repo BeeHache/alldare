@@ -2,7 +2,7 @@
 
 > **Document Status:** Authoritative Competitive Intelligence & Market Strategy  
 > **Product Target:** **Alldare Publisher** (Phase 0 Pre-Launch Creator Studio & Syndication Engine)  
-> **Master References:** [`docs/business/business_plan.md`](file:///home/ben/Projects/alldare/docs/business/business_plan.md), [`docs/business/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/business/phased_rollout_plan.md), [`docs/features/phase0_design_document.md`](file:///home/ben/Projects/alldare/docs/features/phase0_design_document.md), [`docs/features/podcast_design.md`](file:///home/ben/Projects/alldare/docs/features/podcast_design.md)
+> **Master References:** [`docs/business/business_plan.md`](business_plan.md), [`docs/business/phased_rollout_plan.md`](phased_rollout_plan.md), [`docs/features/phase0_design_document.md`](../features/phase0_design_document.md), [`docs/features/podcast_design.md`](../features/podcast_design.md)
 
 ---
 

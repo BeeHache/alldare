@@ -1,7 +1,7 @@
 # Master Incident Alerting & Notification Strategy Plan
 
 > **Classification:** Operations, Platform Reliability, and Threat Response  
-> **Master Reference:** [`docs/operations/pre_launch_checklist.md`](file:///home/ben/Projects/alldare/docs/operations/pre_launch_checklist.md), [`docs/infrastructure/master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md), & [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)  
+> **Master Reference:** [`docs/operations/pre_launch_checklist.md`](pre_launch_checklist.md), [`docs/infrastructure/master_infrastructure_plan.md`](../infrastructure/master_infrastructure_plan.md), & [`AGENTS.md`](../../AGENTS.md)  
 > **Status:** Draft / Planned for Review  
 
 ---
@@ -13,7 +13,7 @@ This document establishes the architecture and implementation strategy for **Sec
 ### Core Constraints & Context
 1. **Industry-Standard ChatOps via Slack Free ($0/mo):** Uses a dedicated Slack workspace on the Free Plan. All alerts, deployments, and security telemetry feed into dedicated, organized channels with rich formatting, avoiding personal email inbox clutter.
 2. **Zero SaaS Seat Fees (Phase 0 Budget Alignment):** Eliminates paid per-seat incident tools (PagerDuty at $21–$41/user/mo, Opsgenie, or paid Slack Pro seats). The Slack Free Plan and Twilio pay-as-you-go SMS preserve the platform's $80/mo break-even budget.
-3. **Existing Platform Synergy:** Leverages existing production-tested **Twilio** credentials and client logic (`alldare-auth`), alongside the local telephony test harness ([`alldare-sms-mock`](file:///home/ben/Projects/alldare/alldare-sms-mock)).
+3. **Existing Platform Synergy:** Leverages existing production-tested **Twilio** credentials and client logic (`alldare-auth`), alongside the local telephony test harness ([`alldare-sms-mock`](../../alldare-sms-mock)).
 4. **Alert Fatigue Prevention:** Clear separation of operational channels ensures daytime warnings are reviewed asynchronously in Slack, while catastrophic Sev-1 outages bypass chat mutes to ring/vibrate on-call mobile phones via SMS.
 
 ---
@@ -149,7 +149,7 @@ receivers:
 
 ## 5. Component Topology & Deployment Nodes
 
-Following the platform's **Dual-Droplet Private VPC Topology** ([`admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md)), monitoring components are isolated to prevent monitoring failure during platform overload:
+Following the platform's **Dual-Droplet Private VPC Topology** ([`admin_droplet_infrastructure_design.md`](../infrastructure/admin_droplet_infrastructure_design.md)), monitoring components are isolated to prevent monitoring failure during platform overload:
 
 ### Droplet B (Air-Gapped Operations Node)
 * **Prometheus:** Scrapes Droplet A metrics across the private VPC network (`10.106.0.0/16`). If Droplet A experiences high CPU or memory thrashing, Droplet B continues monitoring unaffected.
@@ -196,13 +196,13 @@ When executing this plan:
   - Create channels: `#alerts-warnings` and `#alerts-critical`.
   - Install Slack's "Incoming WebHooks" integration and export `SLACK_WEBHOOK_URL` in `.env`.
 - [ ] **Phase 2: Local Verification Harness**
-  - Add Prometheus, Alertmanager, and `alert-twilio` to [`alldare-infrastructure/local-infrastructure/docker-compose.yml`](file:///home/ben/Projects/alldare/alldare-infrastructure/local-infrastructure/docker-compose.yml).
-  - Point `alert-twilio`'s Twilio endpoint to [`alldare-sms-mock:8095`](file:///home/ben/Projects/alldare/alldare-sms-mock) to test SMS fan-out locally with zero carrier costs.
+  - Add Prometheus, Alertmanager, and `alert-twilio` to [`alldare-infrastructure/local-infrastructure/docker-compose.yml`](../../alldare-infrastructure/local-infrastructure/docker-compose.yml).
+  - Point `alert-twilio`'s Twilio endpoint to [`alldare-sms-mock:8095`](../../alldare-sms-mock) to test SMS fan-out locally with zero carrier costs.
   - Trigger simulated 5xx errors and verify receipt in both Slack test channels and WireMock SMS journal.
 - [ ] **Phase 3: Production Deployment to Droplet B**
-  - Integrate Prometheus and Alertmanager into [`alldare-infrastructure/droplet-b-admin/docker-compose.prod.yml`](file:///home/ben/Projects/alldare/alldare-infrastructure/droplet-b-admin/docker-compose.prod.yml).
+  - Integrate Prometheus and Alertmanager into [`alldare-infrastructure/droplet-b-admin/docker-compose.prod.yml`](../../alldare-infrastructure/droplet-b-admin/docker-compose.prod.yml).
   - Verify VPC private network scrape endpoints between Droplet B and Droplet A.
-  - Update [`docs/operations/pre_launch_checklist.md`](file:///home/ben/Projects/alldare/docs/operations/pre_launch_checklist.md) item 5 to verified.
+  - Update [`docs/operations/pre_launch_checklist.md`](pre_launch_checklist.md) item 5 to verified.
 
 ---
 
