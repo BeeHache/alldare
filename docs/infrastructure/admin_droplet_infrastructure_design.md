@@ -3,7 +3,7 @@
 > **Target Architecture:** Dual-Droplet Private Network Segmentation (DigitalOcean VPC)  
 > **Classification:** Trust & Safety, Operations, and Infrastructure Security  
 > **Security Baseline:** Zero-Trust Access via Tailscale WireGuard Mesh (`tailscale0`)  
-> **Master Reference:** [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md), [`docs/infrastructure/master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md), & [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)
+> **Master Reference:** [`docs/infrastructure/deployment_design.md`](deployment_design.md), [`docs/infrastructure/master_infrastructure_plan.md`](master_infrastructure_plan.md), & [`AGENTS.md`](../../AGENTS.md)
 
 ---
 
@@ -19,7 +19,7 @@ Isolating administrative pages and back-office services onto a **dedicated, sepa
 2. **Resource Isolation & Zero Blast Radius:**
    * Administrative batch operations (heavy ClickHouse aggregations, audit log searches, transcoding queue inspections) run on dedicated compute and can never starve public services or cause JVM OOM kills on consumer/creator workloads.
 3. **Clean Codebase Separation:**
-   * Public client bundles ([`alldare-publisher`](file:///home/ben/Projects/alldare/alldare-publisher) and [`alldare-web`](file:///home/ben/Projects/alldare/alldare-web)) contain **zero** administrative routes, staff schemas, or moderation logic in their compiled JavaScript.
+   * Public client bundles ([`alldare-publisher`](../../alldare-publisher) and [`alldare-web`](../../alldare-web)) contain **zero** administrative routes, staff schemas, or moderation logic in their compiled JavaScript.
 4. **Regulatory & Audit Compliance:**
    * Aligns with **SOC 2 Type II**, **ISO 27001**, and **FTC compliance** requirements for strict network segmentation between public multi-tenant workloads and administrative control planes.
 
@@ -157,5 +157,5 @@ flowchart TD
 
 ### Next Immediate Action:
 1. Approve this architectural design.
-2. Maintain [`alldare-publisher`](file:///home/ben/Projects/alldare/alldare-publisher) strictly as a creator studio (free of admin clutter).
-3. Scaffold the isolated administrative stack ([`alldare-admin-ui`](file:///home/ben/Projects/alldare)) and define the DigitalOcean VPC / Tailscale daemon configuration in [`alldare-infrastructure`](file:///home/ben/Projects/alldare/alldare-infrastructure).
+2. Maintain [`alldare-publisher`](../../alldare-publisher) strictly as a creator studio (free of admin clutter).
+3. Scaffold the isolated administrative stack ([`alldare-admin-ui`](../../alldare-admin-ui)) and define the DigitalOcean VPC / Tailscale daemon configuration in [`alldare-infrastructure`](../../alldare-infrastructure).

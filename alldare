@@ -87,7 +87,7 @@ ${CLR_BOLD}Domain Quick Reference:${CLR_RESET}
      ./alldare staging status                     Display staging Droplets, IPs, and snapshots
      ./alldare staging up [--all|--droplet core]  Spin up ephemeral staging from golden snapshot
      ./alldare staging down [--save-snapshot] -y  Tear down staging to halt compute billing
-     ./alldare staging test                       Run 31-step automated verification suite
+     ./alldare staging test                       Run 11-suite (45-test) staging verification suite
      ./alldare staging load [options]             Run k6 load testing via ephemeral DO generator droplet
      ./alldare staging reap [--max-age <hours>]   Trigger TTL reaper for orphaned staging droplets
      ./alldare prod status                        Display production dashboard and container health
@@ -105,7 +105,7 @@ ${CLR_BOLD}Domain Quick Reference:${CLR_RESET}
 
   ${CLR_BOLD}4. Testing & Audits (test):${CLR_RESET}
      ./alldare test smoke                         Run 34-step Phase 0 smoke test suite
-     ./alldare test staging [options]             Run 31-step staging verification test suite
+     ./alldare test staging [options]             Run 11-suite (45-test) staging verification suite
      ./alldare test e2e [options]                 Run Playwright browser automation test suite
      ./alldare test load [options]                Run k6 load testing suite (alias for staging load)
      ./alldare test security                      Run Phase 0 dependency and container security scan
@@ -327,7 +327,7 @@ cmd_test() {
 
 ${CLR_BOLD}Test Suites:${CLR_RESET}
   smoke                          34-step Phase 0 automated smoke test suite
-  staging                        31-step staging verification test suite
+  staging                        11-suite (45-test) staging verification test suite
   e2e / playwright               Playwright headless browser automation suite
   load / k6                      k6 distributed load & capacity testing suite
   security                       Phase 0 container and dependency security audit

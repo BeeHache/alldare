@@ -2,7 +2,7 @@
 
 > **Document Status:** Authoritative Engineering Design & Implementation Specification  
 > **Product Identity:** Alldare Publisher (Standalone Creator Publishing & Open RSS Syndication Engine)  
-> **Master References:** [`docs/business/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/business/phased_rollout_plan.md), [`docs/features/podcast_design.md`](file:///home/ben/Projects/alldare/docs/features/podcast_design.md), [`docs/business/monetization_design.md`](file:///home/ben/Projects/alldare/docs/business/monetization_design.md), [`docs/features/ads_design.md`](file:///home/ben/Projects/alldare/docs/features/ads_design.md), [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)
+> **Master References:** [`docs/business/phased_rollout_plan.md`](../business/phased_rollout_plan.md), [`docs/features/podcast_design.md`](podcast_design.md), [`docs/business/monetization_design.md`](../business/monetization_design.md), [`docs/features/ads_design.md`](ads_design.md), [`docs/infrastructure/deployment_design.md`](../infrastructure/deployment_design.md)
 
 ---
 
@@ -73,13 +73,13 @@ The Phase 0 architecture consists of decoupled microservices and client applicat
 
 | Component Directory | Service Name | Tech Stack | Responsibility |
 | :--- | :--- | :--- | :--- |
-| [`./alldare-gateway`](file:///home/ben/Projects/alldare/alldare-gateway) | `alldare-gateway` | OpenResty (Nginx + Lua) | Edge ingress proxy, SSL termination, dynamic CORS header filter, and Lua JWT verification (`verify_jwt.lua`). |
-| [`./alldare-phase0-ui`](file:///home/ben/Projects/alldare/alldare-phase0-ui) | `alldare-phase0-ui` | Angular 19 (Signals SPA) | Studio Creator Portal, Media Library picker, Episode Publisher, Show Settings, and Profile Management. |
-| [`./alldare-podcasts`](file:///home/ben/Projects/alldare/alldare-podcasts) | `alldare-podcasts` | Java 25 / Spring Boot 4.x | RSS 2.0 & Atom 1.0 XML generator, Strategy B binary streaming proxy, and directory claim token verification. |
-| [`./alldare-media`](file:///home/ben/Projects/alldare/alldare-media) | `alldare-media` | Java 25 / Spring Boot 4.x | Media asset ingestion, S3 storage provisioner, and background audio track extraction queues. |
-| [`./alldare-auth`](file:///home/ben/Projects/alldare/alldare-auth) | `alldare-auth` | Java 25 / Spring Boot 4.x | OAuth2 / OIDC authentication provider, token signing, and user identity lifecycle. |
-| [`./alldare-profiles`](file:///home/ben/Projects/alldare/alldare-profiles) | `alldare-profiles` | Java 25 / Spring Boot 4.x | Creator profiles, show ownership metadata, and social graph links. |
-| [`./alldare-ads`](file:///home/ben/Projects/alldare/alldare-ads) | `alldare-ads` | Java 25 / Spring Boot 4.x | Phase 1 AdButler gRPC-to-REST proxy for Dynamic Audio Injection (DAI) sponsor ad fill. |
+| [`./alldare-gateway`](../../alldare-gateway) | `alldare-gateway` | OpenResty (Nginx + Lua) | Edge ingress proxy, SSL termination, dynamic CORS header filter, and Lua JWT verification (`verify_jwt.lua`). |
+| [`./alldare-phase0-ui`](../../alldare-phase0-ui) | `alldare-phase0-ui` | Angular 19 (Signals SPA) | Studio Creator Portal, Media Library picker, Episode Publisher, Show Settings, and Profile Management. |
+| [`./alldare-podcasts`](../../alldare-podcasts) | `alldare-podcasts` | Java 25 / Spring Boot 4.x | RSS 2.0 & Atom 1.0 XML generator, Strategy B binary streaming proxy, and directory claim token verification. |
+| [`./alldare-media`](../../alldare-media) | `alldare-media` | Java 25 / Spring Boot 4.x | Media asset ingestion, S3 storage provisioner, and background audio track extraction queues. |
+| [`./alldare-auth`](../../alldare-auth) | `alldare-auth` | Java 25 / Spring Boot 4.x | OAuth2 / OIDC authentication provider, token signing, and user identity lifecycle. |
+| [`./alldare-profiles`](../../alldare-profiles) | `alldare-profiles` | Java 25 / Spring Boot 4.x | Creator profiles, show ownership metadata, and social graph links. |
+| [`./alldare-ads`](../../alldare-ads) | `alldare-ads` | Java 25 / Spring Boot 4.x | Phase 1 AdButler gRPC-to-REST proxy for Dynamic Audio Injection (DAI) sponsor ad fill. |
 
 ---
 
@@ -166,7 +166,7 @@ erDiagram
 
 ## 4. Frontend Studio Workspace Architecture (`alldare-phase0-ui`)
 
-The frontend application ([`alldare-phase0-ui`](file:///home/ben/Projects/alldare/alldare-phase0-ui)) is built as an Angular 19 Single Page Application using **Signal-based state management** and **Tailwind CSS**.
+The frontend application ([`alldare-phase0-ui`](../../alldare-phase0-ui)) is built as an Angular 19 Single Page Application using **Signal-based state management** and **Tailwind CSS**.
 
 ### 4.1 Layout Standards & Grid Alignment
 - **Centered Layout Grid:** The top navigation header, sub-header tab bar, and main content cards are strictly aligned inside a centered container grid column (`max-w-5xl mx-auto px-4 sm:px-6 py-8`).
@@ -228,7 +228,7 @@ flowchart TD
 
 ## 5. Open RSS 2.0 & Atom 1.0 Syndication Engine (`alldare-podcasts`)
 
-The [`alldare-podcasts`](file:///home/ben/Projects/alldare/alldare-podcasts) microservice provides universal feed generation and streaming proxy capabilities.
+The [`alldare-podcasts`](../../alldare-podcasts) microservice provides universal feed generation and streaming proxy capabilities.
 
 ### 5.1 Endpoints & Routing
 

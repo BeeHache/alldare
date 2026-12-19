@@ -41,10 +41,10 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./alldare-notifications`**: Stateless event-routing engine dispatching live SSE streams and push alerts, running on HTTP port 8088.
 - **`./alldare-statistics`**: Async analytics processing, ClickHouse watch-time telemetry, 3-second view verification, and anti-fraud bot detection.
 - **`./alldare-financial`**: User subscription billing engine (Stripe Checkout sessions, Stripe Customer Portal, webhook ingestion, tier synchronization) running on HTTP port 8087 / gRPC port 9087 in sandbox/test mode. *(Future Phase 2: Stripe Connect Express creator payouts & ledger accounting).*
+- **`./alldare-ads`**: Privacy-preserving contextual ad gateway and auction engine (`alldare-parent-stateless`, HTTP port 8085 / gRPC port 9085, backed by Valkey/Redis). Operates as a zero-fill / AdButler DAI gRPC gateway in early phases ahead of native second-price auctions.
 
 #### Future Development Microservices (Planned)
 - **`./alldare-commerce`**: *(Future Development)* Dedicated e-commerce microservice executing Dual Operating Model: Model A (Shopify/WooCommerce API sync & order routing) and Model B (Headless MedusaJS / Shopizer storefronts for digital downloads & print-on-demand merch).
-- **`./alldare-ads`**: *(Future Development)* Privacy-preserving contextual ad network and native Valkey 8.0 in-memory second-price auction engine ($10–$30+ CPM direct brand campaigns).
 - **`./alldare-support`**: *(Future Development)* Customer support operations, ticket triage, and self-hosted Chatwoot FLOSS priority SLA queue management (<24h Free, <4h `Alldare+`, <1h `Creator Pro`).
 
 #### Documentation & Strategy Manifests
@@ -71,10 +71,14 @@ The platform is decoupled into specialized domain modules. When assigned a task,
   - **`./docs/architecture/feature_flag_experimentation_design.md`**: Unleash Feature Flag & Experimentation Engine Architecture (Unleash control plane on Droplet B, client evaluation via `alldare-api` BFF, SubscriptionTierStrategy, and ClickHouse telemetry).
   - **`./docs/architecture/valkey_chronicle_glide_messaging_architecture.md`**: Next-Generation Messaging System Architecture & Migration Plan (Tiered Hybrid Messaging: Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver).
   - **`./docs/architecture/request_id_distributed_tracing_plan.md`**: End-to-End Request IDs (`X-Request-ID`) & Distributed Tracing Implementation Plan.
+  - **`./docs/architecture/graalvm_native_migration_plan.md`**: GraalVM 25 Native Image Migration Plan (phased AOT migration for stateless and stateful Java 25 / Spring Boot 4.x microservices with JIT fallback).
+- **Future Plans (`./docs/future_plans/`)**:
+  - **`./docs/future_plans/apple_sso_registration_and_authentication_plan.md`**: Sign in with Apple (Apple SSO) Registration & Authentication Plan (web OIDC and native iOS `ASAuthorizationAppleIDCredential` exchange; tabled for future phase).
+  - **`./docs/future_plans/droplet_a_telemetry_and_fleet_monitoring_implementation_plan.md`**: Droplet A Telemetry, Fleet Health Probing & Analytics Aggregation Implementation Plan.
 - **Operations, Security & Audits (`./docs/operations/`)**:
-  - **`./docs/operations/staging_verification_and_k6_report.md`**: Ephemeral Dual-Droplet Staging Verification & Intra-VPC `k6` Load Benchmark Report (20+9 container deployment, 100% pass rate across 31 functional tests, `rss-syndication` / `rate-limit-burst` / `stepped-streaming` 500-VU benchmarks, and golden snapshot inventory).
+  - **`./docs/operations/staging_verification_and_k6_report.md`**: Ephemeral Dual-Droplet Staging Verification & Intra-VPC `k6` Load Benchmark Report (Nov 27, 2026 historical run: 20+9 container deployment, 31/31 tests across 8 suites at that time, `rss-syndication` / `rate-limit-burst` / `stepped-streaming` 500-VU benchmarks; suite now covers 11 suites / 45 tests).
   - **`./docs/operations/phase0_staging_deployment_and_test_report.md`**: Master Phase 0 Staging Deployment & Functional Verification Report (13-container deployment, 100% pass rate across 27 remote functional tests, root-cause defect remediations, and cloud production recommendations).
-  - **`./docs/operations/staging_deployment_checklist.md`**: Staging Deployment Checklist (Dual-Droplet Ephemeral Cloud, credentials pre-flight, snapshot selection, automated 31-test functional verification, and cost-halting teardown).
+  - **`./docs/operations/staging_deployment_checklist.md`**: Staging Deployment Checklist (Dual-Droplet Ephemeral Cloud, credentials pre-flight, snapshot selection, automated 11-suite / 45-test functional verification, and cost-halting teardown).
   - **`./docs/operations/production_cloud_provisioning_runbook.md`**: Master Production Cloud Provisioning & Deployment Runbook (Phase 0 step-by-step CLI execution: DigitalOcean Droplet A, Managed Postgres 16, Spaces CDN, Cloudflare Full Strict SSL, UFW hardening, and compose stack bringup).
   - **`./docs/operations/ephemeral_staging_runbook.md`**: Ephemeral Staging Environment Runbook (Snapshot & Destroy lifecycle, ~98% staging cost reduction, < 2 min spin-up, and automated testing verification).
   - **`./docs/operations/operational_verification_runbook.md`**: Operational Verification & Local Execution Runbook (local stack bootstrap, container mesh health, automated smoke test suite, and production deployment execution checklist).

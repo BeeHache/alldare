@@ -1,7 +1,7 @@
 # Alldare Platform — Master Phased Rollout Plan
 
 > **Document Status:** Master Operational Execution Roadmap  
-> **Master References:** [`docs/business/business_plan.md`](file:///home/ben/Projects/alldare/docs/business/business_plan.md), [`docs/features/ads_design.md`](file:///home/ben/Projects/alldare/docs/features/ads_design.md), [`docs/business/monetization_design.md`](file:///home/ben/Projects/alldare/docs/business/monetization_design.md), [`docs/features/commerce_design.md`](file:///home/ben/Projects/alldare/docs/features/commerce_design.md), [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md)  
+> **Master References:** [`docs/business/business_plan.md`](business_plan.md), [`docs/features/ads_design.md`](../features/ads_design.md), [`docs/business/monetization_design.md`](monetization_design.md), [`docs/features/commerce_design.md`](../features/commerce_design.md), [`docs/infrastructure/deployment_design.md`](../infrastructure/deployment_design.md)  
 
 ---
 
@@ -62,18 +62,18 @@ flowchart TD
   * **Outbox Engine:** Off-heap Chronicle Queue WAL L1 directly streaming batches to Kvrocks via Valkey GLIDE Rust FFI client.
   * **Cache:** Valkey 8.0 (`cache:6380`) providing ephemeral caching for feeds and session state.
 * **Deployed Microservice Mesh:**
-  * [`alldare-web`](file:///home/ben/Projects/alldare/alldare-web): Angular 19 Web UI & OpenResty edge proxy.
-  * [`alldare-mobile`](file:///home/ben/Projects/alldare/alldare-mobile): KMP Android/iOS apps (Jetpack Compose / SwiftUI).
-  * [`alldare-api`](file:///home/ben/Projects/alldare/alldare-api): BFF gRPC gateway orchestrator.
-  * [`alldare-auth`](file:///home/ben/Projects/alldare/alldare-auth): OAuth2 / OIDC authentication & JWT signing.
-  * [`alldare-posts`](file:///home/ben/Projects/alldare/alldare-posts): Post ingestion & content state.
-  * [`alldare-feeds`](file:///home/ben/Projects/alldare/alldare-feeds): Timeline fan-out engine (Apache Kvrocks streams via Valkey GLIDE).
-  * [`alldare-comments`](file:///home/ben/Projects/alldare/alldare-comments): Threaded interaction trees.
-  * [`alldare-profiles`](file:///home/ben/Projects/alldare/alldare-profiles): User identity & social graph.
-  * [`alldare-media`](file:///home/ben/Projects/alldare/alldare-media): 4K GPU video transcoding & S3 storage.
-  * [`alldare-ads`](file:///home/ben/Projects/alldare/alldare-ads): **Phase 1 AdButler gRPC-to-REST Proxy**.
-  * [`alldare-podcasts`](file:///home/ben/Projects/alldare/alldare-podcasts): **Open RSS 2.0 / Atom 1.0 Podcast Syndication & Strategy B MP3 Stream Proxy**.
-  * [`alldare-statistics`](file:///home/ben/Projects/alldare/alldare-statistics): ClickHouse analytics & 3-second view verification.
+  * [`alldare-web`](../../alldare-web): Angular 19 Web UI & OpenResty edge proxy.
+  * [`alldare-mobile`](../../alldare-mobile): KMP Android/iOS apps (Jetpack Compose / SwiftUI).
+  * [`alldare-api`](../../alldare-api): BFF gRPC gateway orchestrator.
+  * [`alldare-auth`](../../alldare-auth): OAuth2 / OIDC authentication & JWT signing.
+  * [`alldare-posts`](../../alldare-posts): Post ingestion & content state.
+  * [`alldare-feeds`](../../alldare-feeds): Timeline fan-out engine (Apache Kvrocks streams via Valkey GLIDE).
+  * [`alldare-comments`](../../alldare-comments): Threaded interaction trees.
+  * [`alldare-profiles`](../../alldare-profiles): User identity & social graph.
+  * [`alldare-media`](../../alldare-media): 4K GPU video transcoding & S3 storage.
+  * [`alldare-ads`](../../alldare-ads): **Phase 1 AdButler gRPC-to-REST Proxy**.
+  * [`alldare-podcasts`](../../alldare-podcasts): **Open RSS 2.0 / Atom 1.0 Podcast Syndication & Strategy B MP3 Stream Proxy**.
+  * [`alldare-statistics`](../../alldare-statistics): ClickHouse analytics & 3-second view verification.
   * **`alldare-support`** *(Planned)*: Chatwoot SLA support desk (<24h Free, <4h `Alldare+`).
 * **Security & Ingress Quality Gates:** Automated DAST verification pipeline via OWASP ZAP container (`zap-api-scan.py`) validating OpenAPI contract boundaries, zero-trust JWT enforcement, and OpenResty TLS/CORS hygiene prior to production releases.
 

@@ -39,12 +39,12 @@ graph TD
     Stats --> StatsDB[(PostgreSQL <br/> alldare_statistics)]
 
     %% Event Backbone
-    Redis[(Redis <br/> Streams & Sorted Sets)]
-    Posts -->|Event Stream| Redis
-    Comments -->|Event Stream| Redis
-    Profiles -->|Event Stream| Redis
-    Redis -->|Process Timelines| Feeds
-    Redis -->|Process Metrics| Stats
+    Valkey[("Apache Kvrocks / Valkey 8.0 <br/> Streams & Sorted Sets")]
+    Posts -->|Chronicle L1 Outbox| Valkey
+    Comments -->|Chronicle L1 Outbox| Valkey
+    Profiles -->|Chronicle L1 Outbox| Valkey
+    Valkey -->|Process Timelines| Feeds
+    Valkey -->|Process Metrics| Stats
 
     %% Media Strategy (Golden Rule: No Proxying)
     Media -.->|1. Presigned URLs Handshake| S3
@@ -69,24 +69,42 @@ graph TD
 
 The Alldare platform is split across specialized repositories:
 
-### Core Backend Services (Spring Boot / Java 25)
-*   **[alldare-parent](file:///home/ben/Projects/alldare/alldare-parent)**: The parent Maven coordination POM.
-*   **[alldare-common](file:///home/ben/Projects/alldare/alldare-common)**: Shared library containing enums, DTOs, and messaging event contracts.
-*   **[alldare-auth](file:///home/ben/Projects/alldare/alldare-auth)**: Identity provider using Spring Authorization Server (OAuth2/OIDC).
-*   **[alldare-posts](file:///home/ben/Projects/alldare/alldare-posts)**: Manages post lifecycles, content discovery, and hashtags.
-*   **[alldare-comments](file:///home/ben/Projects/alldare/alldare-comments)**: Manages hierarchical threaded comments and replies.
-*   **[alldare-feeds](file:///home/ben/Projects/alldare/alldare-feeds)**: Orchestrates personalized subscription feeds using Redis Sorted Sets.
-*   **[alldare-profiles](file:///home/ben/Projects/alldare/alldare-profiles)**: Manages user avatars, bio data, and display names.
-*   **[alldare-media](file:///home/ben/Projects/alldare/alldare-media)**: Gatekeeper for secure S3 presigned URLs.
-*   **[alldare-statistics](file:///home/ben/Projects/alldare/alldare-statistics)**: Collects analytics and post engagement metrics.
+### Shared Foundations & Parent POMs
+*   **[alldare-parent-stateless](alldare-parent-stateless)**: Base Maven parent POM (Java 25 / Spring Boot 4.x, $\ge 80\%$ JaCoCo guardrail).
+*   **[alldare-parent](alldare-parent)**: Stateful Maven parent POM inheriting from `alldare-parent-stateless` (PostgreSQL, JPA, Flyway, Testcontainers).
+*   **[alldare-common](alldare-common)**: Shared stateless library containing enums, DTOs, protobuf contracts, and centralized `StreamKeys`.
+*   **[alldare-common-stateful](alldare-common-stateful)**: Shared stateful library providing `BaseEntity`, the Chronicle Queue L1 transactional outbox (`ChronicleOutboxPublisher`, `ChronicleOutboxFlusher`), and Valkey GLIDE configuration.
+
+### Edge Proxies & API Gateways (BFF)
+*   **[alldare-gateway](alldare-gateway)**: Public OpenResty edge ingress proxy (CORS, rate limiting, SSL termination, VPC `:9100` metrics proxy).
+*   **[alldare-admin-gateway](alldare-admin-gateway)**: Isolated Droplet B OpenResty edge proxy unifying `/`, `/api/`, `/logs/`, and `/flags/`.
+*   **[alldare-api](alldare-api)**: Public Backend-For-Frontend (BFF) translating REST calls downstream to microservices via gRPC.
+*   **[alldare-admin-api](alldare-admin-api)**: Stateless Staff Admin BFF (`:8095`) routing back-office REST queries via gRPC.
+
+### Core Backend Services (Spring Boot 4.x / Java 25)
+*   **[alldare-auth](alldare-auth)**: Identity provider using Spring Authorization Server (OAuth2/OIDC, JWKS, Social SSO).
+*   **[alldare-admin](alldare-admin)**: Stateful staff operations and audit trail microservice (`:8094` HTTP / `:9095` gRPC).
+*   **[alldare-posts](alldare-posts)**: Manages post lifecycles, content discovery, and hashtags.
+*   **[alldare-comments](alldare-comments)**: Manages hierarchical threaded comments and replies.
+*   **[alldare-feeds](alldare-feeds)**: Orchestrates personalized subscription feeds via Apache Kvrocks / Valkey 8.0.
+*   **[alldare-profiles](alldare-profiles)**: Manages user avatars, bio data, display names, and social graphs.
+*   **[alldare-media](alldare-media)**: Gatekeeper for secure S3 presigned URLs, Media Library metadata, and transcoding queues.
+*   **[alldare-podcasts](alldare-podcasts)**: Open RSS 2.0 / Atom 1.0 syndication and Strategy B chunked MP3 streaming proxy.
+*   **[alldare-notifications](alldare-notifications)**: Stateless SSE and push alert routing engine (`:8088`).
+*   **[alldare-statistics](alldare-statistics)**: Async analytics processing and ClickHouse watch-time telemetry.
+*   **[alldare-financial](alldare-financial)**: Subscription billing engine via Stripe Checkout / Customer Portal (`:8087` HTTP / `:9087` gRPC).
+*   **[alldare-ads](alldare-ads)**: Contextual ad gateway and auction engine (`:8085` HTTP / `:9085` gRPC).
 
 ### Frontends & Apps
-*   **[alldare-web](file:///home/ben/Projects/alldare/alldare-web)**: Web application interface.
-*   **[alldare-mobile](file:///home/ben/Projects/alldare/alldare-mobile)**: Native mobile app built using a **Kotlin Multiplatform (KMP)** shared-logic architecture.
+*   **[alldare-web](alldare-web)**: Main Angular social platform SPA.
+*   **[alldare-publisher](alldare-publisher)**: Dedicated Angular podcast & vodcast creator publishing studio SPA.
+*   **[alldare-admin-ui](alldare-admin-ui)**: Standalone Angular staff operations dashboard SPA (Droplet B).
+*   **[alldare-design-system](alldare-design-system)**: Shared UX tokens, components, and iconography.
+*   **[alldare-mobile](alldare-mobile)**: Native mobile app built using a **Kotlin Multiplatform (KMP)** shared-logic architecture.
 
 ### Infrastructure & Developer Tools
-*   **[alldare-infrastructure](file:///home/ben/Projects/alldare/alldare-infrastructure)**: Local development environment stack (Docker Compose, databases, MinIO seed data).
-*   **[android-emulator](file:///home/ben/Projects/alldare/android-emulator)**: Standalone containerized Android emulator for headless testing and VNC visualization.
+*   **[alldare-infrastructure](alldare-infrastructure)**: Local development environment stack (Docker Compose, databases, MinIO seed data).
+*   **[android-emulator](android-emulator)**: Standalone containerized Android emulator for headless testing and VNC visualization.
 
 ---
 
@@ -94,7 +112,7 @@ The Alldare platform is split across specialized repositories:
 
 1.  **No Proxying:** Media bytes NEVER pass through application servers. Clients upload directly to S3 and download from the CDN.
 2.  **Statelessness:** Services rely entirely on JWT validation; no session state is stored in the application layer.
-3.  **Event-Driven:** Business logic side-effects (e.g. feed generation, analytics) are dispatched asynchronously via Redis Streams.
+3.  **Event-Driven:** Business logic side-effects (e.g. feed generation, analytics) are written to a Chronicle Queue L1 transactional outbox and flushed asynchronously to Apache Kvrocks / Valkey Streams via Valkey GLIDE.
 4.  **UTC Standards:** All timestamps use `java.time.Instant` in Java and `TIMESTAMP WITH TIME ZONE` in PostgreSQL.
 
 ---
@@ -129,7 +147,7 @@ All local, cloud, testing, mobile, and multi-repository workflows can be orchest
 
 # Testing & Parity
 ./alldare test smoke              # Phase 0 34-step smoke test suite
-./alldare test staging            # Staging 31-step verification suite
+./alldare test staging            # Staging verification suite (11 suites / 45 tests)
 ./alldare test parity             # Route contract parity check (Java vs TS)
 
 # Mobile Development

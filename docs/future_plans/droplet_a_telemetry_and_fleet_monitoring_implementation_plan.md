@@ -2,15 +2,15 @@
 
 > **Classification:** Platform Observability, Infrastructure Engineering & Admin Control Plane  
 > **Target Scope:** Cross-Droplet Telemetry (Droplet A $\rightarrow$ Droplet B VPC), Live Health Probing, ClickHouse Analytics Ingestion, and Remote Container Log Aggregation  
-> **Master References:** [`docs/infrastructure/admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md), [`docs/architecture/request_id_distributed_tracing_plan.md`](file:///home/ben/Projects/alldare/docs/architecture/request_id_distributed_tracing_plan.md), & [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)
+> **Master References:** [`docs/infrastructure/admin_droplet_infrastructure_design.md`](../infrastructure/admin_droplet_infrastructure_design.md), [`docs/architecture/request_id_distributed_tracing_plan.md`](../architecture/request_id_distributed_tracing_plan.md), & [`AGENTS.md`](../../AGENTS.md)
 
 ---
 
 ## 1. Executive Summary & Problem Statement
 
-Currently, the Staff Admin Dashboard ([`alldare-admin-ui`](file:///home/ben/Projects/alldare/alldare-admin-ui)) and BFF ([`alldare-admin-api`](file:///home/ben/Projects/alldare/alldare-admin-api)) successfully probe the stateful [`alldare-admin`](file:///home/ben/Projects/alldare/alldare-admin) engine live via gRPC. However:
-1. **Static Health Entries**: Operational statuses for Droplet A services (`alldare-auth`, `alldare-posts`, `alldare-media`, `postgresql`, `unleash`) are currently returned as mock/static DTO entries in [`AdminSystemController.java`](file:///home/ben/Projects/alldare/alldare-admin-api/src/main/java/online/alldare/admin/controller/AdminSystemController.java).
-2. **Missing Analytics Link**: High-volume engagement telemetry (watch time, verified 3s views, DAU, retention) processed by [`alldare-statistics`](file:///home/ben/Projects/alldare/alldare-statistics) in ClickHouse is not yet exposed or aggregated into the Admin Dashboard.
+Currently, the Staff Admin Dashboard ([`alldare-admin-ui`](../../alldare-admin-ui)) and BFF ([`alldare-admin-api`](../../alldare-admin-api)) successfully probe the stateful [`alldare-admin`](../../alldare-admin) engine live via gRPC. However:
+1. **Static Health Entries**: Operational statuses for Droplet A services (`alldare-auth`, `alldare-posts`, `alldare-media`, `postgresql`, `unleash`) are currently returned as mock/static DTO entries in [`AdminSystemController.java`](../../alldare-admin-api/src/main/java/online/alldare/admin/controller/AdminSystemController.java).
+2. **Missing Analytics Link**: High-volume engagement telemetry (watch time, verified 3s views, DAU, retention) processed by [`alldare-statistics`](../../alldare-statistics) in ClickHouse is not yet exposed or aggregated into the Admin Dashboard.
 3. **Multi-Droplet Log Boundary**: In a production dual-droplet deployment, Droplet B's Dozzle instance cannot view Droplet A's container logs without a cross-node proxy or log shipping pipeline.
 
 This plan details the phased architectural roadmap to turn the Admin Control Plane into a live, production-grade telemetry hub.
@@ -68,7 +68,7 @@ flowchart TD
 
 ### Phase 1: Real-Time Fleet Probing Engine (`alldare-admin-api`)
 
-Replace static DTO placeholders in [`AdminSystemController.java`](file:///home/ben/Projects/alldare/alldare-admin-api/src/main/java/online/alldare/admin/controller/AdminSystemController.java) with real, asynchronous, non-blocking probes.
+Replace static DTO placeholders in [`AdminSystemController.java`](../../alldare-admin-api/src/main/java/online/alldare/admin/controller/AdminSystemController.java) with real, asynchronous, non-blocking probes.
 
 #### 1.1 gRPC Health Checking Protocol
 * Implement standard gRPC health checks or lightweight service calls across configured stubs:
@@ -100,7 +100,7 @@ Replace static DTO placeholders in [`AdminSystemController.java`](file:///home/b
 Surface ClickHouse and Stripe monetization telemetry on Droplet B without coupling the UI directly to analytical databases.
 
 #### 2.1 Backend: gRPC Analytics Gateway in `alldare-statistics`
-* Expand [`StatisticsGrpcService.java`](file:///home/ben/Projects/alldare/alldare-statistics/src/main/java/online/alldare/statistics/service/StatisticsGrpcService.java) to expose platform-wide rollups:
+* Expand [`StatisticsGrpcService.java`](../../alldare-statistics/src/main/java/online/alldare/statistics/service/StatisticsGrpcService.java) to expose platform-wide rollups:
   - `GetPlatformOverview(OverviewRequest) -> OverviewResponse`:
     - Daily Active Users (`DAU`) & Monthly Active Users (`MAU`).
     - Total verified views (3-second duration validated) today vs. 7-day average.
@@ -127,7 +127,7 @@ Enable staff on Droplet B to stream live logs from Droplet A's containers over t
   - Deploy `tecnativa/docker-socket-proxy` bound **strictly to the VPC private IP** (`10.106.0.2:2375`).
   - Grant read-only access to `/containers`, `/events`, and `/logs`.
 * **On Droplet B**:
-  - Configure Dozzle in multi-host mode in [`docker-compose.droplet-b-admin`](file:///home/ben/Projects/alldare/alldare-infrastructure/droplet-b-admin/docker-compose.yml):
+  - Configure Dozzle in multi-host mode in [`docker-compose.droplet-b-admin`](../../alldare-infrastructure/droplet-b-admin/docker-compose.yml):
     ```yaml
     environment:
       - DOZZLE_REMOTE_HOST=tcp://10.106.0.2:2375

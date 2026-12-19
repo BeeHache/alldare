@@ -3,7 +3,7 @@
 **Date:** 2026-10-01  
 **Scope:** All 25 repositories across backend, frontend, mobile, infrastructure, and documentation  
 **Methodology:** 4 parallel reviewer agents scanning every source file  
-**Previous Audit:** [Comprehensive Audit Report (2026-10-01)](file:///home/ben/.gemini/antigravity-cli/brain/fb311c10-2d4c-4b73-ab02-9c726c0b40d5/platform_comprehensive_audit_2026_10_01.md)
+**Previous Audit:** Comprehensive Audit Report (2026-10-01) *(local artifact, not committed to this repository)*
 
 ---
 
@@ -33,7 +33,7 @@
 
 ### CR-1 — `dev-` Mock Token Admin Bypass in Gateway Lua
 **Service:** `alldare-gateway`  
-**Location:** [verify_jwt.lua#L44-L51](file:///home/ben/Projects/alldare/alldare-gateway/lua/verify_jwt.lua#L44-L51)
+**Location:** [verify_jwt.lua#L44-L51](../../alldare-gateway/lua/verify_jwt.lua#L44-L51)
 
 Any bearer token starting with `dev-` grants full `ROLE_ADMIN` + `CREATOR_PRO` + subscriber privileges when `ngx.var.host` is nil (HTTP/1.0, direct IP connections). External callers can bypass all JWT cryptographic verification.
 
@@ -43,7 +43,7 @@ Any bearer token starting with `dev-` grants full `ROLE_ADMIN` + `CREATOR_PRO` +
 
 ### CR-2 — Live GitHub OAuth Secret in `.env`
 **Service:** `alldare-infrastructure`  
-**Location:** [.env#L29-L30](file:///home/ben/Projects/alldare/alldare-infrastructure/.env#L29-L30)
+**Location:** [.env#L29-L30](../../alldare-infrastructure/.env#L29-L30)
 
 GitHub OAuth Client ID (`Ov23ligBiMLezaNhJZDO`) and Client Secret (`e7bf9b40...`) appear in plaintext. While `.gitignore`d, retaining live secrets on disk risks leakage.
 
@@ -53,7 +53,7 @@ GitHub OAuth Client ID (`Ov23ligBiMLezaNhJZDO`) and Client Secret (`e7bf9b40...`
 
 ### CR-3 — Sensitive Token Logging to Android Logcat
 **Service:** `alldare-mobile`  
-**Location:** [AuthRepository.kt#L86-L88, L114, L188-L190](file:///home/ben/Projects/alldare/alldare-mobile/shared/src/commonMain/kotlin/online/alldare/mobile/shared/data/repository/AuthRepository.kt#L86-L88)
+**Location:** [AuthRepository.kt#L86-L88, L114, L188-L190](../../alldare-mobile/shared/src/commonMain/kotlin/online/alldare/mobile/shared/data/repository/AuthRepository.kt#L86-L88)
 
 Full plaintext access tokens, decoded JWT payloads, and refresh tokens are logged via Kermit `Logger.d`. Any app or `adb` process with log-reading capability can intercept user sessions (CWE-532).
 
@@ -63,7 +63,7 @@ Full plaintext access tokens, decoded JWT payloads, and refresh tokens are logge
 
 ### CR-4 — Publisher Dockerfile Redirects All API Traffic to `alldare.local`
 **Service:** `alldare-publisher`  
-**Location:** [Dockerfile#L24-L32](file:///home/ben/Projects/alldare/alldare-publisher/Dockerfile#L24-L32)
+**Location:** [Dockerfile#L24-L32](../../alldare-publisher/Dockerfile#L24-L32)
 
 Embedded Nginx config hardcodes HTTP 302 redirects for `/oauth2/`, `/login/oauth2/code/`, and `/api/` to `https://alldare.local$request_uri`. Any non-local deployment breaks entirely.
 
@@ -73,7 +73,7 @@ Embedded Nginx config hardcodes HTTP 302 redirects for `/oauth2/`, `/login/oauth
 
 ### CR-5 — ClickHouse `findAll().stream()` OOM in Statistics
 **Service:** `alldare-statistics`  
-**Location:** [StatisticsService.java#L199-L204](file:///home/ben/Projects/alldare/alldare-statistics/src/main/java/online/alldare/statistics/service/StatisticsService.java#L199-L204)
+**Location:** [StatisticsService.java#L199-L204](../../alldare-statistics/src/main/java/online/alldare/statistics/service/StatisticsService.java#L199-L204)
 
 `getRelatedHashtags` loads the entire `hashtag_cooccurrence` table into JVM memory. In production with millions of rows, this causes `OutOfMemoryError`.
 
@@ -83,7 +83,7 @@ Embedded Nginx config hardcodes HTTP 302 redirects for `/oauth2/`, `/login/oauth
 
 ### CR-6 — MinIO Webhook Blocked by Spring Security Mismatch
 **Service:** `alldare-media`  
-**Location:** [SecurityConfig.java#L20-L28](file:///home/ben/Projects/alldare/alldare-media/src/main/java/online/alldare/media/config/SecurityConfig.java#L20-L28)
+**Location:** [SecurityConfig.java#L20-L28](../../alldare-media/src/main/java/online/alldare/media/config/SecurityConfig.java#L20-L28)
 
 `SecurityConfig` permits `/api/v1/storage/webhook`, but the actual webhook handler is at `/internal/api/v1/media/webhooks/upload-notification`. MinIO notifications are rejected with 401 in live deployments.
 
@@ -95,24 +95,24 @@ Embedded Nginx config hardcodes HTTP 302 redirects for `/oauth2/`, `/login/oauth
 
 | ID | Finding | Service | Location |
 |----|---------|---------|----------|
-| **H-1** | `GatewaySecretFilter` fail-open: empty secret disables all auth | `alldare-api` | [GatewaySecretFilter.java#L34-L47](file:///home/ben/Projects/alldare/alldare-api/src/main/java/online/alldare/api/config/GatewaySecretFilter.java#L34-L47) |
-| **H-2** | `.anyRequest().permitAll()` + no method security; `X-User-Id` spoofable on posts | `alldare-api` | [SecurityConfig.java#L13-L33](file:///home/ben/Projects/alldare/alldare-api/src/main/java/online/alldare/api/config/SecurityConfig.java#L13-L33) |
-| **H-3** | Unauthenticated billing access when gateway secret unset | `alldare-financial` | [SecurityConfig.java#L15-L19](file:///home/ben/Projects/alldare/alldare-financial/src/main/java/online/alldare/financial/config/SecurityConfig.java#L15-L19) |
-| **H-4** | Silent fallback to mock sandbox bypasses Stripe webhook verification | `alldare-financial` | [StripeProperties.java#L27-L33](file:///home/ben/Projects/alldare/alldare-financial/src/main/java/online/alldare/financial/config/StripeProperties.java#L27-L33) |
-| **H-5** | Public RSS & index HTML routes blocked by `SecurityConfig` (401 for crawlers) | `alldare-podcasts` | [SecurityConfig.java#L24-L35](file:///home/ben/Projects/alldare/alldare-podcasts/src/main/java/online/alldare/podcasts/config/SecurityConfig.java#L24-L35) |
-| **H-6** | `X-User-Id` spoofing + fallback to default creator UUID | `alldare-podcasts` | [PodcastFeedController.java#L75-L85](file:///home/ben/Projects/alldare/alldare-podcasts/src/main/java/online/alldare/podcasts/controller/PodcastFeedController.java#L75-L85) |
-| **H-7** | Ads gRPC client configured on port `9088` (should be `9085`) | `alldare-podcasts` | [application.yaml#L74-L76](file:///home/ben/Projects/alldare/alldare-podcasts/src/main/resources/application.yaml#L74-L76) |
-| **H-8** | Hardcoded fake engagement stats (`likes=5`, `shares=2`) in gRPC | `alldare-statistics` | [StatisticsGrpcService.java#L68-L69](file:///home/ben/Projects/alldare/alldare-statistics/src/main/java/online/alldare/statistics/service/StatisticsGrpcService.java#L68-L69) |
-| **H-9** | Auth interceptor skips Bearer token on all absolute URLs (OpenAPI clients use absolute) | `alldare-web` | [auth.interceptor.ts#L11-L20](file:///home/ben/Projects/alldare/alldare-web/src/app/core/interceptors/auth.interceptor.ts#L11-L20) |
-| **H-10** | Unsafe client-side JWT parsing assigns admin roles on `/me` failure | `alldare-web` | [auth.service.ts#L104-L126](file:///home/ben/Projects/alldare/alldare-web/src/app/core/services/auth.service.ts#L104-L126) |
-| **H-11** | Missing `/post/:id` route — shared post links 404 | `alldare-web` | [app.routes.ts](file:///home/ben/Projects/alldare/alldare-web/src/app/app.routes.ts) |
-| **H-12** | JWT interceptor leaks Bearer tokens to external URLs | `alldare-publisher` | [jwt.interceptor.ts#L34-L49](file:///home/ben/Projects/alldare/alldare-publisher/src/app/core/interceptors/jwt.interceptor.ts#L34-L49) |
-| **H-13** | JWT token passed via query parameters (OWASP ASVS 3.1.1) | `alldare-publisher` | [auth.service.ts#L48-L71](file:///home/ben/Projects/alldare/alldare-publisher/src/app/core/services/auth.service.ts#L48-L71) |
-| **H-14** | Dev self-signed cert bundled as trust anchor for production domain | `alldare-mobile` | [network_security_config.xml#L3-L10](file:///home/ben/Projects/alldare/alldare-mobile/androidApp/src/main/res/xml/network_security_config.xml#L3-L10) |
-| **H-15** | R8/ProGuard disabled in release builds | `alldare-mobile` | [build.gradle.kts#L20-L26](file:///home/ben/Projects/alldare/alldare-mobile/androidApp/build.gradle.kts#L20-L26) |
-| **H-16** | Missing `FINANCIAL_SERVICE_URL` env directive in `nginx.conf` | `alldare-gateway` | [nginx.conf#L3-L18](file:///home/ben/Projects/alldare/alldare-gateway/nginx.conf#L3-L18) |
-| **H-17** | Web upstream hostname mismatches in gateway defaults | `alldare-gateway` | [gateway.conf#L130, L639](file:///home/ben/Projects/alldare/alldare-gateway/conf.d/gateway.conf#L130) |
-| **H-18** | Missing `podcasts` and `financial` service definitions in Docker Compose | `alldare-infrastructure` | [docker-compose.local.yml](file:///home/ben/Projects/alldare/alldare-infrastructure/docker/docker-compose.local.yml) |
+| **H-1** | `GatewaySecretFilter` fail-open: empty secret disables all auth | `alldare-api` | [GatewaySecretFilter.java#L34-L47](../../alldare-api/src/main/java/online/alldare/api/config/GatewaySecretFilter.java#L34-L47) |
+| **H-2** | `.anyRequest().permitAll()` + no method security; `X-User-Id` spoofable on posts | `alldare-api` | [SecurityConfig.java#L13-L33](../../alldare-api/src/main/java/online/alldare/api/config/SecurityConfig.java#L13-L33) |
+| **H-3** | Unauthenticated billing access when gateway secret unset | `alldare-financial` | [SecurityConfig.java#L15-L19](../../alldare-financial/src/main/java/online/alldare/financial/config/SecurityConfig.java#L15-L19) |
+| **H-4** | Silent fallback to mock sandbox bypasses Stripe webhook verification | `alldare-financial` | [StripeProperties.java#L27-L33](../../alldare-financial/src/main/java/online/alldare/financial/config/StripeProperties.java#L27-L33) |
+| **H-5** | Public RSS & index HTML routes blocked by `SecurityConfig` (401 for crawlers) | `alldare-podcasts` | [SecurityConfig.java#L24-L35](../../alldare-podcasts/src/main/java/online/alldare/podcasts/config/SecurityConfig.java#L24-L35) |
+| **H-6** | `X-User-Id` spoofing + fallback to default creator UUID | `alldare-podcasts` | [PodcastFeedController.java#L75-L85](../../alldare-podcasts/src/main/java/online/alldare/podcasts/controller/PodcastFeedController.java#L75-L85) |
+| **H-7** | Ads gRPC client configured on port `9088` (should be `9085`) | `alldare-podcasts` | [application.yaml#L74-L76](../../alldare-podcasts/src/main/resources/application.yaml#L74-L76) |
+| **H-8** | Hardcoded fake engagement stats (`likes=5`, `shares=2`) in gRPC | `alldare-statistics` | [StatisticsGrpcService.java#L68-L69](../../alldare-statistics/src/main/java/online/alldare/statistics/service/StatisticsGrpcService.java#L68-L69) |
+| **H-9** | Auth interceptor skips Bearer token on all absolute URLs (OpenAPI clients use absolute) | `alldare-web` | [auth.interceptor.ts#L11-L20](../../alldare-web/src/app/core/interceptors/auth.interceptor.ts#L11-L20) |
+| **H-10** | Unsafe client-side JWT parsing assigns admin roles on `/me` failure | `alldare-web` | [auth.service.ts#L104-L126](../../alldare-web/src/app/core/services/auth.service.ts#L104-L126) |
+| **H-11** | Missing `/post/:id` route — shared post links 404 | `alldare-web` | [app.routes.ts](../../alldare-web/src/app/app.routes.ts) |
+| **H-12** | JWT interceptor leaks Bearer tokens to external URLs | `alldare-publisher` | [jwt.interceptor.ts#L34-L49](../../alldare-publisher/src/app/core/interceptors/jwt.interceptor.ts#L34-L49) |
+| **H-13** | JWT token passed via query parameters (OWASP ASVS 3.1.1) | `alldare-publisher` | [auth.service.ts#L48-L71](../../alldare-publisher/src/app/core/services/auth.service.ts#L48-L71) |
+| **H-14** | Dev self-signed cert bundled as trust anchor for production domain | `alldare-mobile` | [network_security_config.xml#L3-L10](../../alldare-mobile/androidApp/src/main/res/xml/network_security_config.xml#L3-L10) |
+| **H-15** | R8/ProGuard disabled in release builds | `alldare-mobile` | [build.gradle.kts#L20-L26](../../alldare-mobile/androidApp/build.gradle.kts#L20-L26) |
+| **H-16** | Missing `FINANCIAL_SERVICE_URL` env directive in `nginx.conf` | `alldare-gateway` | [nginx.conf#L3-L18](../../alldare-gateway/nginx.conf#L3-L18) |
+| **H-17** | Web upstream hostname mismatches in gateway defaults | `alldare-gateway` | [gateway.conf#L130, L639](../../alldare-gateway/conf.d/gateway.conf#L130) |
+| **H-18** | Missing `podcasts` and `financial` service definitions in Docker Compose | `alldare-infrastructure` | [docker-compose.local.yml](../../alldare-infrastructure/docker/docker-compose.local.yml) |
 
 ---
 

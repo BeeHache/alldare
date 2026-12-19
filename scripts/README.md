@@ -51,7 +51,7 @@ Automated verification, compliance testing, and security scanning suites:
 * **`smoke-test-phase0.sh`**: Master 34-step Phase 0 automated smoke test suite verifying end-to-end health, database schemas, media uploads, and RSS feeds.
 * **`test-e2e.sh` / `test-playwright.sh`**: Playwright browser automation test runner executing headless Chromium and WebKit tests against local or staging environments.
 * **`test-load.sh`**: k6 load and capacity testing runner executing against staging droplets via `scripts/cloud/run-staging-load-test.sh`.
-* **`run-staging-tests.sh`**: Automated 31-step staging verification suite executing Vitest integration tests against remote staging gateways.
+* **`run-staging-tests.sh`**: Automated staging verification suite (11 suites / 45 tests) executing Vitest integration tests against remote staging gateways.
 * **`security-scan-phase0.sh`**: Container and dependency vulnerability scanner leveraging OWASP ZAP and static container audits.
 * **`verify-route-parity.sh`**: Route Contract Parity Validator. Asserts 1:1 route path parity between backend `ApiRoutes.java` and frontend `api-routes.ts`.
 * **Targeted Security & Hardening Tests (`test-*.sh` / `test-*.py`)**:
@@ -144,7 +144,7 @@ Scripts may also be executed directly:
 
 ## 5. Quality Gate
 
-All scripts in this directory are validated via GitHub Actions in [.github/workflows/scripts-ci.yml](file:///home/ben/Projects/alldare/.github/workflows/scripts-ci.yml):
+All scripts in this directory are validated via GitHub Actions in [.github/workflows/scripts-ci.yml](../.github/workflows/scripts-ci.yml):
 1. **Syntax Validation**: `find scripts/ -type f -name "*.sh" -exec bash -n {} +`
 2. **ShellCheck**: Static analysis across operational cloud scripts.
 3. **Dry-Run Validation**: Verification of `--help` and `--dry-run` execution across all operational CLIs.

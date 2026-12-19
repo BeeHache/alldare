@@ -1,14 +1,14 @@
 # Master Production Cloud Provisioning & Deployment Runbook (Phase 0)
 
-This runbook provides the terminal execution instructions for deploying the Alldare Platform to **DigitalOcean** under the **Option C (Containerized Droplet + Managed DB + Spaces CDN)** architecture defined in the architectural plan [`production_cloud_provisioning_and_deployment_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/production_cloud_provisioning_and_deployment_plan.md) and [`master_infrastructure_plan.md`](file:///home/ben/Projects/alldare/docs/infrastructure/master_infrastructure_plan.md).
+This runbook provides the terminal execution instructions for deploying the Alldare Platform to **DigitalOcean** under the **Option C (Containerized Droplet + Managed DB + Spaces CDN)** architecture defined in the architectural plan [`production_cloud_provisioning_and_deployment_plan.md`](../infrastructure/production_cloud_provisioning_and_deployment_plan.md) and [`master_infrastructure_plan.md`](../infrastructure/master_infrastructure_plan.md).
 
-For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md). For operational smoke testing and verification, refer to [`operational_verification_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/operational_verification_runbook.md). For rollback and disaster recovery, refer to [`rollback_and_disaster_recovery_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/rollback_and_disaster_recovery_runbook.md).
+For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](ephemeral_staging_runbook.md). For operational smoke testing and verification, refer to [`operational_verification_runbook.md`](operational_verification_runbook.md). For rollback and disaster recovery, refer to [`rollback_and_disaster_recovery_runbook.md`](rollback_and_disaster_recovery_runbook.md).
 
 ---
 
 ## Automated Production Management CLI (`scripts/production.sh`)
 
-The platform provides a unified CLI helper script, [`scripts/production.sh`](file:///home/ben/Projects/alldare/scripts/production.sh), which automates all procedures in this runbook:
+The platform provides a unified CLI helper script, [`scripts/production.sh`](../../scripts/production.sh), which automates all procedures in this runbook:
 
 ```bash
 # Display live production operational dashboard
@@ -69,7 +69,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](fil
 
 4. **Provision Spaces Object Storage (`alldare-media-prod`):**
    - Create bucket in `nyc3` with Spaces CDN enabled.
-   - Execute [`alldare-infrastructure/scripts/configure-do-spaces.sh`](file:///home/ben/Projects/alldare/alldare-infrastructure/scripts/configure-do-spaces.sh) to apply default-private permissions, public `/public/*` access, and 1-day `temp/` lifecycle purging.
+   - Execute [`alldare-infrastructure/scripts/configure-do-spaces.sh`](../../alldare-infrastructure/scripts/configure-do-spaces.sh) to apply default-private permissions, public `/public/*` access, and 1-day `temp/` lifecycle purging.
 
 5. **Create Droplet A (Core Services):**
    - Image: Ubuntu 24.04 LTS x64
@@ -136,7 +136,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](fil
    - Install `docker-ce`, `docker-compose-plugin`, `curl`, `jq`, `ufw`, `fail2ban`.
 
 2. **Enforce Cloudflare-Only Ingress via UFW:**
-   - Transfer [`scripts/sync-cloudflare-ufw.sh`](file:///home/ben/Projects/alldare/scripts/sync-cloudflare-ufw.sh) to Droplet A.
+   - Transfer [`scripts/sync-cloudflare-ufw.sh`](../../scripts/sync-cloudflare-ufw.sh) to Droplet A.
    - Execute script to fetch real-time Cloudflare IPv4/IPv6 CIDRs and restrict ports 80/443 exclusively to Cloudflare edge proxies:
      ```bash
      sudo ./scripts/sync-cloudflare-ufw.sh
@@ -151,7 +151,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](fil
      ```
 
 4. **Install Host Logrotate Policy:**
-   - Copy [`alldare-infrastructure/monitoring/logrotate/alldare-audit.conf`](file:///home/ben/Projects/alldare/alldare-infrastructure/monitoring/logrotate/alldare-audit.conf) to `/etc/logrotate.d/alldare-audit`.
+   - Copy [`alldare-infrastructure/monitoring/logrotate/alldare-audit.conf`](../../alldare-infrastructure/monitoring/logrotate/alldare-audit.conf) to `/etc/logrotate.d/alldare-audit`.
    - Verify 90-day archive retention is active.
 
 ---
@@ -165,7 +165,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](fil
 
 #### Manual Execution Steps
 1. **Generate Production RSA JWT Signing Key Pair:**
-   - Run [`alldare-infrastructure/scripts/generate-prod-keys.sh`](file:///home/ben/Projects/alldare/alldare-infrastructure/scripts/generate-prod-keys.sh) to generate 2048-bit RSA keys (`private.pem`, `public.pem`).
+   - Run [`alldare-infrastructure/scripts/generate-prod-keys.sh`](../../alldare-infrastructure/scripts/generate-prod-keys.sh) to generate 2048-bit RSA keys (`private.pem`, `public.pem`).
    - Restrict file permissions: `chmod 400 private.pem`.
 
 2. **Prepare Production Environment File (`.env.production`):**
@@ -235,7 +235,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](fil
    - Test non-Cloudflare direct IP bypass: `curl -I http://<DROPLET_IP>:80/` $\rightarrow$ Connection timeout / UFW dropped.
 
 2. **Execute Full Smoke Test Suite:**
-   - Execute [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) against the production domain to verify operational readiness:
+   - Execute [`scripts/smoke-test-phase0.sh`](../../scripts/smoke-test-phase0.sh) against the production domain to verify operational readiness:
      - Auth token issuance & JWKS rotation
      - Post creation, syndication, and timelines
      - Audio/video transcoding and MinIO/Spaces upload
@@ -247,7 +247,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](fil
 
 ### Phase 7: Production Node Shutdown & Teardown Lifecycle
 
-Operators can manage the compute lifecycle and cost profile of production droplets using [`scripts/production.sh`](file:///home/ben/Projects/alldare/scripts/production.sh):
+Operators can manage the compute lifecycle and cost profile of production droplets using [`scripts/production.sh`](../../scripts/production.sh):
 
 #### 1. Graceful Power-Off (`stop`)
 Shuts down Droplet operating systems via ACPI while keeping disks, configurations, and public IPs intact:

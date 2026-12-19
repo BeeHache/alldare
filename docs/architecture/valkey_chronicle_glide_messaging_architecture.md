@@ -134,7 +134,7 @@ KVROCKS is the community‑governed, high‑performance Redis‑compatible serve
 
 * **1:1 Command Compatibility:** Retains full command and operational parity with Redis Streams.
 * **Multi‑Threaded Performance:** KVROCKS 2.0 implements a multi‑threaded event loop, achieving 2.5×–3× higher throughput than standard Redis under burst traffic.
-* **Stream Key Centralization:** In accordance with [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md), all stream keys remain centralized in `online.alldare.common.messaging.StreamKeys`:
+* **Stream Key Centralization:** In accordance with [`AGENTS.md`](../../AGENTS.md), all stream keys remain centralized in `online.alldare.common.messaging.StreamKeys`:
   - `StreamKeys.POSTS = "stream:posts"`
   - `StreamKeys.VIEWS = "stream:views"`
   - `StreamKeys.NOTIFICATIONS = "stream:notifications"`

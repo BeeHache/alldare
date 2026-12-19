@@ -309,7 +309,7 @@ The platform architecture is structured as a decoupled Java 25 / Spring Boot 4.x
 
 ### 5.2 5-Phase Execution & Rollout Roadmap
 
-The platform deployment is structured across **5 Strategic Execution Phases** to balance capital efficiency, system stability, and creator revenue growth (refer to [`docs/business/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/business/phased_rollout_plan.md) for full operational specs):
+The platform deployment is structured across **5 Strategic Execution Phases** to balance capital efficiency, system stability, and creator revenue growth (refer to [`docs/business/phased_rollout_plan.md`](phased_rollout_plan.md) for full operational specs):
 
 ```mermaid
 flowchart TD

@@ -3,7 +3,7 @@
 > **Document Status:** Master Architecture & Infrastructure Blueprint  
 > **Target Cloud Environment:** DigitalOcean (VPC Network + Managed PostgreSQL + Spaces CDN) & Cloudflare Edge  
 > **Security Baseline:** Zero-Trust Ingress (Cloudflare Access / Tailscale WireGuard) & Air-Gapped Admin Plane  
-> **Master References:** [`docs/infrastructure/deployment_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/deployment_design.md), [`docs/infrastructure/admin_droplet_infrastructure_design.md`](file:///home/ben/Projects/alldare/docs/infrastructure/admin_droplet_infrastructure_design.md), [`docs/architecture/request_id_distributed_tracing_plan.md`](file:///home/ben/Projects/alldare/docs/architecture/request_id_distributed_tracing_plan.md), [`docs/business/phased_rollout_plan.md`](file:///home/ben/Projects/alldare/docs/business/phased_rollout_plan.md), [`AGENTS.md`](file:///home/ben/Projects/alldare/AGENTS.md)
+> **Master References:** [`docs/infrastructure/deployment_design.md`](deployment_design.md), [`docs/infrastructure/admin_droplet_infrastructure_design.md`](admin_droplet_infrastructure_design.md), [`docs/architecture/request_id_distributed_tracing_plan.md`](../architecture/request_id_distributed_tracing_plan.md), [`docs/business/phased_rollout_plan.md`](../business/phased_rollout_plan.md), [`AGENTS.md`](../../AGENTS.md)
 
 ---
 
@@ -113,20 +113,24 @@ flowchart TB
   1. **Edge Ingress (`alldare-gateway`):** OpenResty (Nginx + Lua). Performs edge SSL termination, enforces rate limiting, validates RS256 JWT tokens against cached JWKS, injects verified identity headers (`X-User-ID`, `X-User-Roles`, `X-User-Tier`), and enforces private edge secrets (`X-Gateway-Secret`).
   2. **BFF Gateway (`alldare-api`):** Backend-For-Frontend routing layer translating external REST requests into high-speed internal gRPC calls across the backend mesh.
   3. **Core Microservices (Spring Boot 4.x / Java 25):**
-     * [`alldare-auth`](file:///home/ben/Projects/alldare/alldare-auth): OAuth2 server, token issuance, JWKS provider.
-     * [`alldare-podcasts`](file:///home/ben/Projects/alldare/alldare-podcasts): RSS 2.0 / Atom syndication feeds, Apple Podcasts iTunes XML generator, Strategy B live chunked MP3 streaming proxy.
-     * [`alldare-posts`](file:///home/ben/Projects/alldare/alldare-posts): Post ingestion, interaction records, transactional outbox publishing.
-     * [`alldare-statistics`](file:///home/ben/Projects/alldare/alldare-statistics): Watch-time telemetry, 3-second view verification, ClickHouse aggregation queries.
-     * [`alldare-profiles`](file:///home/ben/Projects/alldare/alldare-profiles): User metadata, creator bios, social graphs.
-     * [`alldare-media`](file:///home/ben/Projects/alldare/alldare-media) & [`alldare-media-worker`](file:///home/ben/Projects/alldare/alldare-media): S3 upload URL issuance and background FFmpeg transcoding.
-     * [`alldare-ads`](file:///home/ben/Projects/alldare/alldare-ads): Contextual ad matching and second-price auction engine.
+     * [`alldare-auth`](../../alldare-auth): OAuth2 server, token issuance, JWKS provider.
+     * [`alldare-podcasts`](../../alldare-podcasts): RSS 2.0 / Atom syndication feeds, Apple Podcasts iTunes XML generator, Strategy B live chunked MP3 streaming proxy.
+     * [`alldare-posts`](../../alldare-posts): Post ingestion, interaction records, transactional outbox publishing.
+     * [`alldare-statistics`](../../alldare-statistics): Watch-time telemetry, 3-second view verification, ClickHouse aggregation queries.
+     * [`alldare-profiles`](../../alldare-profiles): User metadata, creator bios, social graphs.
+     * [`alldare-media`](../../alldare-media) & [`alldare-media-worker`](../../alldare-media): S3 upload URL issuance and background FFmpeg transcoding.
+     * [`alldare-ads`](../../alldare-ads): Contextual ad matching and second-price auction engine.
   4. **Stateful In-Memory & Analytical Stores:**
      * **Apache Kvrocks & Valkey 8.0:** Apache Kvrocks (`messaging:6379`) for persistent RocksDB streams (`stream:posts`, `stream:media`, `stream:notifications`), and Valkey 8.0 (`cache:6380`) for in-memory timeline caches and session state.
      * **ClickHouse v24:** Columnar analytical database for high-throughput view counts, listen telemetry, and analytics queries.
   5. **Observability & Log Shipping Agents:**
      * **Vector (`alldare-vector`):** Lightweight container log collector shipping gzipped JSON log batches to DigitalOcean Spaces S3 (`alldare-logs-prod`) for durable retention.
      * **Dozzle Agent (`dozzle-agent`):** 32 MB footprint remote log agent bound exclusively to Droplet A's Private VPC IP (`:7007`), streaming live stdout/stderr to Droplet B's unified Dozzle UI (`/logs/`).
-     * **VPC Metrics Proxy (`alldare-gateway:9100`):** Internal RFC1918-restricted OpenResty server block exposing `/metrics/<service>` across all 12 services for cross-droplet Prometheus scraping.
+     * **VPC Metrics Proxy (`alldare-gateway:9100`):** Internal RFC1918-restricted OpenResty server block exposing `/metrics/<service>` across the platform microservices and host/database exporters for cross-droplet Prometheus scraping.
+     * **Host, Container & Database Exporters:**
+       * `node-exporter` (`prom/node-exporter:v1.8.2`, `0.10` CPU / `32M` RAM): Host OS CPU, memory, disk, and network telemetry scraped via `/metrics/node`.
+       * `cadvisor` (`gcr.io/cadvisor/cadvisor:v0.49.1`, `0.15` CPU / `96M` RAM, `--docker_only=true`, `15s` housekeeping): Per-container CPU, memory, and network I/O metrics scraped via `/metrics/cadvisor`.
+       * `postgres-exporter` (`prometheuscommunity/postgres-exporter:v0.16.0`, `0.10` CPU / `32M` RAM, `--auto-discover-databases`, `--exclude-databases=template0,template1`): Managed PostgreSQL metrics scraped via `/metrics/postgres`, dynamically configured through `POSTGRES_EXPORTER_DSN` injected by `scripts/cloud/lib-managed-db.sh`.
 
 ---
 
@@ -225,7 +229,7 @@ Administrative workflows, financial operations, and content moderation are compl
 | **DO Spaces S3 Object Storage**| Inbound | HTTPS 443 | Cloudflare CDN & Pre-signed URLs | Media delivery CDN and creator audio/video uploads |
 
 > [!NOTE]
-> For application-level distributed tracing, request correlation, and MDC header propagation rules across microservices, refer to the dedicated specification in [`docs/architecture/request_id_distributed_tracing_plan.md`](file:///home/ben/Projects/alldare/docs/architecture/request_id_distributed_tracing_plan.md).
+> For application-level distributed tracing, request correlation, and MDC header propagation rules across microservices, refer to the dedicated specification in [`docs/architecture/request_id_distributed_tracing_plan.md`](../architecture/request_id_distributed_tracing_plan.md).
 
 ---
 
@@ -294,7 +298,7 @@ DigitalOcean bills the full hourly/monthly rate for powered-off Droplets ($48/mo
 To eliminate non-production compute waste while maintaining strict 1:1 production parity:
 - **Inactive State:** The Staging Droplet is **destroyed** when not in active use. Its state, Docker images, and configurations are preserved in an immutable DigitalOcean Block Snapshot (`alldare-staging-golden-vX`) costing **$0.06/GB/mo (~$0.60–$1.20/mo)**.
 - **Active Testing State:** When pre-production validation is required, a Droplet is created from the snapshot in **< 2 minutes** at **$0.071/hr** (`s-4vcpu-8gb`) or **$0.036/hr** (`s-2vcpu-4gb`).
-- **Post-Test Teardown:** Once [`scripts/smoke-test-phase0.sh`](file:///home/ben/Projects/alldare/scripts/smoke-test-phase0.sh) passes and changes are promoted to production, the staging Droplet is destroyed, immediately stopping compute billing. Full operational procedures are detailed in the [Ephemeral Staging Environment Runbook](file:///home/ben/Projects/alldare/docs/operations/ephemeral_staging_runbook.md).
+- **Post-Test Teardown:** Once [`scripts/smoke-test-phase0.sh`](../../scripts/smoke-test-phase0.sh) passes and changes are promoted to production, the staging Droplet is destroyed, immediately stopping compute billing. Full operational procedures are detailed in the [Ephemeral Staging Environment Runbook](../operations/ephemeral_staging_runbook.md).
 
 ---
 
@@ -318,7 +322,7 @@ flowchart LR
    * **Docker Swarm Clustering Transition:** Transition from single-node Docker Compose to a multi-node **Docker Swarm cluster** (1 Manager Droplet + 1–2 Worker Droplets) in `alldare-vpc-nyc3`.
    * **Zero-Downtime Rolling Updates:** Enables native `order: start-first` rolling updates, automated container self-healing, and Raft-encrypted secrets across multiple Droplets without the memory overhead or operational complexity of Kubernetes.
    * **100% Compose Reuse:** Microservices reuse existing Docker images and Compose definitions via `docker stack deploy`, scaling stateless services (`replicas: 2+`) while pinning stateful local stores (ClickHouse, Apache Kvrocks) to the primary node via placement constraints.
-   * **Data & Feature Scale:** Upgrade Managed Postgres to 4 GB RAM ($60/mo). Introduce [`alldare-financial`](file:///home/ben/Projects/alldare/alldare-financial) (Stripe Connect Express payouts) and [`alldare-commerce`](file:///home/ben/Projects/alldare/alldare-commerce).
+   * **Data & Feature Scale:** Upgrade Managed Postgres to 4 GB RAM ($60/mo). Introduce [`alldare-financial`](../../alldare-financial) (Stripe Connect Express payouts) and [`alldare-commerce`](../../alldare-commerce).
 3. **Phase 3 & 4: Hyper-Scale Kubernetes (Months 9+, 50,000–1,000,000+ Users) — ~$450–$1,200 / mo:**
    * Zero-downtime migration from Docker Swarm to **DigitalOcean Kubernetes (DOKS)**.
    * Dynamic horizontal pod auto-scaling (HPA) for Java microservices based on CPU/memory pressure.
@@ -334,4 +338,4 @@ Operational verification is split into local development testing and production 
 - **Production Rollout:** VPC provisioning, Droplet A & Droplet B deployment, Cloudflare-only UFW rules, and Managed DB & Spaces setup.
 
 > [!NOTE]
-> Detailed command-line execution instructions and test workflows are maintained in the dedicated **[`operational_verification_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/operational_verification_runbook.md)** and **[`production_cloud_provisioning_runbook.md`](file:///home/ben/Projects/alldare/docs/operations/production_cloud_provisioning_runbook.md)**.
+> Detailed command-line execution instructions and test workflows are maintained in the dedicated **[`operational_verification_runbook.md`](../operations/operational_verification_runbook.md)** and **[`production_cloud_provisioning_runbook.md`](../operations/production_cloud_provisioning_runbook.md)**.
