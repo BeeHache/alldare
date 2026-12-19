@@ -108,23 +108,14 @@ if ! docker ps --format '{{.Names}}' | grep -qw "$GATEWAY_CONTAINER"; then
 fi
 echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] Target gateway container '$GATEWAY_CONTAINER' is active on network '${DOCKER_NETWORK}'."
 
-# Step 2: Mint Test Authentication JWT
-echo -e "\n${CLR_BOLD}[2/4] Minting Test JWT Token for Authenticated Scans...${CLR_RESET}"
-LOGIN_PAYLOAD=$(printf '{"login":"%s","password":"%s"}' "$ADMIN_USER" "$ADMIN_PASS")
-LOGIN_RES=$(curl -s -k -w "\n%{http_code}" \
-    -X POST "$GATEWAY_HOST_URL/api/v1/auth/login" \
-    -H "Content-Type: application/json" \
-    -d "$LOGIN_PAYLOAD" 2>/dev/null || echo -e "\n000")
+# Step 2: Load Test Authentication JWT (legacy /api/v1/auth/login was removed)
+echo -e "\n${CLR_BOLD}[2/4] Loading Test JWT Token for Authenticated Scans...${CLR_RESET}"
+AUTH_TOKEN="${AUTH_TOKEN:-}"
 
-LOGIN_CODE=$(echo "$LOGIN_RES" | tail -n1)
-LOGIN_BODY=$(echo "$LOGIN_RES" | sed '$d')
-AUTH_TOKEN=$(echo "$LOGIN_BODY" | json_get "accessToken")
-
-if [ "$LOGIN_CODE" = "200" ] && [ -n "$AUTH_TOKEN" ]; then
-    echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] Acquired valid Bearer JWT for security fuzzing."
+if [ -n "$AUTH_TOKEN" ]; then
+    echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] Loaded AUTH_TOKEN Bearer JWT for security fuzzing."
 else
-    echo -e "  [${CLR_YELLOW}WARN${CLR_RESET}] Could not mint JWT from $GATEWAY_HOST_URL (HTTP $LOGIN_CODE). Proceeding unauthenticated."
-    AUTH_TOKEN=""
+    echo -e "  [${CLR_YELLOW}WARN${CLR_RESET}] AUTH_TOKEN not set (Social SSO JWT). Proceeding unauthenticated."
 fi
 
 # Build ZAP Command Options

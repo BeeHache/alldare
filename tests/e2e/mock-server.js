@@ -27,11 +27,11 @@ const server = http.createServer((req, res) => {
 </head>
 <body style="margin: 0; padding: 20px; font-family: sans-serif;">
   <h1>Sign In</h1>
-  <form method="POST" action="/api/v1/auth/login">
-    <label>Username <input type="text" name="username" /></label>
-    <label>Password <input type="password" name="password" /></label>
-    <button type="submit">Log In</button>
-  </form>
+  <p>Continue with Single Sign-On (no password required):</p>
+  <nav aria-label="Social Sign-On">
+    <a href="/oauth2/authorization/google">Continue with Google</a>
+    <a href="/oauth2/authorization/github">Continue with GitHub</a>
+  </nav>
 </body>
 </html>`);
   }
