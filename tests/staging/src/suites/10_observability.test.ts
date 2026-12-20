@@ -85,9 +85,16 @@ describe.skipIf(!coreDroplet)(
       const adminChecks = adminDroplet
         ? [
             `ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 root@${adminDroplet.privateIp} '`,
-            `echo "ADMIN_DO_AGENT=$(systemctl is-active do-agent)";`,
-            `printf "PROM_TARGETS=";`,
-            `docker exec alldare-prometheus-staging wget -qO- http://127.0.0.1:9090/api/v1/targets`,
+            `agent_state="inactive"; targets="{}";`,
+            // Wait up to 90s for do-agent and slower Spring Boot targets (e.g. alldare-admin ~62s boot) after fresh spin-up
+            `for attempt in $(seq 1 18); do`,
+            `agent_state=$(systemctl is-active do-agent || true);`,
+            `targets=$(docker exec alldare-prometheus-staging wget -qO- http://127.0.0.1:9090/api/v1/targets || echo "{}");`,
+            `if [ "$agent_state" = "active" ] && printf "%s" "$targets" | grep -q "\"activeTargets\"" && ! printf "%s" "$targets" | grep -q "\"health\":\"down\""; then break; fi;`,
+            `[ "$attempt" -lt 18 ] && sleep 5;`,
+            `done;`,
+            `echo "ADMIN_DO_AGENT=$agent_state";`,
+            `printf "PROM_TARGETS=%s\\n" "$targets"`,
             `'`,
           ].join(' ')
         : 'true';
@@ -115,7 +122,7 @@ describe.skipIf(!coreDroplet)(
           `root@${coreDroplet!.publicIp}`,
           combinedRemoteScript,
         ],
-        { encoding: 'utf8', timeout: 40000 }
+        { encoding: 'utf8', timeout: 115000 }
       );
 
       for (const line of raw.split('\n')) {
@@ -133,7 +140,7 @@ describe.skipIf(!coreDroplet)(
           prometheusTargetsPayload = trimmed.slice('PROM_TARGETS='.length);
         }
       }
-    }, 45000);
+    }, 120000);
 
     it('Core staging droplet has DigitalOcean monitoring feature enabled and do-agent active', () => {
       expect(coreDroplet).not.toBeNull();
