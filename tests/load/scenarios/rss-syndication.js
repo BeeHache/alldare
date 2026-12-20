@@ -5,7 +5,7 @@ import { getTargetConfig, discoverOrSeedShow, logUnexpectedResponse } from '../l
 import { rssThresholds } from '../lib/thresholds.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
-http.setResponseCallback(http.expectedStatuses(200, 404));
+http.setResponseCallback(http.expectedStatuses(200));
 
 export const options = {
   insecureSkipTLSVerify: true,
@@ -35,10 +35,10 @@ export default function (data) {
   });
 
   check(res, {
-    'Status is 200 or 404': (r) => r.status === 200 || r.status === 404,
+    'Status is 200': (r) => r.status === 200,
     'No 5xx server error': (r) => r.status < 500,
   });
-  logUnexpectedResponse(res, 'rss-syndication', [200, 404]);
+  logUnexpectedResponse(res, 'rss-syndication', [200]);
 
   sleep(0.1 + Math.random() * 0.2);
 }

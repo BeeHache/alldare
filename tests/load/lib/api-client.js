@@ -347,9 +347,21 @@ export function discoverOrSeedShow(config) {
   let mediaUrl =
     __ENV.PODCAST_BENCHMARK_MEDIA_URL ||
     'https://alldare-media-staging.nyc3.digitaloceanspaces.com/public/load-benchmark.mp3';
-  let fileSizeBytes = SAMPLE_MP3_BYTES ? SAMPLE_MP3_BYTES.byteLength : 262144;
 
-  if (SAMPLE_MP3_BYTES && !__ENV.PODCAST_BENCHMARK_MEDIA_URL) {
+  // Ensure the seeded MP3 is large enough (default 2 MiB) so Range: bytes=0-131071 returns full 128 KiB chunks
+  const targetBytes = Number(__ENV.PODCAST_BENCHMARK_MIN_BYTES || 2 * 1024 * 1024);
+  let uploadBytes = SAMPLE_MP3_BYTES;
+  if (SAMPLE_MP3_BYTES && SAMPLE_MP3_BYTES.byteLength > 0 && SAMPLE_MP3_BYTES.byteLength < targetBytes) {
+    const src = new Uint8Array(SAMPLE_MP3_BYTES);
+    const padded = new Uint8Array(targetBytes);
+    for (let offset = 0; offset < targetBytes; offset += src.length) {
+      padded.set(src.subarray(0, Math.min(src.length, targetBytes - offset)), offset);
+    }
+    uploadBytes = padded.buffer;
+  }
+  let fileSizeBytes = uploadBytes ? uploadBytes.byteLength : targetBytes;
+
+  if (uploadBytes && !__ENV.PODCAST_BENCHMARK_MEDIA_URL) {
     const presignRes = requestWithRetry(
       () =>
         http.get(`${authConfig.apiUrl}/api/v1/storage/presigned-url?contentType=audio/mpeg`, {
@@ -362,7 +374,7 @@ export function discoverOrSeedShow(config) {
       try {
         const presign = JSON.parse(presignRes.body);
         if (presign.uploadUrl) {
-          const putRes = http.put(presign.uploadUrl, SAMPLE_MP3_BYTES, {
+          const putRes = http.put(presign.uploadUrl, uploadBytes, {
             headers: { 'Content-Type': 'audio/mpeg' },
             tags: { type: 'setup_seed', expected_failure: 'false' },
           });
