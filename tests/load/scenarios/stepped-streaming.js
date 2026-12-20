@@ -69,8 +69,17 @@ export default function (data) {
         return ct.includes('audio') || ct.includes('octet-stream');
       },
       'Stream returns non-empty payload': (r) => {
-        const cl = Number(r.headers['Content-Length'] || r.headers['content-length'] || 0);
-        return cl > 0;
+        const rawCl = r.headers['Content-Length'] ?? r.headers['content-length'];
+        if (rawCl !== undefined && rawCl !== '') {
+          return Number(rawCl) > 0;
+        }
+        if (typeof r.body === 'string') {
+          return r.body.length > 0;
+        }
+        if (r.body && r.body.byteLength !== undefined) {
+          return r.body.byteLength > 0;
+        }
+        return false;
       },
     });
     logUnexpectedResponse(streamRes, 'podcast-stream', [200, 206]);
