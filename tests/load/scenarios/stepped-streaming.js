@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
-import { getTargetConfig, discoverOrSeedShow, logUnexpectedResponse } from '../lib/api-client.js';
+import { getTargetConfig, discoverOrSeedShow, logUnexpectedResponse, buildVuHeaders, scaleVus } from '../lib/api-client.js';
 import { standardThresholds } from '../lib/thresholds.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
@@ -15,11 +15,11 @@ export const options = {
       executor: 'ramping-vus',
       startVUs: 0,
       stages: [
-        { duration: '30s', target: 50 },  // Warm-up to 50 VUs
-        { duration: '1m', target: 250 },  // Ramp to 250 VUs
-        { duration: '2m', target: 250 },  // Sustain 250 VUs
-        { duration: '1m', target: 500 },  // Spike to 500 VUs
-        { duration: '2m', target: 500 },  // Sustain 500 VUs
+        { duration: '30s', target: scaleVus(50) },  // Warm-up
+        { duration: '1m', target: scaleVus(250) },  // Ramp
+        { duration: '2m', target: scaleVus(250) },  // Sustain
+        { duration: '1m', target: scaleVus(500) },  // Spike
+        { duration: '2m', target: scaleVus(500) },  // Sustain
         { duration: '30s', target: 0 },   // Cool-down
       ],
       gracefulRampDown: '15s',
@@ -38,12 +38,12 @@ export function setup() {
 
 export default function (data) {
   const { config, showData } = data;
-  const { headers } = config;
+  const reqHeaders = buildVuHeaders(config.headers);
 
   // 40% Show Metadata / RSS Feed, 60% Audio Stream (Range: bytes=0-131071)
   if (Math.random() < 0.4 || !showData.streamUrl) {
     const rssRes = http.get(showData.rssUrl, {
-      headers,
+      headers: reqHeaders,
       tags: { type: 'metadata', expected_failure: 'false' },
     });
 
@@ -53,7 +53,7 @@ export default function (data) {
     });
     logUnexpectedResponse(rssRes, 'rss-feed', [200]);
   } else {
-    const streamHeaders = Object.assign({}, headers, {
+    const streamHeaders = Object.assign({}, reqHeaders, {
       'Range': 'bytes=0-131071', // Request initial 128KB chunk
     });
 

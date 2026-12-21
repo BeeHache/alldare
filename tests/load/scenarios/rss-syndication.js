@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
-import { getTargetConfig, discoverOrSeedShow, logUnexpectedResponse } from '../lib/api-client.js';
+import { getTargetConfig, discoverOrSeedShow, logUnexpectedResponse, scaleVus } from '../lib/api-client.js';
 import { rssThresholds } from '../lib/thresholds.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
@@ -12,7 +12,7 @@ export const options = {
   scenarios: {
     rss_syndication_load: {
       executor: 'constant-vus',
-      vus: 100,
+      vus: scaleVus(100),
       duration: '2m',
     },
   },

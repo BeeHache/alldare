@@ -2,8 +2,9 @@
 # ==============================================================================
 # Alldare Platform — Ephemeral Staging k6 Load Testing Orchestrator
 #
-# Generates high-volume load against the DigitalOcean Staging environment from an
-# ephemeral droplet within the same datacenter (nyc3) and VPC (alldare-vpc-nyc3).
+# Generates high-volume load against the DigitalOcean Staging environment from
+# one ephemeral droplet (single-region VPC/direct or cloudflare) or multiple
+# ephemeral droplets across regions (--target cloudflare --regions ...).
 # ==============================================================================
 
 set -Eeuo pipefail
@@ -39,18 +40,26 @@ log_error() { echo -e "${CLR_RED}✖${CLR_RESET} $*" >&2; }
 
 # Defaults
 TARGET_MODE="direct"                # direct (VPC Private IP), cloudflare (Edge CDN), or local
-SCENARIO="stepped-streaming"        # stepped-streaming, rss-syndication, rate-limit-burst, social-feed-mixed
+SCENARIO="stepped-streaming"        # stepped-streaming, rss-syndication, rate-limit-burst, social-feed-mixed, all
 GEN_SIZE="${LOAD_GEN_SIZE:-s-2vcpu-4gb}"
 GEN_IMAGE="${LOAD_GEN_IMAGE:-ubuntu-24-04-x64}"
 DO_REGION="${DO_REGION:-nyc3}"
+REGIONS_CSV=""
 DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
 STAGING_TAG="${STAGING_TAG:-alldare-staging}"
 STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.alldare.online}"
 STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.alldare.online}"
+SIMULATE_DISTINCT_LISTENERS=false
+VU_SCALE_OVERRIDE=""
 DRY_RUN=false
-GEN_DROPLET_ID=""
-GEN_DROPLET_NAME=""
+
+GEN_DROPLET_IDS=()
+GEN_DROPLET_NAMES=()
+GEN_PUBLIC_IPS=()
+GEN_PRIVATE_IPS=()
+GEN_REGIONS=()
 RESOURCE_SAMPLER_PID=""
+GEN_SAMPLER_PIDS=()
 
 show_help() {
   echo -e "${CLR_BOLD}Alldare Platform — Ephemeral Staging k6 Load Testing Orchestrator${CLR_RESET}
@@ -59,14 +68,20 @@ ${CLR_BOLD}Usage:${CLR_RESET}
   ./run-staging-load-test.sh [options]
 
 ${CLR_BOLD}Options:${CLR_RESET}
-  --target <mode>       Target mode: 'direct' (default: private VPC IP inside ${DO_VPC_NAME}),
-                        'cloudflare' (via Cloudflare edge), or 'local' (local Docker)
-  --scenario <name>     k6 scenario: 'stepped-streaming' (default), 'all',
-                        'rss-syndication', 'rate-limit-burst', or 'social-feed-mixed'
-  --size <slug>         Generator droplet size (default: ${GEN_SIZE})
-  --region <region>     DigitalOcean datacenter region (default: ${DO_REGION})
-  --dry-run             Print orchestration steps without provisioning cloud resources
-  --help, -h            Show this help screen
+  --target <mode>        Target mode: 'direct' (default: private VPC IP inside ${DO_VPC_NAME}),
+                         'cloudflare' (via Cloudflare edge), or 'local' (local Docker)
+  --scenario <name>      k6 scenario: 'stepped-streaming' (default), 'all',
+                         'rss-syndication', 'rate-limit-burst', or 'social-feed-mixed'
+  --size <slug>          Generator droplet size (default: ${GEN_SIZE})
+  --region <region>      Single generator datacenter region (default: ${DO_REGION})
+  --regions <csv>        Comma-separated generator regions for multi-region cloudflare tests
+                         (e.g. 'nyc3,sfo3,lon1,fra1'). Requires --target cloudflare for >1 region.
+  --distinct-listeners   Give each VU a unique User-Agent so edge telemetry dedupe treats VUs
+                         as distinct listeners instead of sharing one bucket per IP/UA.
+  --vu-scale <num>       Multiplier applied to VU counts on each generator (default: 1/N when
+                         using N>1 regions so total VUs stay unchanged; 1.0 for single region).
+  --dry-run              Print orchestration steps without provisioning cloud resources
+  --help, -h             Show this help screen
 "
 }
 
@@ -89,6 +104,18 @@ while [[ $# -gt 0 ]]; do
       DO_REGION="$2"
       shift 2
       ;;
+    --regions)
+      REGIONS_CSV="$2"
+      shift 2
+      ;;
+    --distinct-listeners)
+      SIMULATE_DISTINCT_LISTENERS=true
+      shift
+      ;;
+    --vu-scale)
+      VU_SCALE_OVERRIDE="$2"
+      shift 2
+      ;;
     --dry-run)
       DRY_RUN=true
       shift
@@ -104,6 +131,50 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+# Resolve & deduplicate generator regions
+if [[ -n "$REGIONS_CSV" ]]; then
+  IFS=',' read -r -a RAW_REGIONS <<< "$REGIONS_CSV"
+  for r in "${RAW_REGIONS[@]}"; do
+    trimmed="${r//[[:space:]]/}"
+    [[ -z "$trimmed" ]] && continue
+    duplicate=false
+    for existing in "${GEN_REGIONS[@]:-}"; do
+      if [[ "$existing" == "$trimmed" ]]; then
+        duplicate=true
+        break
+      fi
+    done
+    if [[ "$duplicate" == "false" ]]; then
+      GEN_REGIONS+=("$trimmed")
+    fi
+  done
+else
+  GEN_REGIONS=("$DO_REGION")
+fi
+
+NUM_REGIONS=${#GEN_REGIONS[@]}
+if [[ "$NUM_REGIONS" -eq 0 ]]; then
+  log_error "At least one generator region must be specified."
+  exit 1
+fi
+
+if [[ "$TARGET_MODE" == "direct" && ( "$NUM_REGIONS" -gt 1 || "${GEN_REGIONS[0]}" != "$DO_REGION" ) ]]; then
+  log_error "--regions with multiple or non-VPC regions requires '--target cloudflare' (VPC '${DO_VPC_NAME}' is only in '${DO_REGION}')."
+  exit 1
+fi
+
+if [[ -n "$VU_SCALE_OVERRIDE" ]]; then
+  if ! python3 -c "import sys; v=float(sys.argv[1]); assert v > 0" "$VU_SCALE_OVERRIDE" 2>/dev/null; then
+    log_error "--vu-scale must be a positive number (got '${VU_SCALE_OVERRIDE}')."
+    exit 1
+  fi
+  VU_SCALE="$VU_SCALE_OVERRIDE"
+elif [[ "$NUM_REGIONS" -gt 1 ]]; then
+  VU_SCALE=$(python3 -c "import sys; print(round(1.0 / int(sys.argv[1]), 4))" "$NUM_REGIONS")
+else
+  VU_SCALE="1"
+fi
 
 LOAD_TESTS_DIR="${ROOT_DIR}/tests/load"
 ALL_SCENARIOS=("rss-syndication" "rate-limit-burst" "social-feed-mixed" "stepped-streaming")
@@ -126,16 +197,31 @@ cleanup() {
     wait "${RESOURCE_SAMPLER_PID}" 2>/dev/null || true
     RESOURCE_SAMPLER_PID=""
   fi
-  if [[ -n "$GEN_DROPLET_ID" ]]; then
-    log_info "Cleaning up ephemeral load generator droplet (ID: ${GEN_DROPLET_ID})..."
-    doctl compute droplet delete "$GEN_DROPLET_ID" --force 2>/dev/null || true
-    log_success "Ephemeral load generator droplet destroyed."
-  fi
+  for spid in "${GEN_SAMPLER_PIDS[@]:-}"; do
+    [[ -z "$spid" ]] && continue
+    kill "$spid" 2>/dev/null || true
+    wait "$spid" 2>/dev/null || true
+  done
+  GEN_SAMPLER_PIDS=()
+
+  for idx in "${!GEN_DROPLET_IDS[@]}"; do
+    local did="${GEN_DROPLET_IDS[$idx]}"
+    local dname="${GEN_DROPLET_NAMES[$idx]:-$did}"
+    if [[ -n "$did" ]]; then
+      log_info "Cleaning up ephemeral load generator droplet '${dname}' (ID: ${did})..."
+      doctl compute droplet delete "$did" --force 2>/dev/null || true
+      log_success "Ephemeral load generator droplet '${dname}' destroyed."
+    fi
+  done
+  GEN_DROPLET_IDS=()
 }
 trap cleanup EXIT INT TERM
 
 # Build optional k6 environment flags (auth token & explicit fixture IDs)
-K6_ENV_ARGS=()
+K6_ENV_ARGS=(-e "VU_SCALE=${VU_SCALE}")
+if [[ "$SIMULATE_DISTINCT_LISTENERS" == "true" ]]; then
+  K6_ENV_ARGS+=(-e "SIMULATE_DISTINCT_LISTENERS=true")
+fi
 if [[ -n "${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A:-}}" ]]; then
   K6_ENV_ARGS+=(-e "AUTH_BEARER_TOKEN=${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A}}")
 fi
@@ -172,6 +258,7 @@ if [[ "$TARGET_MODE" == "local" ]]; then
       -e TARGET_HOST_HEADER="${LOCAL_HOST_HEADER}" \
       -e API_URL="${LOCAL_API_URL}" \
       -e API_HOST_HEADER="${API_HOST_HEADER:-api.alldare.local}" \
+      -e GENERATOR_REGION="local" \
       "${K6_ENV_ARGS[@]}" \
       grafana/k6:latest run "/tests/scenarios/${current_scenario}.js" || LOCAL_FAIL=true
     cp -f "${LOAD_TESTS_DIR}/reports/k6-report.html" "${LOAD_TESTS_DIR}/reports/${current_scenario}-report.html" 2>/dev/null || true
@@ -249,106 +336,166 @@ resolve_scenario_routing() {
 resolve_scenario_routing "${SCENARIOS_TO_RUN[0]}"
 log_info "Target Mode '${TARGET_MODE}': ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
 
-# Locate VPC UUID and SSH keys
+# Locate VPC UUID (for direct mode) and SSH keys
 VPC_UUID=""
 SSH_KEYS=""
 if [[ "$DRY_RUN" == "true" ]]; then
-  VPC_UUID="mock-vpc-uuid-alldare-vpc-nyc3"
+  [[ "$TARGET_MODE" == "direct" ]] && VPC_UUID="mock-vpc-uuid-alldare-vpc-nyc3"
   SSH_KEYS="12345678"
 else
-  VPC_UUID=$(doctl vpcs list --format ID,Name --no-header 2>/dev/null | awk -v vpc="$DO_VPC_NAME" '$2 == vpc {print $1}' | head -n 1 || true)
-  if [[ -z "$VPC_UUID" ]]; then
-    VPC_UUID=$(doctl vpcs list --format ID,Region,Default --no-header 2>/dev/null | awk -v r="$DO_REGION" '$2 == r && $3 == "true" {print $1}' | head -n 1 || true)
-  fi
-  if [[ -z "$VPC_UUID" ]]; then
-    log_error "Could not locate VPC '${DO_VPC_NAME}' in region '${DO_REGION}'."
-    exit 1
+  if [[ "$TARGET_MODE" == "direct" ]]; then
+    VPC_UUID=$(doctl vpcs list --format ID,Name --no-header 2>/dev/null | awk -v vpc="$DO_VPC_NAME" '$2 == vpc {print $1}' | head -n 1 || true)
+    if [[ -z "$VPC_UUID" ]]; then
+      VPC_UUID=$(doctl vpcs list --format ID,Region,Default --no-header 2>/dev/null | awk -v r="$DO_REGION" '$2 == r && $3 == "true" {print $1}' | head -n 1 || true)
+    fi
+    if [[ -z "$VPC_UUID" ]]; then
+      log_error "Could not locate VPC '${DO_VPC_NAME}' in region '${DO_REGION}'."
+      exit 1
+    fi
   fi
   SSH_KEYS=$(doctl compute ssh-key list --format ID --no-header 2>/dev/null | tr '\n' ',' | sed 's/,$//' || true)
   if [[ -z "$SSH_KEYS" ]]; then
-    log_error "No SSH keys registered in DigitalOcean account; required for keyless SSH onto generator droplet."
+    log_error "No SSH keys registered in DigitalOcean account; required for keyless SSH onto generator droplet(s)."
     exit 1
   fi
 fi
 
 TIMESTAMP=$(date +%s)
-GEN_DROPLET_NAME="alldare-load-gen-${TIMESTAMP}"
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare Platform — Ephemeral Staging k6 Load Test               ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-log_info "Generator Node:   ${GEN_DROPLET_NAME} (${GEN_SIZE}, ${GEN_IMAGE} in ${DO_REGION})"
-log_info "VPC Attachment:   ${DO_VPC_NAME} (${VPC_UUID})"
-log_info "Target Endpoint:  ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
-log_info "Selected Scenario:${SCENARIOS_TO_RUN[*]}"
+log_info "Generator Regions:  ${GEN_REGIONS[*]} (${NUM_REGIONS}x ${GEN_SIZE}, ${GEN_IMAGE})"
+log_info "VU Scale / Node:    ${VU_SCALE} (distinct listeners: ${SIMULATE_DISTINCT_LISTENERS})"
+if [[ -n "$VPC_UUID" ]]; then
+  log_info "VPC Attachment:     ${DO_VPC_NAME} (${VPC_UUID})"
+fi
+log_info "Target Endpoint:    ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
+log_info "Selected Scenarios: ${SCENARIOS_TO_RUN[*]}"
 echo -e "${CLR_CYAN}-------------------------------------------------------------------${CLR_RESET}\n"
 
 if [[ "$DRY_RUN" == "true" ]]; then
-  log_info "[DRY-RUN] Would provision generator droplet '${GEN_DROPLET_NAME}' with --vpc-uuid '${VPC_UUID}' --ssh-keys '${SSH_KEYS}'"
-  log_info "[DRY-RUN] Would verify intra-VPC HTTPS ingress on Droplet A (${CORE_PRIVATE_IP})"
+  for region in "${GEN_REGIONS[@]}"; do
+    dname="alldare-load-gen-${region}-${TIMESTAMP}"
+    if [[ -n "$VPC_UUID" ]]; then
+      log_info "[DRY-RUN] Would provision '${dname}' (${GEN_SIZE}, ${region}) with --vpc-uuid '${VPC_UUID}' --ssh-keys '${SSH_KEYS}'"
+    else
+      log_info "[DRY-RUN] Would provision '${dname}' (${GEN_SIZE}, ${region}, public internet) with --ssh-keys '${SSH_KEYS}'"
+    fi
+    log_info "[DRY-RUN] Would sample generator CPU/RAM/NIC -> tests/load/reports/gen-${region}-resources-${TIMESTAMP}.log"
+  done
+  if [[ "$NUM_REGIONS" -gt 1 && ( -z "${PODCAST_SHOW_SLUG:-}" || -z "${PODCAST_EPISODE_ID:-}" ) ]]; then
+    log_info "[DRY-RUN] Would seed shared podcast show/episode once via tests/load/lib/seed-show.js on primary generator (${GEN_REGIONS[0]})"
+  fi
   for s in "${SCENARIOS_TO_RUN[@]}"; do
     resolve_scenario_routing "$s"
-    log_info "[DRY-RUN] Would execute ${s}.js against ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
+    if [[ "$s" == "rate-limit-burst" && "$NUM_REGIONS" -gt 1 ]]; then
+      log_info "[DRY-RUN] Would execute ${s}.js on primary region ONLY (${GEN_REGIONS[0]}) -> ${TARGET_URL}"
+    else
+      log_info "[DRY-RUN] Would execute ${s}.js across [${GEN_REGIONS[*]}] (VU_SCALE=${VU_SCALE}) -> ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}"
+    fi
   done
-  log_info "[DRY-RUN] Would download reports to tests/load/reports/, inspect Droplet A container logs, and destroy droplet '${GEN_DROPLET_NAME}'"
+  log_info "[DRY-RUN] Would download reports, capture Droplet A logs, print aggregated summary, and destroy all ${NUM_REGIONS} generator droplet(s)"
   exit 0
 fi
 
-# Provision ephemeral generator droplet inside the same VPC with SSH keys
-log_info "Spinning up ephemeral generator droplet in ${DO_REGION} (${DO_VPC_NAME})..."
-CREATE_OUTPUT=$(doctl compute droplet create "$GEN_DROPLET_NAME" \
-  --region "$DO_REGION" \
-  --size "$GEN_SIZE" \
-  --image "$GEN_IMAGE" \
-  --vpc-uuid "$VPC_UUID" \
-  --enable-monitoring \
-  --ssh-keys "$SSH_KEYS" \
-  --tag-names "alldare-load-generator,ephemeral" \
-  --wait \
-  --format ID,PublicIPv4,PrivateIPv4 \
-  --no-header)
-
-GEN_DROPLET_ID=$(echo "$CREATE_OUTPUT" | awk '{print $1}')
-GEN_PUBLIC_IP=$(echo "$CREATE_OUTPUT" | awk '{print $2}')
-GEN_PRIVATE_IP=$(echo "$CREATE_OUTPUT" | awk '{print $3}')
-log_success "Generator droplet provisioned! ID: ${GEN_DROPLET_ID}, Public IP: ${GEN_PUBLIC_IP}, VPC IP: ${GEN_PRIVATE_IP}"
-
 SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes)
 
-# Ensure Droplet A UFW allows intra-VPC HTTP/HTTPS from generator private IP if UFW is active
-if [[ "$TARGET_MODE" == "direct" && -n "$CORE_PUBLIC_IP" && -n "$GEN_PRIVATE_IP" ]]; then
-  log_info "Ensuring Droplet A UFW permits intra-VPC ingress from ${GEN_PRIVATE_IP}..."
+# Provision ephemeral generator droplet(s)
+for region in "${GEN_REGIONS[@]}"; do
+  dname="alldare-load-gen-${region}-${TIMESTAMP}"
+  CREATE_ARGS=(
+    "$dname"
+    --region "$region"
+    --size "$GEN_SIZE"
+    --image "$GEN_IMAGE"
+    --enable-monitoring
+    --ssh-keys "$SSH_KEYS"
+    --tag-names "alldare-load-generator,ephemeral"
+    --wait
+    --format ID,PublicIPv4,PrivateIPv4
+    --no-header
+  )
+  if [[ -n "$VPC_UUID" ]]; then
+    CREATE_ARGS+=(--vpc-uuid "$VPC_UUID")
+    log_info "Spinning up ephemeral generator droplet '${dname}' in ${region} (${DO_VPC_NAME})..."
+  else
+    log_info "Spinning up ephemeral generator droplet '${dname}' in ${region} (public Cloudflare target)..."
+  fi
+
+  CREATE_OUTPUT=$(doctl compute droplet create "${CREATE_ARGS[@]}")
+  did=$(echo "$CREATE_OUTPUT" | awk '{print $1}')
+  pub_ip=$(echo "$CREATE_OUTPUT" | awk '{print $2}')
+  priv_ip=$(echo "$CREATE_OUTPUT" | awk '{print $3}')
+
+  GEN_DROPLET_IDS+=("$did")
+  GEN_DROPLET_NAMES+=("$dname")
+  GEN_PUBLIC_IPS+=("$pub_ip")
+  GEN_PRIVATE_IPS+=("$priv_ip")
+  log_success "Provisioned '${dname}'! ID: ${did}, Public IP: ${pub_ip}${priv_ip:+, VPC IP: ${priv_ip}}"
+done
+
+# Ensure Droplet A UFW allows intra-VPC HTTP/HTTPS from primary generator private IP if direct mode
+if [[ "$TARGET_MODE" == "direct" && -n "$CORE_PUBLIC_IP" && -n "${GEN_PRIVATE_IPS[0]:-}" ]]; then
+  log_info "Ensuring Droplet A UFW permits intra-VPC ingress from ${GEN_PRIVATE_IPS[0]}..."
   ssh "${SSH_OPTS[@]}" "root@${CORE_PUBLIC_IP}" \
-    "if command -v ufw >/dev/null 2>&1 && ufw status | grep -q 'Status: active'; then ufw allow proto tcp from ${GEN_PRIVATE_IP} to any port 80 comment 'Ephemeral k6 VPC HTTP' >/dev/null && ufw allow proto tcp from ${GEN_PRIVATE_IP} to any port 443 comment 'Ephemeral k6 VPC HTTPS' >/dev/null; fi" || true
+    "if command -v ufw >/dev/null 2>&1 && ufw status | grep -q 'Status: active'; then ufw allow proto tcp from ${GEN_PRIVATE_IPS[0]} to any port 80 comment 'Ephemeral k6 VPC HTTP' >/dev/null && ufw allow proto tcp from ${GEN_PRIVATE_IPS[0]} to any port 443 comment 'Ephemeral k6 VPC HTTPS' >/dev/null; fi" || true
 fi
 
-# Wait for SSH availability on generator droplet
-log_info "Waiting for SSH availability on ${GEN_PUBLIC_IP}..."
-MAX_RETRIES=30
-RETRY=0
-while ! ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "echo ready" &>/dev/null; do
-  RETRY=$((RETRY + 1))
-  if [[ $RETRY -ge $MAX_RETRIES ]]; then
-    log_error "Timed out waiting for SSH on generator droplet."
-    exit 1
-  fi
-  sleep 5
+# Wait for SSH, install Docker, and upload test harness (excluding local reports/)
+for idx in "${!GEN_PUBLIC_IPS[@]}"; do
+  pub_ip="${GEN_PUBLIC_IPS[$idx]}"
+  region="${GEN_REGIONS[$idx]}"
+  log_info "Waiting for SSH availability on ${region} (${pub_ip})..."
+  MAX_RETRIES=30
+  RETRY=0
+  while ! ssh "${SSH_OPTS[@]}" "root@${pub_ip}" "echo ready" &>/dev/null; do
+    RETRY=$((RETRY + 1))
+    if [[ $RETRY -ge $MAX_RETRIES ]]; then
+      log_error "Timed out waiting for SSH on generator droplet ${region} (${pub_ip})."
+      exit 1
+    fi
+    sleep 5
+  done
+  log_success "SSH connected to ${region} (${pub_ip})."
+
+  log_info "Ensuring Docker runtime is ready on ${region}..."
+  ssh "${SSH_OPTS[@]}" "root@${pub_ip}" \
+    "command -v docker >/dev/null 2>&1 || (export DEBIAN_FRONTEND=noninteractive && apt-get -o DPkg::Lock::Timeout=120 update -qq && apt-get -o DPkg::Lock::Timeout=120 install -y -qq docker.io >/dev/null)"
+
+  log_info "Transferring k6 test scripts to ${region}..."
+  ssh "${SSH_OPTS[@]}" "root@${pub_ip}" "rm -rf /root/load && mkdir -p /root/load/reports && chmod -R 777 /root/load/reports"
+  for item in scenarios lib fixtures package.json README.md; do
+    if [[ -e "${LOAD_TESTS_DIR}/${item}" ]]; then
+      scp "${SSH_OPTS[@]}" -r "${LOAD_TESTS_DIR}/${item}" "root@${pub_ip}:/root/load/" >/dev/null
+    fi
+  done
 done
-log_success "SSH connection established."
 
-# Ensure Docker runtime is installed on generator droplet
-log_info "Ensuring Docker runtime is ready on generator droplet..."
-ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
-  "command -v docker >/dev/null 2>&1 || (export DEBIAN_FRONTEND=noninteractive && apt-get -o DPkg::Lock::Timeout=120 update -qq && apt-get -o DPkg::Lock::Timeout=120 install -y -qq docker.io >/dev/null)"
-
-# Upload test scripts to generator droplet
-log_info "Transferring k6 test scripts to generator droplet..."
-ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports"
-scp "${SSH_OPTS[@]}" -r "${LOAD_TESTS_DIR}"/* "root@${GEN_PUBLIC_IP}:/root/load/"
-ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" "mkdir -p /root/load/reports && chmod -R 777 /root/load/reports"
-
-# Execute k6 load scenario(s) inside Docker on the single generator droplet
 mkdir -p "${LOAD_TESTS_DIR}/reports"
+
+# Seed a single shared podcast fixture when running across multiple regions
+if [[ "$NUM_REGIONS" -gt 1 && ( -z "${PODCAST_SHOW_SLUG:-}" || -z "${PODCAST_EPISODE_ID:-}" ) ]]; then
+  resolve_scenario_routing "stepped-streaming"
+  log_info "Seeding shared podcast show/episode once on primary generator (${GEN_REGIONS[0]})..."
+  SEED_ENV="-e TARGET_URL='${TARGET_URL}' -e API_URL='${API_URL}'"
+  if [[ -n "${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A:-}}" ]]; then
+    SEED_ENV+=" -e AUTH_BEARER_TOKEN='${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A}}'"
+  fi
+  SEED_OUT=$(ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IPS[0]}" \
+    "docker run --rm -i -v /root/load:/tests -w /tests ${SEED_ENV} grafana/k6:latest run --quiet /tests/lib/seed-show.js" 2>&1 || true)
+  PODCAST_SHOW_SLUG=$(echo "$SEED_OUT" | sed -n 's/.*SEEDED_SHOW_SLUG=\([^" ]*\).*/\1/p' | tail -n 1 || true)
+  PODCAST_SHOW_ID=$(echo "$SEED_OUT" | sed -n 's/.*SEEDED_SHOW_ID=\([^" ]*\).*/\1/p' | tail -n 1 || true)
+  PODCAST_EPISODE_ID=$(echo "$SEED_OUT" | sed -n 's/.*SEEDED_EPISODE_ID=\([^" ]*\).*/\1/p' | tail -n 1 || true)
+  if [[ -n "$PODCAST_SHOW_SLUG" && -n "$PODCAST_EPISODE_ID" ]]; then
+    log_success "Shared fixture ready: slug=${PODCAST_SHOW_SLUG}, episodeId=${PODCAST_EPISODE_ID}"
+  else
+    log_warn "Could not parse shared seeded fixture output; generators will seed/discover independently."
+    echo "$SEED_OUT" | tail -n 15
+  fi
+fi
+
+# Start Droplet A resource sampler
 RESOURCE_LOG_FILE="${LOAD_TESTS_DIR}/reports/droplet-a-resources-${TIMESTAMP}.log"
 if [[ -n "${CORE_PUBLIC_IP:-}" ]]; then
   log_info "Starting 15s Droplet A resource sampler (${CORE_PUBLIC_IP}) -> ${RESOURCE_LOG_FILE}..."
@@ -363,49 +510,127 @@ if [[ -n "${CORE_PUBLIC_IP:-}" ]]; then
   RESOURCE_SAMPLER_PID=$!
 fi
 
+# Start 10s resource sampler on every generator droplet
+for idx in "${!GEN_PUBLIC_IPS[@]}"; do
+  pub_ip="${GEN_PUBLIC_IPS[$idx]}"
+  region="${GEN_REGIONS[$idx]}"
+  glog="${LOAD_TESTS_DIR}/reports/gen-${region}-resources-${TIMESTAMP}.log"
+  log_info "Starting 10s generator sampler (${region}, ${pub_ip}) -> ${glog}..."
+  (
+    while true; do
+      ssh "${SSH_OPTS[@]}" "root@${pub_ip}" \
+        "echo \"=== \$(date -Iseconds) ===\"; uptime; free -m; head -n 1 /proc/stat; grep -E 'eth0|eth1' /proc/net/dev || true" \
+        >> "$glog" 2>/dev/null || true
+      sleep 10
+    done
+  ) &
+  GEN_SAMPLER_PIDS+=("$!")
+done
+
+build_remote_env_flags() {
+  local region="$1"
+  local flags="-e TARGET_URL='${TARGET_URL}' -e API_URL='${API_URL}' -e GENERATOR_REGION='${region}' -e VU_SCALE='${VU_SCALE}'"
+  if [[ "$SIMULATE_DISTINCT_LISTENERS" == "true" ]]; then
+    flags+=" -e SIMULATE_DISTINCT_LISTENERS='true'"
+  fi
+  if [[ -n "$HOST_HEADER" ]]; then
+    flags+=" -e TARGET_HOST_HEADER='${HOST_HEADER}'"
+  fi
+  if [[ -n "$API_HOST_HEADER" ]]; then
+    flags+=" -e API_HOST_HEADER='${API_HOST_HEADER}'"
+  fi
+  if [[ -n "${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A:-}}" ]]; then
+    flags+=" -e AUTH_BEARER_TOKEN='${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A}}'"
+  fi
+  if [[ -n "${PODCAST_SHOW_SLUG:-}" ]]; then
+    flags+=" -e PODCAST_SHOW_SLUG='${PODCAST_SHOW_SLUG}'"
+  fi
+  if [[ -n "${PODCAST_SHOW_ID:-}" ]]; then
+    flags+=" -e PODCAST_SHOW_ID='${PODCAST_SHOW_ID}'"
+  fi
+  if [[ -n "${PODCAST_EPISODE_ID:-}" ]]; then
+    flags+=" -e PODCAST_EPISODE_ID='${PODCAST_EPISODE_ID}'"
+  fi
+  echo "$flags"
+}
+
 LOAD_START_TS=$(date +%s)
 TEST_FAILED=false
 FAILED_SCENARIOS=()
 
 for current_scenario in "${SCENARIOS_TO_RUN[@]}"; do
   resolve_scenario_routing "$current_scenario"
-  log_info "Executing k6 scenario: ${current_scenario}.js -> ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}..."
 
-  REMOTE_ENV_FLAGS="-e TARGET_URL='${TARGET_URL}' -e API_URL='${API_URL}'"
-  if [[ -n "$HOST_HEADER" ]]; then
-    REMOTE_ENV_FLAGS+=" -e TARGET_HOST_HEADER='${HOST_HEADER}'"
-  fi
-  if [[ -n "$API_HOST_HEADER" ]]; then
-    REMOTE_ENV_FLAGS+=" -e API_HOST_HEADER='${API_HOST_HEADER}'"
-  fi
-  if [[ -n "${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A:-}}" ]]; then
-    REMOTE_ENV_FLAGS+=" -e AUTH_BEARER_TOKEN='${AUTH_BEARER_TOKEN:-${STAGING_AUTH_TOKEN_A}}'"
-  fi
-  if [[ -n "${PODCAST_SHOW_SLUG:-}" ]]; then
-    REMOTE_ENV_FLAGS+=" -e PODCAST_SHOW_SLUG='${PODCAST_SHOW_SLUG}'"
-  fi
-  if [[ -n "${PODCAST_SHOW_ID:-}" ]]; then
-    REMOTE_ENV_FLAGS+=" -e PODCAST_SHOW_ID='${PODCAST_SHOW_ID}'"
-  fi
-  if [[ -n "${PODCAST_EPISODE_ID:-}" ]]; then
-    REMOTE_ENV_FLAGS+=" -e PODCAST_EPISODE_ID='${PODCAST_EPISODE_ID}'"
-  fi
+  if [[ "$NUM_REGIONS" -eq 1 || "$current_scenario" == "rate-limit-burst" ]]; then
+    # Single-IP execution (always pinned to primary generator for rate-limit-burst)
+    primary_ip="${GEN_PUBLIC_IPS[0]}"
+    primary_region="${GEN_REGIONS[0]}"
+    if [[ "$current_scenario" == "rate-limit-burst" && "$NUM_REGIONS" -gt 1 ]]; then
+      log_info "Executing ${current_scenario}.js on primary region ONLY (${primary_region}) to test per-IP throttling..."
+    else
+      log_info "Executing k6 scenario: ${current_scenario}.js -> ${TARGET_URL}${HOST_HEADER:+ (Host: ${HOST_HEADER})}..."
+    fi
+    REMOTE_ENV_FLAGS=$(build_remote_env_flags "$primary_region")
+    # Preserve full 100% burst rate on single-IP rate-limit-burst even in multi-region runs
+    if [[ "$current_scenario" == "rate-limit-burst" ]]; then
+      REMOTE_ENV_FLAGS+=" -e VU_SCALE='1'"
+    fi
+    if ! ssh "${SSH_OPTS[@]}" "root@${primary_ip}" \
+      "docker run --rm -i \
+        -v /root/load:/tests \
+        -w /tests \
+        ${REMOTE_ENV_FLAGS} \
+        grafana/k6:latest run /tests/scenarios/${current_scenario}.js"; then
+      TEST_FAILED=true
+      FAILED_SCENARIOS+=("$current_scenario")
+    fi
+    ssh "${SSH_OPTS[@]}" "root@${primary_ip}" \
+      "cp -f /root/load/reports/k6-report.html /root/load/reports/${current_scenario}-report.html 2>/dev/null || true; \
+       cp -f /root/load/reports/k6-metrics.json /root/load/reports/${current_scenario}-metrics.json 2>/dev/null || true"
+  else
+    log_info "Executing ${current_scenario}.js in parallel across [${GEN_REGIONS[*]}] (VU_SCALE=${VU_SCALE}, distinct=${SIMULATE_DISTINCT_LISTENERS})..."
+    SCEN_PIDS=()
+    SCEN_LOGS=()
+    for idx in "${!GEN_PUBLIC_IPS[@]}"; do
+      pub_ip="${GEN_PUBLIC_IPS[$idx]}"
+      region="${GEN_REGIONS[$idx]}"
+      out_log="${LOAD_TESTS_DIR}/reports/${current_scenario}-${region}-stdout-${TIMESTAMP}.log"
+      REMOTE_ENV_FLAGS=$(build_remote_env_flags "$region")
+      (
+        rc=0
+        ssh "${SSH_OPTS[@]}" "root@${pub_ip}" \
+          "docker run --rm -i \
+            -v /root/load:/tests \
+            -w /tests \
+            ${REMOTE_ENV_FLAGS} \
+            grafana/k6:latest run /tests/scenarios/${current_scenario}.js" > "$out_log" 2>&1 || rc=$?
+        ssh "${SSH_OPTS[@]}" "root@${pub_ip}" \
+          "cp -f /root/load/reports/k6-report.html /root/load/reports/${current_scenario}-${region}-report.html 2>/dev/null || true; \
+           cp -f /root/load/reports/k6-metrics.json /root/load/reports/${current_scenario}-${region}-metrics.json 2>/dev/null || true" || true
+        exit "$rc"
+      ) &
+      SCEN_PIDS+=("$!")
+      SCEN_LOGS+=("$out_log")
+    done
 
-  if ! ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
-    "docker run --rm -i \
-      -v /root/load:/tests \
-      -w /tests \
-      ${REMOTE_ENV_FLAGS} \
-      grafana/k6:latest run /tests/scenarios/${current_scenario}.js"; then
-    TEST_FAILED=true
-    FAILED_SCENARIOS+=("$current_scenario")
+    SCEN_ANY_FAIL=false
+    for idx in "${!SCEN_PIDS[@]}"; do
+      region="${GEN_REGIONS[$idx]}"
+      if wait "${SCEN_PIDS[$idx]}"; then
+        log_success "Scenario '${current_scenario}' finished cleanly on ${region}."
+      else
+        log_warn "Scenario '${current_scenario}' failed thresholds/execution on ${region} (log: ${SCEN_LOGS[$idx]})."
+        SCEN_ANY_FAIL=true
+      fi
+    done
+    if [[ "$SCEN_ANY_FAIL" == "true" ]]; then
+      TEST_FAILED=true
+      FAILED_SCENARIOS+=("$current_scenario")
+    fi
   fi
-
-  ssh "${SSH_OPTS[@]}" "root@${GEN_PUBLIC_IP}" \
-    "cp -f /root/load/reports/k6-report.html /root/load/reports/${current_scenario}-report.html 2>/dev/null || true; \
-     cp -f /root/load/reports/k6-metrics.json /root/load/reports/${current_scenario}-metrics.json 2>/dev/null || true"
 done
 
+# Stop resource samplers
 if [[ -n "${RESOURCE_SAMPLER_PID:-}" ]]; then
   kill "${RESOURCE_SAMPLER_PID}" 2>/dev/null || true
   wait "${RESOURCE_SAMPLER_PID}" 2>/dev/null || true
@@ -414,14 +639,123 @@ if [[ -n "${RESOURCE_SAMPLER_PID:-}" ]]; then
     log_success "Saved Droplet A resource samples to: ${RESOURCE_LOG_FILE}"
   fi
 fi
+for spid in "${GEN_SAMPLER_PIDS[@]:-}"; do
+  [[ -z "$spid" ]] && continue
+  kill "$spid" 2>/dev/null || true
+  wait "$spid" 2>/dev/null || true
+done
+GEN_SAMPLER_PIDS=()
 
 # Download test reports back to local machine
-mkdir -p "${LOAD_TESTS_DIR}/reports"
 log_info "Downloading performance reports to tests/load/reports/..."
-scp "${SSH_OPTS[@]}" -r "root@${GEN_PUBLIC_IP}:/root/load/reports/*" "${LOAD_TESTS_DIR}/reports/" 2>/dev/null || true
+for idx in "${!GEN_PUBLIC_IPS[@]}"; do
+  pub_ip="${GEN_PUBLIC_IPS[$idx]}"
+  scp "${SSH_OPTS[@]}" -r "root@${pub_ip}:/root/load/reports/*" "${LOAD_TESTS_DIR}/reports/" 2>/dev/null || true
+done
+log_success "Reports downloaded to: ${LOAD_TESTS_DIR}/reports/"
 
-if [[ -f "${LOAD_TESTS_DIR}/reports/k6-report.html" ]]; then
-  log_success "Reports downloaded to: ${LOAD_TESTS_DIR}/reports/"
+# Print aggregated multi-region & generator-resource summary
+if command -v python3 >/dev/null 2>&1; then
+  echo -e "\n${CLR_CYAN}${CLR_BOLD}=== Multi-Region & Generator Summary ===${CLR_RESET}"
+  python3 - "${LOAD_TESTS_DIR}/reports" "${TIMESTAMP}" "${GEN_REGIONS[*]}" "${SCENARIOS_TO_RUN[*]}" <<'PY_EOF'
+import json, os, re, sys
+from datetime import datetime
+
+reports_dir, ts, regions_s, scenarios_s = sys.argv[1:5]
+regions = [r for r in regions_s.split() if r]
+scenarios = [s for s in scenarios_s.split() if s]
+
+def load_metrics(path):
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh).get("metrics", {})
+
+for scen in scenarios:
+    entries = []
+    if len(regions) == 1 or scen == "rate-limit-burst":
+        m = load_metrics(os.path.join(reports_dir, f"{scen}-metrics.json"))
+        if m:
+            entries.append((regions[0], m))
+    else:
+        for r in regions:
+            m = load_metrics(os.path.join(reports_dir, f"{scen}-{r}-metrics.json"))
+            if m:
+                entries.append((r, m))
+    if not entries:
+        continue
+    print(f"\n[{scen}]")
+    tot_reqs = tot_rate = tot_bytes = tot_bps = tot_fail = tot_chk_pass = tot_chk_fail = 0
+    for r, m in entries:
+        reqs = m.get("http_reqs", {}).get("values", {})
+        rcnt = int(reqs.get("count", 0))
+        rrate = float(reqs.get("rate", 0.0))
+        dr = m.get("data_received", {}).get("values", {})
+        bcnt = float(dr.get("count", 0.0))
+        bps = float(dr.get("rate", 0.0))
+        fl = int(m.get("http_req_failed", {}).get("values", {}).get("passes", 0))
+        chk = m.get("checks", {}).get("values", {})
+        cp = int(chk.get("passes", 0))
+        cf = int(chk.get("fails", 0))
+        tot_reqs += rcnt; tot_rate += rrate; tot_bytes += bcnt; tot_bps += bps
+        tot_fail += fl; tot_chk_pass += cp; tot_chk_fail += cf
+        meta = m.get("http_req_duration{type:metadata}", {}).get("values", {})
+        strm = m.get("http_req_duration{type:stream}", {}).get("values", {})
+        parts = [f"  {r:6s} reqs={rcnt:7d} ({rrate:6.1f}/s) data={bcnt/1e9:5.2f}GB ({bps/1e6:5.2f}MB/s) fail={fl}"]
+        if meta:
+            parts.append(f"meta(med={meta.get('med',0):.1f}ms p95={meta.get('p(95)',0):.1f}ms)")
+        if strm:
+            parts.append(f"stream(med={strm.get('med',0):.1f}ms p95={strm.get('p(95)',0):.1f}ms)")
+        print(" ".join(parts))
+    if len(entries) > 1:
+        chk_tot = tot_chk_pass + tot_chk_fail
+        chk_pct = (100.0 * tot_chk_pass / chk_tot) if chk_tot else 100.0
+        print(f"  TOTAL  reqs={tot_reqs:7d} ({tot_rate:6.1f}/s) data={tot_bytes/1e9:5.2f}GB ({tot_bps/1e6:5.2f}MB/s) fail={tot_fail} checks={chk_pct:.2f}%")
+
+print("\n[Generator Resources]")
+for r in regions:
+    gpath = os.path.join(reports_dir, f"gen-{r}-resources-{ts}.log")
+    if not os.path.exists(gpath):
+        continue
+    raw = open(gpath, encoding="utf-8", errors="ignore").read()
+    blocks = re.split(r"=== ([^=]+) ===", raw)
+    prev_cpu = None
+    prev_net = None
+    prev_t = None
+    max_cpu = 0.0
+    max_rx_mbps = 0.0
+    max_tx_mbps = 0.0
+    loads = [float(x) for x in re.findall(r"load average:\s*([0-9.]+)", raw)]
+    for i in range(1, len(blocks) - 1, 2):
+        ts_str = blocks[i].strip()
+        body = blocks[i + 1]
+        try:
+            t = datetime.fromisoformat(ts_str).timestamp()
+        except ValueError:
+            continue
+        cm = re.search(r"^cpu\s+([0-9 ]+)", body, re.M)
+        if cm:
+            vals = [int(x) for x in cm.group(1).split()]
+            idle = vals[3] + (vals[4] if len(vals) > 4 else 0)
+            total = sum(vals)
+            if prev_cpu:
+                dt = total - prev_cpu[1]
+                if dt > 0:
+                    max_cpu = max(max_cpu, 100.0 * (1.0 - (idle - prev_cpu[0]) / dt))
+            prev_cpu = (idle, total)
+        rx_sum = tx_sum = 0
+        for nm in re.finditer(r"^\s*eth[01]:\s*(\d+)(?:\s+\d+){7}\s+(\d+)", body, re.M):
+            rx_sum += int(nm.group(1))
+            tx_sum += int(nm.group(2))
+        if prev_net and prev_t and t > prev_t:
+            dt = t - prev_t
+            max_rx_mbps = max(max_rx_mbps, ((rx_sum - prev_net[0]) * 8) / (dt * 1e6))
+            max_tx_mbps = max(max_tx_mbps, ((tx_sum - prev_net[1]) * 8) / (dt * 1e6))
+        prev_net = (rx_sum, tx_sum)
+        prev_t = t
+    max_load = max(loads) if loads else 0.0
+    print(f"  {r:6s} peak_cpu={max_cpu:5.1f}%  peak_load1={max_load:4.2f}  peak_rx={max_rx_mbps:6.1f}Mbps  peak_tx={max_tx_mbps:5.1f}Mbps")
+PY_EOF
 fi
 
 # Capture Droplet A container logs before any droplet teardown so 5xx/latency anomalies can be diagnosed
