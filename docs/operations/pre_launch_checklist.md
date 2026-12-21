@@ -39,10 +39,11 @@
 - [x] **Rate Limiting & Brute-Force Throttling** *(Completed)*
   - **Description:** Prevent credential stuffing and API abuse.
   - **Action:** Enforce OpenResty `limit_req_zone` per client IP:
-    - `/api/v1/auth/login`: 5 req/min burst=10.
-    - `/api/v1/auth/register`: 3 req/min burst=5.
+    - `/api/v1/auth/phone/request`: 3 req/min burst=3.
+    - `/api/v1/auth/phone/verify`: 5 req/min burst=5.
     - `/api/v1/posts` (write): 30 req/min burst=10.
     - General read endpoints: 120 req/min burst=30.
+    - *(Legacy `/api/v1/auth/login` and `/api/v1/auth/register` routes and zones were removed in Option B: `alldare-gateway#33`, `alldare-api#18`, `alldare-infrastructure#56`.)*
   - **Status:** Implemented in `alldare-gateway/nginx.conf` and `conf.d/gateway.conf`. Verified via `scripts/test-rate-limits.sh` (9/9 assertions) and `scripts/test-rate-limits.py` (3/3 scenarios) (PR BeeHache/alldare-gateway#3, BeeHache/alldare#8).
 
 - [x] **Strict Ingress CORS & CSP Whitelisting** *(Completed)*
@@ -99,7 +100,7 @@
   - **Description:** Run full baseline and active penetration scans against public gateway domain (`https://alldare.online`).
   - **Criteria:** Zero HIGH or CRITICAL findings. All MEDIUM findings triaged with documented rationale.
   - **Action:**
-    - Upgraded `scripts/security-scan-phase0.sh` to auto-detect the OpenResty gateway container (`alldare-gateway-local`), mint Bearer JWT tokens via `/api/v1/auth/login`, and execute both the OpenAPI contract-driven scan (`zap-api-scan.py`) against `alldare-mobile/api-contract.yaml` and the Ingress baseline scan (`zap-baseline.py`).
+    - Upgraded `scripts/security-scan-phase0.sh` to auto-detect the OpenResty gateway container (`alldare-gateway-local`), load an optional `AUTH_TOKEN` Bearer JWT (legacy `/api/v1/auth/login` was removed; proceeds unauthenticated if unset), and execute both the OpenAPI contract-driven scan (`zap-api-scan.py`) against `alldare-mobile/api-contract.yaml` and the Ingress baseline scan (`zap-baseline.py`).
     - Configured `.zap/rules.tsv` security suppression matrix: strict failure gates (`FAIL`) on SQL injection (40018), XSS (40012, 40014, 40026), RFI/LFI (40019, 40020), command injection (90019, 90020), and open redirects (40028). Triaged informational/medium warnings (CSP fallbacks, sub-resource integrity, non-storable content, and rate-limited 429 endpoints) with documented rationale.
     - Verified zero HIGH and zero CRITICAL findings across all 57 imported API endpoints and OpenResty edge ingress.
     - Integrated OWASP ZAP DAST scan into the automated CI smoke suite `scripts/smoke-test-phase0.sh`.
@@ -180,4 +181,31 @@
     - Published Master Audit Trail Storage & Retention Strategy (`alldare-infrastructure/monitoring/audit_trail_strategy.md`) establishing forensic event taxonomy, log immutability, and zero-knowledge privacy rules.
     - Authored automated verification test suite `scripts/test-audit-trail-retention.sh` validating Loki retention parameters, compactor state, Vector tags, and host logrotate directives.
   - **Status:** Verified via `scripts/test-audit-trail-retention.sh` and integrated into `scripts/smoke-test-phase0.sh` (PR BeeHache/alldare-infrastructure#11).
+
+---
+
+## 6. Launch-Day Production Verification (Phase 0)
+
+> [!NOTE]
+> Complete these operational checks when promoting Phase 0 to live production via [production_cloud_provisioning_runbook.md](./production_cloud_provisioning_runbook.md).
+
+- [ ] **Deploy Cloudflare Podcast Edge Worker to Production**
+  - Run `wrangler deploy --env production` in `alldare-infrastructure/cloudflare/podcast-stream-worker/` so production receives the latest stream prefetch, manifest error handling, edge RSS/Atom caching (`/podcasts/shows/*`), and telemetry dedupe/timeout (`alldare-infrastructure#59`).
+  - Confirm `EDGE_WORKER_HMAC_SECRET` matches `alldare-podcasts` and verify both `/podcasts/stream/*` and `/podcasts/shows/*` routes are active on `podcasts.alldare.online` and `api.alldare.online`.
+- [ ] **Rotate Managed PostgreSQL `doadmin` Password**
+  - Rotate the DigitalOcean Managed PostgreSQL `doadmin` credential (previously logged in plaintext by `postgres-exporter` before `alldare-infrastructure#57`) and confirm `postgres-exporter` scrapes cleanly without `--auto-discover-databases`.
+- [ ] **Production Secrets, Keys & Edge TLS**
+  - Confirm production uses a freshly generated 4096-bit RSA JWT keypair (`generate-prod-keys.sh`), live OAuth/Twilio/Spaces/Stripe credentials, and Cloudflare `Full (Strict)` SSL. Verify zero mock services or dev keys exist in production.
+- [ ] **Live Production Smoke Verification**
+  - Verify `https://api.alldare.online/health`, `https://publisher.alldare.online`, and a public podcast RSS/Atom feed on `https://podcasts.alldare.online`.
+  - Confirm RSS enclosure URLs point to `https://podcasts.alldare.online/podcasts/stream/...` and repeated feed polls return `X-Alldare-Feed-Cache: HIT`.
+  - Confirm `alldare-podcasts` runs with `open-in-view: false` and `JOIN FETCH e.show` (`alldare-podcasts#24`, `alldare-podcasts#25`) with zero `LazyInitializationException` or `HikariPool` errors.
+- [ ] **Observability & Alerting Confirmation**
+  - Confirm all Droplet B Prometheus scrape targets report `UP` and Alertmanager Slack/Twilio test routing delivers as expected.
+
+### Staging Harness Follow-Ups (Non-Blocking for Production)
+- Replace Let's Encrypt on ephemeral `mock-oauth2-staging.alldare.online` with a Cloudflare Origin CA cert or persisted Caddy `/data` cert to avoid Let's Encrypt's 5-cert/168h rate limit.
+- Update the Tailscale Admin Console SSH ACL for `alldare-admin-staging-node` / `root` from `"check"` to `"accept"` so `run-staging-load-test.sh` can export Prometheus `query_range` metrics non-interactively.
+- Optionally size up or instrument the `k6` generator VM and vary listener IPs/User-Agents to benchmark past ~345 Mbps and model multi-listener telemetry volume.
+
 
