@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
-import { getTargetConfig, ensureAuthConfig, logUnexpectedResponse } from '../lib/api-client.js';
+import { getTargetConfig, ensureAuthConfig, logUnexpectedResponse, scaleVus } from '../lib/api-client.js';
 import { generateHtmlReport } from '../lib/html-reporter.js';
 
 // Treat 200, 201, 204, and 429 (expected edge write/read rate-limiting under burst) as valid non-5xx responses
@@ -14,9 +14,9 @@ export const options = {
       executor: 'ramping-vus',
       startVUs: 0,
       stages: [
-        { duration: '20s', target: 25 },
-        { duration: '40s', target: 100 },
-        { duration: '1m', target: 100 },
+        { duration: '20s', target: scaleVus(25) },
+        { duration: '40s', target: scaleVus(100) },
+        { duration: '1m', target: scaleVus(100) },
         { duration: '15s', target: 0 },
       ],
       gracefulRampDown: '10s',

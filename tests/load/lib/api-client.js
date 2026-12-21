@@ -49,6 +49,24 @@ function normalizeBearerToken(rawToken) {
   return trimmed;
 }
 
+export function buildVuHeaders(baseHeaders) {
+  if (__ENV.SIMULATE_DISTINCT_LISTENERS !== 'true') {
+    return baseHeaders;
+  }
+  const region = __ENV.GENERATOR_REGION || 'local';
+  return Object.assign({}, baseHeaders, {
+    'User-Agent': `Alldare-k6-VU-${region}-${__VU}/1.0`,
+  });
+}
+
+export function scaleVus(baseVus) {
+  const factor = Number(__ENV.VU_SCALE || '1');
+  if (!Number.isFinite(factor) || factor <= 0) {
+    return baseVus;
+  }
+  return Math.max(1, Math.round(baseVus * factor));
+}
+
 export function getTargetConfig() {
   const targetUrl = (__ENV.TARGET_URL || 'http://localhost:8080').replace(/\/$/, '');
   const hostHeader = __ENV.TARGET_HOST_HEADER || '';
