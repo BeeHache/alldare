@@ -13,7 +13,7 @@ The **Alldare Platform** is deployed in **5 Strategic Execution Phases** (starti
 flowchart TD
     P0["Phase 0: Alldare Publisher (Pre-Launch / Months -2 to 0)<br/>• Standalone Creator Publishing Studio & RSS Engine<br/>• Automated RSS 2.0 / Atom 1.0 Feed Generation & Directory Syndication<br/>• Zero Internal Social Feed (Pure B2B Creator Publishing Tool)<br/>• Goal: Onboard Audio/Video Creators & Build Catalog Before Feed Launch"] --> P1
 
-    P1["Phase 1: Lean Launch MVP (Months 1–3)<br/>• Option C Droplet Stack ($79.48/mo or $228.48/mo with AdButler)<br/>• Microservices: api, feeds, posts, ads, podcasts (RSS Syndication)<br/>• Messaging: Chronicle Queue WAL + Apache Kvrocks + Valkey Cache (GLIDE)<br/>• Monetization: Alldare+ ($4.99/mo) & AdButler Initial Partner"] --> P2
+    P1["Phase 1: Lean Launch MVP (Months 1–3)<br/>• Option C Droplet Stack (~$79.48/mo Dual-Droplet launch budget)<br/>• Microservices: api, feeds, posts, ads (zero-fill), podcasts (RSS Syndication)<br/>• Messaging: Chronicle Queue WAL + Apache Kvrocks + Valkey Cache (GLIDE)<br/>• Monetization: Alldare+ ($4.99/mo) & Zero-Fill Ad Gateway"] --> P2
 
     P2["Phase 2: Creator Growth & E-Commerce (Months 4–8)<br/>• alldare-financial & alldare-commerce (Shopify/MedusaJS)<br/>• Alldare Creator Pro ($14.99/mo) & ClickHouse Analytics<br/>• 60-Day Retroactive Viral Escrow & Audio Royalties (20%/35%)<br/>• Target: 1,000 to 50,000 Active Users"] --> P3
 
@@ -71,7 +71,7 @@ flowchart TD
   * [`alldare-comments`](../../alldare-comments): Threaded interaction trees.
   * [`alldare-profiles`](../../alldare-profiles): User identity & social graph.
   * [`alldare-media`](../../alldare-media): 4K GPU video transcoding & S3 storage.
-  * [`alldare-ads`](../../alldare-ads): **Phase 1 AdButler gRPC-to-REST Proxy**.
+  * [`alldare-ads`](../../alldare-ads): **Phase 1 Zero-Fill gRPC Gateway** (AdButler REST proxy planned for Phase 2 Growth).
   * [`alldare-podcasts`](../../alldare-podcasts): **Open RSS 2.0 / Atom 1.0 Podcast Syndication & Strategy B MP3 Stream Proxy**.
   * [`alldare-statistics`](../../alldare-statistics): ClickHouse analytics & 3-second view verification.
   * **`alldare-support`** *(Planned)*: Chatwoot SLA support desk (<24h Free, <4h `Alldare+`).
@@ -157,7 +157,7 @@ flowchart TD
 | **Consumer Sub (`Alldare+`)** | ❌ Planned | ✅ $4.99/mo | ✅ $4.99/mo | ✅ $4.99/mo | ✅ $4.99/mo |
 | **Creator Sub (`Creator Pro`)** | ❌ Planned | ❌ Planned | ✅ $14.99/mo | ✅ $14.99/mo | ✅ $14.99/mo |
 | **Messaging & Streaming** | Chronicle L1 + Kvrocks + Valkey Cache | Chronicle L1 + Kvrocks + Valkey Cache | Chronicle L1 + Kvrocks + Valkey Cache | 🔄 Migration: Redpanda + Tiered S3 | Redpanda Cluster + Tiered S3 Storage |
-| **Ad Engine (`alldare-ads`)** | Audio DAI Proxy | AdButler Proxy | Carbon Ads Proxy | AdButler ($149/mo) | Native Valkey 8.0 Engine |
+| **Ad Engine (`alldare-ads`)** | Zero-Fill (Staging DAI test) | Zero-Fill Gateway | AdButler Proxy ($149/mo) | AdButler ($149/mo) + Remnant | Native Valkey 8.0 Engine |
 | **Podcast Engine (`alldare-podcasts`)** | ✅ RSS/Atom Studio | ✅ Open RSS/Atom & DAI | ✅ Open RSS/Atom & DAI | ✅ Open RSS/Atom & DAI | ✅ Open RSS/Atom & DAI |
 | **Ad CPM Rates** | $15.00 – $50.00+ Audio CPM | $10.00 – $30.00+ CPM | $10.00 – $30.00+ CPM | $10.00 – $30.00+ CPM | $10.00 – $30.00+ CPM |
 | **Measurement Certification** | In-House Verification | In-House Verification | In-House Verification | ✅ IAB Tech Lab Audit | ✅ Annual IAB Recertification |

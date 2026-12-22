@@ -17,7 +17,7 @@ Initialize submodules, shared libraries, and local container networks:
 ### Start Container Mesh
 Launch the Phase 0 local container stack:
 ```bash
-docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml up -d
+docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml up -d
 ```
 
 ### Automated End-to-End Smoke Test
@@ -30,7 +30,7 @@ Run the automated validation suite against the active stack:
 Inspect running container statuses and edge proxy ingress logs:
 ```bash
 # Check service health status
-docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml ps
+docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml ps
 
 # Inspect gateway ingress logs
 docker logs alldare-gateway --tail 50
@@ -58,7 +58,7 @@ When executing a production deployment, follow this sequence using the automated
      sudo ./scripts/sync-cloudflare-ufw.sh
      ```
 4. **Deep Verification & Smoke Testing:**
-   - Execute live edge SSL verification, UFW bypass drop checks, and the automated 15-check smoke suite:
+   - Execute live edge SSL verification, UFW bypass drop checks, and the automated 57-check smoke suite:
      ```bash
      ./scripts/production.sh verify
      ```

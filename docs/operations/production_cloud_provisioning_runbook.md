@@ -28,7 +28,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](../
 ./scripts/production.sh deploy --target a
 ./scripts/production.sh deploy --target b
 
-# Execute deep production verification (SSL check, UFW IP bypass drop, and 15-check smoke suite)
+# Execute deep production verification (SSL check, UFW IP bypass drop, and 57-check smoke suite)
 ./scripts/production.sh verify
 
 # Roll back the stack to a Git commit SHA or roll back a single microservice container
@@ -165,7 +165,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](../
 
 #### Manual Execution Steps
 1. **Generate Production RSA JWT Signing Key Pair:**
-   - Run [`alldare-infrastructure/scripts/generate-prod-keys.sh`](../../alldare-infrastructure/scripts/generate-prod-keys.sh) to generate 2048-bit RSA keys (`private.pem`, `public.pem`).
+   - Run [`alldare-infrastructure/scripts/generate-prod-keys.sh`](../../alldare-infrastructure/scripts/generate-prod-keys.sh) to generate 4096-bit RSA keys (`private.pem`, `public.pem`).
    - Restrict file permissions: `chmod 400 private.pem`.
 
 2. **Prepare Production Environment File (`.env.production`):**

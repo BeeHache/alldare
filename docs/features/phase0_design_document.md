@@ -79,7 +79,7 @@ The Phase 0 architecture consists of decoupled microservices and client applicat
 | [`./alldare-media`](../../alldare-media) | `alldare-media` | Java 25 / Spring Boot 4.x | Media asset ingestion, S3 storage provisioner, and background audio track extraction queues. |
 | [`./alldare-auth`](../../alldare-auth) | `alldare-auth` | Java 25 / Spring Boot 4.x | OAuth2 / OIDC authentication provider, token signing, and user identity lifecycle. |
 | [`./alldare-profiles`](../../alldare-profiles) | `alldare-profiles` | Java 25 / Spring Boot 4.x | Creator profiles, show ownership metadata, and social graph links. |
-| [`./alldare-ads`](../../alldare-ads) | `alldare-ads` | Java 25 / Spring Boot 4.x | Phase 1 AdButler gRPC-to-REST proxy for Dynamic Audio Injection (DAI) sponsor ad fill. |
+| [`./alldare-ads`](../../alldare-ads) | `alldare-ads` | Java 25 / Spring Boot 4.x | Phase 1 zero-fill gRPC gateway (AdButler REST proxy planned for Phase 2 Growth; deterministic DAI test pre-roll in staging). |
 
 ---
 
@@ -288,8 +288,8 @@ cd alldare-phase0-ui && npm run build
 
 # 3. Build & launch Phase 0 Docker stack
 cd ../
-docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml build --no-cache web
-docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml up -d
+docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml build --no-cache web
+docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml up -d
 ```
 
 ---
