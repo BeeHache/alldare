@@ -6,7 +6,7 @@ This directory contains the master strategic, architectural, business, and finan
 
 ## 1. Documentation Index & Core Manifests
 
-The Alldare documentation suite is organized into five specialized domain folders:
+The Alldare documentation suite is organized into six specialized domain folders:
 
 ### Business & Strategy (`docs/business/`)
 | Document File | Purpose & Domain Scope |
@@ -52,8 +52,8 @@ The Alldare documentation suite is organized into five specialized domain folder
 ### Operations, Security & Audits (`docs/operations/`)
 | Document File | Purpose & Domain Scope |
 | :--- | :--- |
-| **[staging_verification_and_k6_report.md](operations/staging_verification_and_k6_report.md)** | **Dual-Droplet Staging Verification & Intra-VPC `k6` Load Report.** Historical Nov 27, 2026 run: 20+9 container Dual-Droplet deployment, 31/31 tests across 8 suites at that time (suite now covers 11 suites / 45 tests), `rss-syndication` / `rate-limit-burst` / `stepped-streaming` (500 VUs, 1.2 GB) load benchmarks, and golden snapshot inventory. |
-| **`[staging_deployment_checklist.md](operations/staging_deployment_checklist.md)`** | **Staging Deployment Checklist.** Dual-Droplet Ephemeral Cloud credentials pre-flight, snapshot selection, automated verification (11 suites / 45 tests), and cost-halting teardown. |
+| **[staging_verification_and_k6_report.md](operations/staging_verification_and_k6_report.md)** | **Dual-Droplet Staging Verification & Intra-VPC `k6` Load Report.** Historical Nov 27, 2026 run: 20+9 container Dual-Droplet deployment, 31/31 tests across 8 suites at that time (suite now covers 12 suites / 51 tests), `rss-syndication` / `rate-limit-burst` / `stepped-streaming` (500 VUs, 1.2 GB) load benchmarks, and golden snapshot inventory. |
+| **`[staging_deployment_checklist.md](operations/staging_deployment_checklist.md)`** | **Staging Deployment Checklist.** Dual-Droplet Ephemeral Cloud credentials pre-flight, snapshot selection, automated verification (12 suites / 51 tests), and cost-halting teardown. |
 | **`[phase0_staging_deployment_and_test_report.md](operations/phase0_staging_deployment_and_test_report.md)`** | **Phase 0 Staging Deployment & Functional Verification Report.** 13-container Phase 0 stack deployment on Droplet A, 100% pass rate (27/27 active tests) across remote functional Vitest suites, root-cause defect remediations, and cloud production recommendations. |
 | **`[production_cloud_provisioning_runbook.md](operations/production_cloud_provisioning_runbook.md)`** | **Master Production Cloud Provisioning & Deployment Runbook.** Phase 0 step-by-step CLI execution: DigitalOcean Droplet A, Managed Postgres 16, Spaces CDN, Cloudflare Full Strict SSL, UFW hardening, and compose stack bringup. |
 | **`[ephemeral_staging_runbook.md](operations/ephemeral_staging_runbook.md)`** | **Ephemeral Staging Environment Runbook.** Snapshot & Destroy lifecycle, ~98% staging cost reduction, < 2 min spin-up, and automated testing verification. |

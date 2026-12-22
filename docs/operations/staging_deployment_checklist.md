@@ -29,7 +29,7 @@ Ensure the following tools and secrets are present in your local execution envir
 - [x] **Cloudflare API Configuration & Zone Verified**:
   - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` (`366f3a2e14ee04e42dd75043f9db70ab`) active in `.env.cloud`.
   - Token verified against Cloudflare API (`Token Status: active`, Zone: `alldare.online`, Plan: Free Website).
-  - SSL/TLS mode confirmed active (`Full`).
+  - SSL/TLS mode confirmed active (`Full (Strict)` required for production).
   - Automated DNS record updates verified for:
     - `staging.alldare.online` (Apex web landing & Publisher SPA)
     - `api-staging.alldare.online` (OpenResty Gateway & BFF)
@@ -155,7 +155,7 @@ Execute the remote functional test suite in [`tests/staging`](../../tests/stagin
 # Test Staff Admin Enclave only (Suite 08 over Tailscale)
 ./scripts/staging.sh test --droplet admin
 
-# Test Full Platform (11 Suites: 45 tests; Suite 08 & 10 conditionally skipped if targets omitted)
+# Test Full Platform (12 Suites: 51 tests; Suite 08 & 10 conditionally skipped if targets omitted)
 ./scripts/staging.sh test --droplet both
 ```
 

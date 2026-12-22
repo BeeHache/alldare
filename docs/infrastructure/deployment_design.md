@@ -25,7 +25,7 @@ flowchart TB
 
     subgraph "Backend Microservices Mesh (DigitalOcean Droplet / DOKS)"
         ING --> AUTH["alldare-auth (9000)"]
-        ING --> POSTS["alldare-posts (8080)"]
+        ING --> POSTS["alldare-posts (8090)"]
         ING --> FEEDS["alldare-feeds (8082)"]
         ING --> PROF["alldare-profiles (8083)"]
         ING --> COMM["alldare-comments (8086)"]
@@ -277,9 +277,9 @@ To ensure continuous security posture and enforce zero-trust network boundaries 
 
 #### Execution Architecture & Test Sequence
 ```
-1. Boot Local / CI Stack       → docker compose -f docker-compose.phase0.local.yml up -d
-2. Warmup & Seed State          → ./scripts/smoke-test-phase0.sh (verifies 31/31 passing)
-3. Acquire Test JWT Token       → POST /api/v1/auth/login (mint temporary test Bearer token)
+1. Boot Local / CI Stack       → docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml up -d
+2. Warmup & Seed State          → ./scripts/smoke-test-phase0.sh (verifies 57 smoke checks)
+3. Acquire Test JWT Token       → OIDC Authorization Code flow via /oauth2/authorization/google (legacy /api/v1/auth/login removed in Option B)
 4. Execute ZAP DAST Container   → docker run ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py
 5. Parse Alert Thresholds       → Fail build if High or Medium alerts > 0; export HTML report
 ```

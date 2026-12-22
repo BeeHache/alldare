@@ -73,7 +73,7 @@ The rollout follows a structured 7-phase deployment sequence. Terminal commands 
 - **Runbook Procedures:** See [Phase 3 in `production_cloud_provisioning_runbook.md`](../operations/production_cloud_provisioning_runbook.md#phase-3-droplet-os-hardening--perimeter-defense).
 
 ### Phase 4: Production Keys & Secret Management
-- **Scope:** Generating production 2048-bit RSA JWT signing keys (`generate-prod-keys.sh`), mounting secure file permissions (`chmod 400`), and populating `.env.prod` with Managed Postgres VPC endpoints, Stripe secrets, and Twilio credentials.
+- **Scope:** Generating production 4096-bit RSA JWT signing keys (`generate-prod-keys.sh`), mounting secure file permissions (`chmod 400`), and populating `.env.prod` with Managed Postgres VPC endpoints, Stripe secrets, and Twilio credentials.
 - **Runbook Procedures:** See [Phase 4 in `production_cloud_provisioning_runbook.md`](../operations/production_cloud_provisioning_runbook.md#phase-4-production-keys--secret-management).
 
 ### Phase 5: Container Orchestration & Service Startup

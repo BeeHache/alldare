@@ -19,8 +19,8 @@ flowchart TD
         SNAP_B -->|2. Boot Admin| BOOT_B["Droplet B: Staff Enclave<br/>(s-2vcpu-4gb, Zero Public Ports)"]
         BOOT_A <-->|VPC Link 10.x.x.x| BOOT_B
         BOOT_B <-->|Tailscale Mesh| STAFF["Staff Operations<br/>Unleash, Dozzle, Audit Logs"]
-        BOOT_A -->|3. Run Test Suite| RUN["./scripts/staging.sh test --droplet both<br/>(11 Suites, 45 Tests)"]
-        RUN -->|4. Test Results Validated| VERIF["✅ Staging Passes All 45 Checks"]
+        BOOT_A -->|3. Run Test Suite| RUN["./scripts/staging.sh test --droplet both<br/>(12 Suites, 51 Tests)"]
+        RUN -->|4. Test Results Validated| VERIF["✅ Staging Passes All 51 Checks"]
     end
 
     subgraph TeardownState ["Teardown & Cost Elimination"]
@@ -119,7 +119,7 @@ Droplet B maintains **Zero Open Public Ports**. Access is restricted strictly to
 
 ## 3. Automated Functional & Multi-Tenant Test Suite
 
-The staging test suite located in [`tests/staging`](../../tests/staging) validates 8 functional suites covering 31 end-to-end assertions:
+The staging test suite located in [`tests/staging`](../../tests/staging) validates 12 functional suites covering 51 end-to-end assertions:
 
 ```bash
 # Run against staging API gateway

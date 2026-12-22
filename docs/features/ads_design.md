@@ -92,9 +92,9 @@ flowchart LR
 
 The `alldare-ads` microservice (`./alldare-ads`) inherits from `alldare-parent-stateless` (Java 25 / Spring Boot 4.x). It serves as the single ad engine entrypoint for the Alldare Platform across all roadmap phases.
 
-### 4.1 Phase 1 Launch Architecture: AdButler gRPC-to-REST Proxy
+### 4.1 Phase 1 Zero-Fill & Phase 2 AdButler gRPC-to-REST Proxy
 
-At launch, `alldare-ads` operates as an internal **proxy for AdButler**:
+In **Phase 1 (Launch)**, `alldare-ads` runs in **Zero-Fill Gateway** mode (`ZeroFillAdProvider`, returning `has_winner = false` in non-staging environments; `StagingAdProvider` serves a deterministic test pre-roll in staging). In **Phase 2 (Growth)**, `alldare-ads` adds an internal **proxy for AdButler**:
 
 1. **gRPC Ingestion:** Downstream services (`alldare-api`, `alldare-feeds`) issue a gRPC `GetAdRequest` over the `ads.proto` interface.
 2. **Outbound REST Translation:** `alldare-ads` maps the gRPC request into an HTTP REST call targeting the AdButler API (`https://api.adbutler.com/v1/placement/`).
@@ -102,7 +102,8 @@ At launch, `alldare-ads` operates as an internal **proxy for AdButler**:
 
 | Sub-Component | Responsibility |
 | :--- | :--- |
-| **AdButler Proxy (Phase 1)** | Translate internal gRPC `GetAdRequest` to AdButler REST API and normalize ad creative response. |
+| **Zero-Fill Gateway (Phase 1)** | Return `has_winner = false` in production (`ZeroFillAdProvider`); deterministic test pre-roll in staging (`StagingAdProvider`). |
+| **AdButler Proxy (Phase 2)** | Translate internal gRPC `GetAdRequest` to AdButler REST API and normalize ad creative response. |
 | **Campaign Management (Phase 2/3)** | CRUD REST APIs for advertiser campaigns, ad sets, target budgets, and creative assets. |
 | **Targeting Evaluator** | Match post contextual signals (hashtags, category, country) against active campaign criteria. |
 | **Second-Price Auction Engine** | Score candidate campaigns, select winner, apply second-price clearing price formula in <50ms. |
@@ -233,7 +234,7 @@ XADD stream:ads:clicks *
 
 ### 10.1 `AdServiceGrpc.GetAd` (Internal Microservice gRPC Call)
 
-Internal services (`alldare-api`, `alldare-feeds`, `alldare-podcasts`) communicate with `alldare-ads` via high-performance gRPC over port `9088` (or `9085` in Docker Compose mesh) using the `ads.proto` contract:
+Internal services (`alldare-api`, `alldare-feeds`, `alldare-podcasts`) communicate with `alldare-ads` via high-performance gRPC over port `9085` using the `ads.proto` contract:
 
 **Protobuf Request (`GetAdRequest`):**
 ```protobuf

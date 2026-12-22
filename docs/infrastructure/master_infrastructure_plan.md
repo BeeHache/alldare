@@ -160,7 +160,7 @@ flowchart TB
 * **DO Spaces (S3 Object Storage) + Global CDN:**
   * **Configuration:** Base tier includes 250 GB storage + 1,000 GB (1 TB) outbound transfer — **$5.00 / month** ($0.01/GB overage).
   * **Workloads:** Podcast episode MP3s, iTunes cover artwork, creator video uploads, transcode outputs.
-  * **Security:** Public assets served via CDN; private vault media restricted to pre-signed S3 URLs.
+  * **Security:** Public assets served via CDN; private Media Library media restricted to pre-signed S3 URLs.
 
 ---
 
@@ -334,7 +334,7 @@ flowchart LR
 
 Operational verification is split into local development testing and production deployment execution:
 
-- **Local Verification:** Environment bootstrap (`setup-workspace.sh`), container mesh bringup (`docker-compose.phase0.local.yml`), and automated 34-step end-to-end smoke testing (`smoke-test-phase0.sh`).
+- **Local Verification:** Environment bootstrap (`setup-workspace.sh`), container mesh bringup (`droplet-phase0/docker-compose.local.yml`), and automated 57-check end-to-end smoke testing (`smoke-test-phase0.sh`).
 - **Production Rollout:** VPC provisioning, Droplet A & Droplet B deployment, Cloudflare-only UFW rules, and Managed DB & Spaces setup.
 
 > [!NOTE]
