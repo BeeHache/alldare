@@ -38,7 +38,15 @@ class SpacesClient:
         self.host = f"{bucket}.{region}.digitaloceanspaces.com"
         self.endpoint = f"https://{self.host}"
 
-    def _request(self, method: str, path: str = "/", query: str = "", payload: bytes = b"", extra_headers: dict | None = None) -> tuple[int, str]:
+    def _request(
+        self,
+        method: str,
+        path: str = "/",
+        query: str = "",
+        payload: bytes = b"",
+        extra_headers: dict | None = None,
+        timeout: int = 60,
+    ) -> tuple[int, str]:
         if self.dry_run:
             print(f"[DRY RUN] {method} {self.endpoint}{path}{'?' + query if query else ''}")
             return 200, ""
@@ -95,10 +103,48 @@ class SpacesClient:
             method=method,
         )
         try:
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.status, resp.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode("utf-8")
+
+    def head_object_size(self, key: str) -> int | None:
+        if self.dry_run:
+            print(f"[DRY RUN] HEAD {self.endpoint}/{key.lstrip('/')}")
+            return None
+        path = "/" + key.lstrip("/")
+        now = datetime.datetime.now(datetime.timezone.utc)
+        amz_date = now.strftime("%Y%m%dT%H%M%SZ")
+        date_stamp = now.strftime("%Y%m%d")
+        payload_hash = hashlib.sha256(b"").hexdigest()
+        headers = {
+            "host": self.host,
+            "x-amz-date": amz_date,
+            "x-amz-content-sha256": payload_hash,
+        }
+        canonical_headers = "".join(f"{k}:{headers[k].strip()}\n" for k in sorted(headers.keys()))
+        signed_headers = ";".join(sorted(headers.keys()))
+        canonical_request = f"HEAD\n{path}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
+        credential_scope = f"{date_stamp}/{self.region}/s3/aws4_request"
+        string_to_sign = (
+            f"AWS4-HMAC-SHA256\n{amz_date}\n{credential_scope}\n"
+            f"{hashlib.sha256(canonical_request.encode('utf-8')).hexdigest()}"
+        )
+        signing_key = get_signature_key(self.secret, date_stamp, self.region, "s3")
+        signature = hmac.new(signing_key, string_to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
+        headers["Authorization"] = (
+            f"AWS4-HMAC-SHA256 Credential={self.key}/{credential_scope}, "
+            f"SignedHeaders={signed_headers}, Signature={signature}"
+        )
+        req = urllib.request.Request(f"{self.endpoint}{path}", headers=headers, method="HEAD")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                cl = resp.headers.get("Content-Length")
+                return int(cl) if cl is not None else None
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            return None
 
     def check_bucket(self) -> tuple[bool, str]:
         status, body = self._request("HEAD")
@@ -192,13 +238,14 @@ class SpacesClient:
             return True, "CORS rules applied (allowed origins: https://*.alldare.online, localhost)."
         return False, f"Failed to apply CORS rules (HTTP {status}): {body}"
 
-    def put_public_object(self, key: str, payload: bytes, content_type: str = "audio/mpeg") -> tuple[bool, str]:
+    def put_public_object(self, key: str, payload: bytes, content_type: str = "audio/mpeg", timeout: int = 60) -> tuple[bool, str]:
         path = "/" + key.lstrip("/")
         status, body = self._request(
             "PUT",
             path,
             payload=payload,
             extra_headers={"Content-Type": content_type, "x-amz-acl": "public-read"},
+            timeout=timeout,
         )
         if 200 <= status < 300:
             return True, f"Uploaded {key} ({len(payload)} bytes)"
@@ -211,8 +258,9 @@ def main():
     parser.add_argument("--region", default=os.getenv("DO_SPACES_REGION", "nyc3"), help="DigitalOcean Spaces region")
     parser.add_argument("--key", default=os.getenv("DO_SPACES_KEY", os.getenv("SPACES_KEY", "")), help="Spaces Access Key")
     parser.add_argument("--secret", default=os.getenv("DO_SPACES_SECRET", os.getenv("SPACES_SECRET", "")), help="Spaces Secret Key")
-    parser.add_argument("--action", default="all", choices=["check", "create", "policy", "lifecycle", "cors", "seed-dai", "all"], help="Action to perform")
-    parser.add_argument("--sample-mp3", default="", help="Path to sample.mp3 for seed-dai action")
+    parser.add_argument("--action", default="all", choices=["check", "create", "policy", "lifecycle", "cors", "seed-dai", "seed-large-media", "all"], help="Action to perform")
+    parser.add_argument("--sample-mp3", default="", help="Path to sample.mp3 for seed-dai / seed-large-media actions")
+    parser.add_argument("--large-multiplier", type=int, default=10350, help="Repeat count of sample.mp3 for seed-large-media (default 10350 -> ~150 MiB)")
     parser.add_argument("--dry-run", action="store_true", help="Simulate requests without network execution")
     parser.add_argument("--json", action="store_true", help="Output JSON results")
     args = parser.parse_args()
@@ -295,6 +343,38 @@ def main():
             if not args.json:
                 print(f"{'✓' if ok else '✗'} DAI fixture: {msg}")
         results["seed-dai"] = seed_results
+
+    if args.action == "seed-large-media":
+        sample_path = args.sample_mp3 or os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+            "tests",
+            "load",
+            "fixtures",
+            "sample.mp3",
+        )
+        if not os.path.isfile(sample_path):
+            print(f"ERROR: sample MP3 not found: {sample_path}", file=sys.stderr)
+            sys.exit(1)
+        if args.large_multiplier < 1:
+            print("ERROR: --large-multiplier must be >= 1", file=sys.stderr)
+            sys.exit(1)
+        with open(sample_path, "rb") as f:
+            base_bytes = f.read()
+        expected_size = len(base_bytes) * args.large_multiplier
+        obj_key = "public/large-test-episode.mp3"
+        existing_size = client.head_object_size(obj_key)
+        if existing_size == expected_size:
+            msg = f"Already present with exact size ({expected_size} bytes); skipping upload."
+            results["seed-large-media"] = {"key": obj_key, "skipped": True, "size": expected_size, "success": True, "message": msg}
+            if not args.json:
+                print(f"✓ Large media fixture ({obj_key}): {msg}")
+        else:
+            ok, msg = client.put_public_object(obj_key, base_bytes * args.large_multiplier, "audio/mpeg", timeout=300)
+            results["seed-large-media"] = {"key": obj_key, "skipped": False, "size": expected_size, "success": ok, "message": msg}
+            if not args.json:
+                print(f"{'✓' if ok else '✗'} Large media fixture: {msg}")
+            if not ok:
+                sys.exit(1)
 
     if args.json:
         print(json.dumps(results, indent=2))
