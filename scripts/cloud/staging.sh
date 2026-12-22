@@ -1001,10 +1001,10 @@ up_admin_droplet() {
     return 0
   fi
 
-  # Determine Droplet A VPC IP if not provided
+  # Determine Droplet A VPC IP and Tailscale IP if not provided
+  local core_droplet core_public_ip core_tailscale_ip=""
+  core_droplet=$(get_active_staging_droplet)
   if [[ -z "$core_vpc_ip" ]]; then
-    local core_droplet
-    core_droplet=$(get_active_staging_droplet)
     if [[ -n "$core_droplet" ]]; then
       core_vpc_ip=$(echo "$core_droplet" | awk '{print $4}')
     elif [[ "$DRY_RUN" == "true" ]]; then
@@ -1014,6 +1014,18 @@ up_admin_droplet() {
       log_warn "Droplet B services connect to Droplet A for auth, valkey, and clickhouse."
       core_vpc_ip="${DROPLET_A_VPC_IP:-10.108.0.2}"
     fi
+  fi
+
+  if [[ -n "${DROPLET_A_TAILSCALE_IP:-}" ]]; then
+    core_tailscale_ip="${DROPLET_A_TAILSCALE_IP}"
+  elif [[ -n "$core_droplet" && "$DRY_RUN" != "true" ]]; then
+    core_public_ip=$(echo "$core_droplet" | awk '{print $3}')
+    if [[ -n "$core_public_ip" ]]; then
+      core_tailscale_ip=$(ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -o LogLevel=ERROR "${SSH_USER}@${core_public_ip}" "tailscale ip -4 2>/dev/null | head -n 1" 2>/dev/null || true)
+    fi
+  fi
+  if [[ -z "$core_tailscale_ip" ]]; then
+    core_tailscale_ip="$core_vpc_ip"
   fi
 
   local snapshot_id vpc_id ssh_keys effective_admin_size
@@ -1028,6 +1040,7 @@ up_admin_droplet() {
   log_info "  VPC:             ${DO_VPC_NAME} (${vpc_id})"
   log_info "  Size:            ${effective_admin_size}"
   log_info "  Core VPC IP:     ${core_vpc_ip}"
+  log_info "  Core Tailscale:  ${core_tailscale_ip}"
 
   local droplet_output public_ip droplet_id private_ip
   if [[ "$DRY_RUN" == "true" ]]; then
@@ -1073,8 +1086,8 @@ up_admin_droplet() {
     deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-staging-node' --ssh --accept-routes || true)"
   fi
   deploy_cmd+=" && export TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null | head -n 1 || echo '127.0.0.1')"
-  deploy_cmd+=" && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip}"
-  deploy_cmd+=" && if [ -f .env ]; then sed -i \"s|^TAILSCALE_IP=.*|TAILSCALE_IP=\${TAILSCALE_IP}|; s|^DROPLET_A_VPC_IP=.*|DROPLET_A_VPC_IP=${core_vpc_ip}|\" .env; fi"
+  deploy_cmd+=" && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip} && export DROPLET_A_TAILSCALE_IP=${core_tailscale_ip}"
+  deploy_cmd+=" && if [ -f .env ]; then sed -i \"s|^TAILSCALE_IP=.*|TAILSCALE_IP=\${TAILSCALE_IP}|; s|^DROPLET_A_VPC_IP=.*|DROPLET_A_VPC_IP=${core_vpc_ip}|\" .env; if grep -q '^DROPLET_A_TAILSCALE_IP=' .env; then sed -i \"s|^DROPLET_A_TAILSCALE_IP=.*|DROPLET_A_TAILSCALE_IP=${core_tailscale_ip}|\" .env; else echo \"DROPLET_A_TAILSCALE_IP=${core_tailscale_ip}\" >> .env; fi; fi"
   deploy_cmd+=" && (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d --remove-orphans"
 
   if [[ "$DRY_RUN" == "true" ]]; then
