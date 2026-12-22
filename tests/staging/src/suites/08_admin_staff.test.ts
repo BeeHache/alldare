@@ -16,6 +16,14 @@ describe.skipIf(!config.adminUrl)('Suite 08: Droplet B Staff Admin Operations & 
     expect(res.rawText).toContain('alldare-admin-gateway');
   });
 
+  it('Staff Admin UI root (/) responds without upstream 502 error', async () => {
+    const res = await adminClient.get('/');
+    expect([200, 302, 401, 403]).toContain(res.status);
+    if (res.status === 200) {
+      expect(res.rawText.toLowerCase()).toContain('<!doctype html');
+    }
+  });
+
   it('Staff Admin API endpoint validates access control', async () => {
     const res = await adminClient.get('/api/v1/admin/audit-logs');
     // In staging with Zero-Trust ingress, requests without a valid Tailscale session return 401/403.
