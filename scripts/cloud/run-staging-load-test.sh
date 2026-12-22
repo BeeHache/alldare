@@ -71,7 +71,7 @@ ${CLR_BOLD}Options:${CLR_RESET}
   --target <mode>        Target mode: 'direct' (default: private VPC IP inside ${DO_VPC_NAME}),
                          'cloudflare' (via Cloudflare edge), or 'local' (local Docker)
   --scenario <name>      k6 scenario: 'stepped-streaming' (default), 'all',
-                         'rss-syndication', 'rate-limit-burst', or 'social-feed-mixed'
+                         'rss-syndication', 'rate-limit-burst', 'social-feed-mixed', or 'large-media'
   --size <slug>          Generator droplet size (default: ${GEN_SIZE})
   --region <region>      Single generator datacenter region (default: ${DO_REGION})
   --regions <csv>        Comma-separated generator regions for multi-region cloudflare tests
@@ -185,7 +185,7 @@ else
   SCENARIO_FILE="${LOAD_TESTS_DIR}/scenarios/${SCENARIO}.js"
   if [[ ! -f "$SCENARIO_FILE" ]]; then
     log_error "Scenario file not found: ${SCENARIO_FILE}"
-    log_info "Available scenarios: all, stepped-streaming, rss-syndication, rate-limit-burst, social-feed-mixed"
+    log_info "Available scenarios: all, stepped-streaming, rss-syndication, rate-limit-burst, social-feed-mixed, large-media"
     exit 1
   fi
   SCENARIOS_TO_RUN=("$SCENARIO")
@@ -701,11 +701,20 @@ for scen in scenarios:
         tot_fail += fl; tot_chk_pass += cp; tot_chk_fail += cf
         meta = m.get("http_req_duration{type:metadata}", {}).get("values", {})
         strm = m.get("http_req_duration{type:stream}", {}).get("values", {})
+        lm_start = m.get("http_req_duration{type:start}", {}).get("values", {})
+        lm_seek = m.get("http_req_duration{type:mid_seek}", {}).get("values", {})
+        lm_mb = m.get("http_req_duration{type:multi_mb}", {}).get("values", {})
         parts = [f"  {r:6s} reqs={rcnt:7d} ({rrate:6.1f}/s) data={bcnt/1e9:5.2f}GB ({bps/1e6:5.2f}MB/s) fail={fl}"]
         if meta:
             parts.append(f"meta(med={meta.get('med',0):.1f}ms p95={meta.get('p(95)',0):.1f}ms)")
         if strm:
             parts.append(f"stream(med={strm.get('med',0):.1f}ms p95={strm.get('p(95)',0):.1f}ms)")
+        if lm_start:
+            parts.append(f"start(p95={lm_start.get('p(95)',0):.1f}ms)")
+        if lm_seek:
+            parts.append(f"mid_seek(p95={lm_seek.get('p(95)',0):.1f}ms)")
+        if lm_mb:
+            parts.append(f"multi_mb(p95={lm_mb.get('p(95)',0):.1f}ms)")
         print(" ".join(parts))
     if len(entries) > 1:
         chk_tot = tot_chk_pass + tot_chk_fail

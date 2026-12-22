@@ -420,6 +420,21 @@ ensure_staging_spaces() {
       seed_args+=(--dry-run)
     fi
     python3 "${seed_args[@]}" || log_warn "Failed to seed public DAI fixtures in Spaces"
+
+    local large_seed_args=(
+      "${ROOT_DIR}/scripts/cloud/manage-spaces.py"
+      --bucket "$DO_SPACES_BUCKET"
+      --region "$DO_SPACES_REGION"
+      --action "seed-large-media"
+      --sample-mp3 "$sample_mp3"
+    )
+    if [[ -n "$DO_SPACES_KEY" && -n "$DO_SPACES_SECRET" ]]; then
+      large_seed_args+=(--key "$DO_SPACES_KEY" --secret "$DO_SPACES_SECRET")
+    fi
+    if [[ "$DRY_RUN" == "true" ]]; then
+      large_seed_args+=(--dry-run)
+    fi
+    python3 "${large_seed_args[@]}" || log_warn "Failed to seed ~150 MiB large media fixture in Spaces"
   fi
 
   # 5. Deploy & sync Cloudflare Podcast Edge Worker (staging)
