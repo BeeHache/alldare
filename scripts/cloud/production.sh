@@ -41,6 +41,8 @@ SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BAS
 SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd -P)"
 # shellcheck source=/dev/null
 source "${SCRIPT_DIR}/lib-managed-db.sh"
+# shellcheck source=/dev/null
+source "${SCRIPT_DIR}/lib-dns-preflight.sh"
 if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
   ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
 else
@@ -99,6 +101,7 @@ STACK_TYPE="phase0" # phase0 or core
 TARGET_NODE="all"   # a, b, or all
 PHASE_NUM=""
 SKIP_BACKUP=false
+SKIP_DNS_CHECK=false
 SAVE_SNAPSHOT=false
 DESTROY_DB=false
 FORCE_POWER_OFF=false
@@ -262,6 +265,13 @@ provision_phase_1() {
   log_info "=================================================================="
 
   prompt_confirm "Proceed with Phase 1 (VPC, Managed Postgres 16, Spaces, Droplets A & B)?"
+
+  verify_dns_preflight "$PRIMARY_DOMAIN" \
+    "$PRIMARY_DOMAIN" \
+    "$API_DOMAIN" \
+    "$PUBLISHER_DOMAIN" \
+    "$PODCASTS_DOMAIN" \
+    "$CDN_DOMAIN"
 
   # 1. Private VPC
   local vpc_id
@@ -980,6 +990,7 @@ ${BOLD}Options:${NC}
   --target <a|b|all>     Target droplet node(s) (default: all).
   --phase <1-5>          Execute a specific provisioning phase (1:DO, 2:CF, 3:UFW, 4:Keys, 5:Containers).
   --skip-backup          Skip automated pre-deployment database cluster backup.
+  --skip-dns-check       Bypass pre-flight DNS resolution & Cloudflare API check.
   --save-snapshot        Capture golden snapshot before droplet teardown (for down).
   --destroy-db           Also destroy the Managed PostgreSQL cluster (for down).
   --force-power-off      Force hard power-off instead of ACPI shutdown (for stop).
@@ -1035,6 +1046,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-backup)
       SKIP_BACKUP=true
+      shift
+      ;;
+    --skip-dns-check)
+      SKIP_DNS_CHECK=true
       shift
       ;;
     --save-snapshot)

@@ -43,6 +43,8 @@ SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BAS
 SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd -P)"
 # shellcheck source=/dev/null
 source "${SCRIPT_DIR}/lib-managed-db.sh"
+# shellcheck source=/dev/null
+source "${SCRIPT_DIR}/lib-dns-preflight.sh"
 if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
   ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
 else
@@ -155,6 +157,7 @@ STACK_TYPE="${STAGING_STACK:-core}"
 DRY_RUN=false
 AUTO_APPROVE=false
 SAVE_SNAPSHOT=false
+SKIP_DNS_CHECK=false
 PRUNE_COUNT=2
 SNAPSHOT_OVERRIDE=""
 ADMIN_SNAPSHOT_OVERRIDE=""
@@ -1239,6 +1242,17 @@ up_mocks_droplet() {
 # Command: up (Target dispatcher)
 # ------------------------------------------------------------------------------
 cmd_up() {
+  if [[ "$TARGET_DROPLET" == "core" || "$TARGET_DROPLET" == "both" ]]; then
+    local zone_domain="${CLOUDFLARE_ZONE_DOMAIN:-${STAGING_DOMAIN#*.}}"
+    verify_dns_preflight "$zone_domain" \
+      "$STAGING_DOMAIN" \
+      "$STAGING_PUBLISHER_DOMAIN" \
+      "$STAGING_API_DOMAIN" \
+      "$STAGING_PODCASTS_DOMAIN" \
+      "$STAGING_MEDIA_DOMAIN" \
+      "$STAGING_CDN_DOMAIN" \
+      "$STAGING_MOCK_OAUTH2_DOMAIN"
+  fi
   ensure_staging_databases
   ensure_staging_spaces
   MOCKS_VPC_IP=""
@@ -1634,6 +1648,7 @@ ${BOLD}Options:${NC}
   --snapshot <name>  Explicit snapshot name or ID for Droplet A.
   --admin-snapshot <s> Explicit snapshot name or ID for Droplet B.
   --save-snapshot    Capture a new golden snapshot before destroying Droplet(s).
+  --skip-dns-check   Bypass pre-flight DNS resolution & Cloudflare API check.
   --prune <count>    Retain only the N most recent golden snapshots (default: 2).
   --yes, -y          Skip interactive confirmation prompts.
   --help, -h         Show help text.
@@ -1711,6 +1726,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --save-snapshot|--snapshot-save)
       SAVE_SNAPSHOT=true
+      shift
+      ;;
+    --skip-dns-check)
+      SKIP_DNS_CHECK=true
       shift
       ;;
     --prune)
