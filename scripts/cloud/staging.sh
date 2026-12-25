@@ -508,6 +508,11 @@ update_cloudflare_dns() {
   local domain="$2"
   local proxied="${3:-true}"
 
+  if [[ -n "${CLOUDFLARE_API_TOKEN:-}" && -z "${CLOUDFLARE_ZONE_ID:-}" && "${DRY_RUN:-false}" != "true" ]]; then
+    local zone_domain="${CLOUDFLARE_ZONE_DOMAIN:-${STAGING_DOMAIN#*.}}"
+    verify_cloudflare_credentials "$zone_domain" >/dev/null 2>&1 || true
+  fi
+
   if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ZONE_ID" ]]; then
     log_warn "Cloudflare API credentials not configured (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ZONE_ID)."
     log_info "Please ensure Cloudflare DNS points to new IP: ${BOLD}${ip}${NC}"
@@ -914,7 +919,7 @@ up_core_droplet() {
     else
       # Wait for cloud-init to finish so sshd/network do not bounce mid-deploy
       ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${SSH_USER}@${public_ip}" \
-        "command -v cloud-init >/dev/null 2>&1 && timeout 90 cloud-init status --wait >/dev/null 2>&1 || true" || true
+        "command -v cloud-init >/dev/null 2>&1 && timeout 90 cloud-init status --wait >/dev/null 2>&1 || true; if [ ! -d /opt/harborline ] && [ -d /opt/alldare ]; then mv /opt/alldare /opt/harborline; fi; if [ ! -d /opt/harborline/harborline-infrastructure ] && [ -d /opt/harborline/alldare-infrastructure ]; then mv /opt/harborline/alldare-infrastructure /opt/harborline/harborline-infrastructure; fi; for ef in /opt/harborline/harborline-infrastructure/droplet-a-core/.env /opt/harborline/harborline-infrastructure/droplet-phase0/.env; do [ -f \"\$ef\" ] && grep -q 'ALLDARE_\|alldare_' \"\$ef\" && sed -i 's/ALLDARE_/HARBORLINE_/g; s/alldare_/harborline_/g; s/alldare\.online/harborline.social/g' \"\$ef\"; done" || true
 
       if [[ "$STACK_TYPE" != "phase0" && -f "${ROOT_DIR}/harborline-infrastructure/droplet-a-core/docker-compose.staging.yml" ]]; then
         scp -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${ROOT_DIR}/harborline-infrastructure/droplet-a-core/docker-compose.staging.yml" \
@@ -1110,6 +1115,8 @@ up_admin_droplet() {
     if [[ "$ssh_retries" -ge 12 ]]; then
       log_warn "SSH connection timed out. Droplet B is up, but auto-pull could not be executed."
     else
+      ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${SSH_USER}@${public_ip}" \
+        "if [ ! -d /opt/harborline ] && [ -d /opt/alldare ]; then mv /opt/alldare /opt/harborline; fi; if [ ! -d /opt/harborline/harborline-infrastructure ] && [ -d /opt/harborline/alldare-infrastructure ]; then mv /opt/harborline/alldare-infrastructure /opt/harborline/harborline-infrastructure; fi; ef=/opt/harborline/harborline-infrastructure/droplet-b-admin/.env; [ -f \"\$ef\" ] && grep -q 'ALLDARE_\|alldare_' \"\$ef\" && sed -i 's/ALLDARE_/HARBORLINE_/g; s/alldare_/harborline_/g; s/alldare\.online/harborline.social/g' \"\$ef\"" || true
       if [[ -f "${ROOT_DIR}/harborline-infrastructure/droplet-b-admin/docker-compose.staging.yml" ]]; then
         scp -o StrictHostKeyChecking=accept-new "${ROOT_DIR}/harborline-infrastructure/droplet-b-admin/docker-compose.staging.yml" \
           "${SSH_USER}@${public_ip}:/opt/harborline/harborline-infrastructure/droplet-b-admin/docker-compose.staging.yml" >/dev/null 2>&1 || true
@@ -1517,6 +1524,21 @@ setup_core_base() {
   fi
   log_success "Base Droplet A created (ID: ${droplet_id}, IP: ${public_ip})."
 
+  if [[ "$DRY_RUN" != "true" ]]; then
+    log_info "Waiting for SSH to become responsive on ${public_ip}..."
+    local ssh_retries=0
+    until ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "${SSH_USER}@${public_ip}" "true" 2>/dev/null || [[ "$ssh_retries" -ge 24 ]]; do
+      ssh_retries=$((ssh_retries + 1))
+      sleep 5
+    done
+    if [[ "$ssh_retries" -ge 24 ]]; then
+      log_error "SSH connection timed out on base Droplet A (${public_ip})."
+      return 1
+    fi
+    ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${SSH_USER}@${public_ip}" \
+      "command -v cloud-init >/dev/null 2>&1 && timeout 90 cloud-init status --wait >/dev/null 2>&1 || true" || true
+  fi
+
   local stack_dir="harborline-infrastructure/droplet-a-core"
   if [[ "$STACK_TYPE" == "phase0" ]]; then
     stack_dir="harborline-infrastructure/droplet-phase0"
@@ -1568,6 +1590,21 @@ setup_admin_base() {
     public_ip=$(echo "$droplet_output" | awk '{print $2}')
   fi
   log_success "Base Droplet B created (ID: ${droplet_id}, IP: ${public_ip})."
+
+  if [[ "$DRY_RUN" != "true" ]]; then
+    log_info "Waiting for SSH to become responsive on ${public_ip}..."
+    local ssh_retries=0
+    until ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "${SSH_USER}@${public_ip}" "true" 2>/dev/null || [[ "$ssh_retries" -ge 24 ]]; do
+      ssh_retries=$((ssh_retries + 1))
+      sleep 5
+    done
+    if [[ "$ssh_retries" -ge 24 ]]; then
+      log_error "SSH connection timed out on base Droplet B (${public_ip})."
+      return 1
+    fi
+    ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${SSH_USER}@${public_ip}" \
+      "command -v cloud-init >/dev/null 2>&1 && timeout 90 cloud-init status --wait >/dev/null 2>&1 || true" || true
+  fi
 
   local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && (systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash) && git clone https://github.com/BeeHache/harborline.git /opt/harborline && cd /opt/harborline && ./setup-workspace.sh && cd harborline-infrastructure/droplet-b-admin && docker compose -f docker-compose.staging.yml pull"
   if [[ "$DRY_RUN" == "true" ]]; then
