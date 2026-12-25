@@ -1212,13 +1212,48 @@ up_mocks_droplet() {
   fi
 
   log_success "Mocks droplet created! (ID: ${mocks_id}, Public: ${mocks_public_ip}, VPC: ${MOCKS_VPC_IP})"
-  # DNS-only (proxied=false) so Caddy automatically provisions a valid Let's Encrypt TLS cert
-  update_cloudflare_dns "$mocks_public_ip" "$STAGING_MOCK_OAUTH2_DOMAIN" "false"
+  # Proxied through Cloudflare (proxied=true) using a Cloudflare Origin CA cert in Caddy
+  update_cloudflare_dns "$mocks_public_ip" "$STAGING_MOCK_OAUTH2_DOMAIN" "true"
 
   local mocks_dir="${ROOT_DIR}/harborline-infrastructure/staging-mocks"
+  local certs_dir="${mocks_dir}/certs"
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "Install Docker on ${mocks_public_ip}, upload staging-mocks/{docker-compose.yml,Caddyfile}, configure UFW (80, 443, VPC 8080), and run docker compose up -d"
+    log_cmd "Ensure Cloudflare Origin CA cert at ${certs_dir}/origin.{pem,key}"
+    log_cmd "Install Docker on ${mocks_public_ip}, upload staging-mocks/{docker-compose.yml,Caddyfile,certs/}, configure UFW (80, 443, VPC 8080), and run docker compose up -d"
     return 0
+  fi
+
+  if [[ ! -s "${certs_dir}/origin.pem" || ! -s "${certs_dir}/origin.key" ]]; then
+    if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+      log_error "Missing ${certs_dir}/origin.{pem,key} and CLOUDFLARE_API_TOKEN is not set to provision a Cloudflare Origin CA cert."
+      return 1
+    fi
+    log_info "Provisioning Cloudflare Origin CA certificate for *.${PRIMARY_DOMAIN}..."
+    mkdir -p "$certs_dir"
+    local csr_file="${certs_dir}/origin.csr"
+    openssl req -new -newkey rsa:2048 -nodes \
+      -keyout "${certs_dir}/origin.key" \
+      -out "$csr_file" \
+      -subj "/CN=*.${PRIMARY_DOMAIN}" >/dev/null 2>&1
+    chmod 600 "${certs_dir}/origin.key"
+    local csr_pem
+    csr_pem=$(cat "$csr_file")
+    local cf_payload cf_resp cf_ok
+    cf_payload=$(jq -n --arg csr "$csr_pem" --arg d1 "*.${PRIMARY_DOMAIN}" --arg d2 "${PRIMARY_DOMAIN}" \
+      '{hostnames: [$d1, $d2], requested_validity: 5475, request_type: "origin-rsa", csr: $csr}')
+    cf_resp=$(curl -sS -X POST "https://api.cloudflare.com/client/v4/certificates" \
+      -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+      -H "Content-Type: application/json" \
+      -d "$cf_payload")
+    cf_ok=$(echo "$cf_resp" | jq -r '.success // false')
+    if [[ "$cf_ok" != "true" ]]; then
+      log_error "Failed to provision Cloudflare Origin CA certificate: $(echo "$cf_resp" | jq -c '.errors // .')"
+      rm -f "${certs_dir}/origin.key" "$csr_file"
+      return 1
+    fi
+    echo "$cf_resp" | jq -r '.result.certificate' > "${certs_dir}/origin.pem"
+    rm -f "$csr_file"
+    log_success "Provisioned Cloudflare Origin CA certificate at ${certs_dir}/origin.pem"
   fi
 
   log_info "Waiting for SSH on mocks droplet ${mocks_public_ip}..."
@@ -1235,10 +1270,13 @@ up_mocks_droplet() {
   ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${mocks_public_ip}" \
     "command -v cloud-init >/dev/null 2>&1 && timeout 90 cloud-init status --wait >/dev/null 2>&1 || true; \
      command -v docker >/dev/null 2>&1 || (export DEBIAN_FRONTEND=noninteractive && apt-get -o DPkg::Lock::Timeout=120 update -qq && apt-get -o DPkg::Lock::Timeout=120 install -y -qq docker.io docker-compose-v2 >/dev/null); \
-     mkdir -p /opt/harborline-mocks"
+     mkdir -p /opt/harborline-mocks/certs"
   scp -o StrictHostKeyChecking=accept-new \
     "${mocks_dir}/docker-compose.yml" "${mocks_dir}/Caddyfile" \
     "${SSH_USER}@${mocks_public_ip}:/opt/harborline-mocks/" >/dev/null
+  scp -o StrictHostKeyChecking=accept-new \
+    "${certs_dir}/origin.pem" "${certs_dir}/origin.key" \
+    "${SSH_USER}@${mocks_public_ip}:/opt/harborline-mocks/certs/" >/dev/null
   ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${mocks_public_ip}" \
     "if command -v ufw >/dev/null 2>&1; then ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw allow in from 10.0.0.0/8 to any port 8080 proto tcp >/dev/null; fi; \
      cd /opt/harborline-mocks && printf 'MOCKS_VPC_IP=%s\nSTAGING_MOCK_OAUTH2_DOMAIN=%s\n' '${MOCKS_VPC_IP}' '${STAGING_MOCK_OAUTH2_DOMAIN}' > .env && docker compose up -d"
