@@ -325,11 +325,11 @@ ensure_spaces_credentials() {
   fi
 
   log_info "Creating DigitalOcean Spaces key 'alldare-spaces-staging'..."
-  local key_output
-  key_output=$(doctl spaces keys create "alldare-spaces-staging-$(date +%s)" --grants "bucket=;permission=fullaccess" 2>/dev/null || true)
-  if [[ -n "$key_output" ]]; then
-    DO_SPACES_KEY=$(echo "$key_output" | grep "Access Key" | tr -d '│' | awk '{print $3}')
-    DO_SPACES_SECRET=$(echo "$key_output" | grep "Secret Key" | tr -d '│' | awk '{print $3}')
+  local key_json
+  key_json=$(doctl spaces keys create "alldare-spaces-staging-$(date +%s)" --grants "bucket=;permission=fullaccess" -o json 2>/dev/null || true)
+  if [[ -n "$key_json" ]]; then
+    DO_SPACES_KEY=$(echo "$key_json" | jq -r '(if type == "array" then .[0] else . end).access_key // empty' 2>/dev/null || true)
+    DO_SPACES_SECRET=$(echo "$key_json" | jq -r '(if type == "array" then .[0] else . end).secret_key // empty' 2>/dev/null || true)
     if [[ -n "$DO_SPACES_KEY" && -n "$DO_SPACES_SECRET" ]]; then
       log_success "Generated new Spaces Key: ${DO_SPACES_KEY}"
       if [[ -f "${ROOT_DIR}/.env.cloud" ]]; then

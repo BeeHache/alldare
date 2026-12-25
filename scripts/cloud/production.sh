@@ -378,8 +378,21 @@ provision_phase_2() {
 
   if [[ -n "$CLOUDFLARE_API_TOKEN" && -n "$CLOUDFLARE_ZONE_ID" ]]; then
     log_info "Automating Cloudflare DNS records via API..."
+    local cdn_origin="${SPACES_BUCKET}.${DO_REGION}.cdn.digitaloceanspaces.com"
     if [[ "$DRY_RUN" == "true" ]]; then
-      log_cmd "curl -s -X POST https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records ..."
+      log_cmd "${SCRIPT_DIR}/cloudflare.sh set-record ${PRIMARY_DOMAIN} ${droplet_a_ip} --type A --proxied"
+      log_cmd "${SCRIPT_DIR}/cloudflare.sh set-record ${API_DOMAIN} ${droplet_a_ip} --type A --proxied"
+      log_cmd "${SCRIPT_DIR}/cloudflare.sh set-record ${PUBLISHER_DOMAIN} ${droplet_a_ip} --type A --proxied"
+      log_cmd "${SCRIPT_DIR}/cloudflare.sh set-record ${PODCASTS_DOMAIN} ${droplet_a_ip} --type A --proxied"
+      log_cmd "${SCRIPT_DIR}/cloudflare.sh set-record ${CDN_DOMAIN} ${cdn_origin} --type CNAME --proxied"
+    else
+      local cf_args=(--domain "$PRIMARY_DOMAIN" --token "$CLOUDFLARE_API_TOKEN" --zone-id "$CLOUDFLARE_ZONE_ID")
+      "${SCRIPT_DIR}/cloudflare.sh" set-record "$PRIMARY_DOMAIN" "$droplet_a_ip" --type A --proxied "${cf_args[@]}"
+      "${SCRIPT_DIR}/cloudflare.sh" set-record "$API_DOMAIN" "$droplet_a_ip" --type A --proxied "${cf_args[@]}"
+      "${SCRIPT_DIR}/cloudflare.sh" set-record "$PUBLISHER_DOMAIN" "$droplet_a_ip" --type A --proxied "${cf_args[@]}"
+      "${SCRIPT_DIR}/cloudflare.sh" set-record "$PODCASTS_DOMAIN" "$droplet_a_ip" --type A --proxied "${cf_args[@]}"
+      "${SCRIPT_DIR}/cloudflare.sh" set-record "$CDN_DOMAIN" "$cdn_origin" --type CNAME --proxied "${cf_args[@]}"
+      log_success "Cloudflare DNS records synchronized for ${PRIMARY_DOMAIN}."
     fi
   else
     log_warn "CLOUDFLARE_API_TOKEN / CLOUDFLARE_ZONE_ID not configured."
@@ -418,9 +431,29 @@ provision_phase_3() {
 
   log_info "2. Enforcing DO Cloud Firewall on Droplet B (${droplet_b_ip}) [DROP 0.0.0.0/0]..."
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute firewall create --name alldare-admin-fw --inbound-rules '' --outbound-rules protocol:tcp,ports:all,address:0.0.0.0/0 protocol:udp,ports:all,address:0.0.0.0/0 --droplet-ids <droplet_b_id>"
+    log_cmd "doctl compute firewall create --name alldare-admin-fw --inbound-rules '' --outbound-rules 'protocol:tcp,ports:all,address:0.0.0.0/0 protocol:udp,ports:all,address:0.0.0.0/0' --droplet-ids <droplet_b_id>"
   else
-    log_info "Ensuring Droplet B drops all public inbound connections (Zero-Trust via Tailscale)."
+    local droplet_b_id fw_id
+    droplet_b_id=$(doctl compute droplet list --tag-name "$DROPLET_B_TAG" --format ID --no-header 2>/dev/null | head -n 1 || true)
+    if [[ -z "$droplet_b_id" ]]; then
+      droplet_b_id=$(doctl compute droplet list --format ID,PublicIPv4 --no-header 2>/dev/null | awk -v ip="$droplet_b_ip" '$2 == ip {print $1}' | head -n 1 || true)
+    fi
+    if [[ -z "$droplet_b_id" ]]; then
+      log_warn "Could not resolve Droplet B ID for IP ${droplet_b_ip}; skipping DO Cloud Firewall attachment."
+    else
+      fw_id=$(doctl compute firewall list --format ID,Name --no-header 2>/dev/null | awk '$2 == "alldare-admin-fw" {print $1}' | head -n 1 || true)
+      if [[ -z "$fw_id" ]]; then
+        doctl compute firewall create \
+          --name alldare-admin-fw \
+          --inbound-rules "" \
+          --outbound-rules "protocol:tcp,ports:all,address:0.0.0.0/0 protocol:udp,ports:all,address:0.0.0.0/0" \
+          --droplet-ids "$droplet_b_id" >/dev/null
+        log_success "Created DO Cloud Firewall 'alldare-admin-fw' on Droplet B (ID: ${droplet_b_id})."
+      else
+        doctl compute firewall add-droplets "$fw_id" --droplet-ids "$droplet_b_id" >/dev/null 2>&1 || true
+        log_success "Attached DO Cloud Firewall 'alldare-admin-fw' (${fw_id}) to Droplet B (ID: ${droplet_b_id})."
+      fi
+    fi
   fi
 
   log_info "3. Tailscale WireGuard Mesh Setup on Droplets A & B (Encrypted East-West + Admin Zero-Trust):"
