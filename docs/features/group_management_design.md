@@ -11,34 +11,34 @@
 - Allow any user to **create and own a group**
 - Implement a **tiered role system** with delegatable privileges
 - Support three **group visibility types**: public, private, secret
-- Integrate **group media** cleanly with the existing `alldare-media` permission model (Unix-style bits + `groupId` already in `FileMetadata`)
+- Integrate **group media** cleanly with the existing `harborline-media` permission model (Unix-style bits + `groupId` already in `FileMetadata`)
 - Tie group membership into **E2EE group messaging** as the authoritative source of truth
-- Keep `alldare-profiles` as the single owner of group identity and membership
+- Keep `harborline-profiles` as the single owner of group identity and membership
 
 ### Non‑Goals (for v1)
-- Group-level content feeds (handled by `alldare-feeds` reacting to group membership events)
+- Group-level content feeds (handled by `harborline-feeds` reacting to group membership events)
 - Group moderation queues / reported content (future)
-- Paid / gated groups (future — connects to `alldare-billing`)
-- Group analytics dashboards (handled by `alldare-statistics` reacting to stream events)
+- Paid / gated groups (future — connects to `harborline-billing`)
+- Group analytics dashboards (handled by `harborline-statistics` reacting to stream events)
 
 ---
 
 ## 2. Service Ownership
 
-Groups are a **feature of `alldare-profiles`**. Groups are fundamentally a social graph construct — a named, structured collection of users with roles — which already lives in profiles.
+Groups are a **feature of `harborline-profiles`**. Groups are fundamentally a social graph construct — a named, structured collection of users with roles — which already lives in profiles.
 
 ```mermaid
 flowchart TB
-    Client -->|"HTTP"| GW["API Gateway<br/>(alldare-web)"]
-    GW -->|"Group CRUD<br/>Membership"| PROF["alldare-profiles<br/>(group authority)"]
-    GW -->|"Media upload URL<br/>Media download URL"| MEDIA["alldare-media<br/>(storage authority)"]
+    Client -->|"HTTP"| GW["API Gateway<br/>(harborline-web)"]
+    GW -->|"Group CRUD<br/>Membership"| PROF["harborline-profiles<br/>(group authority)"]
+    GW -->|"Media upload URL<br/>Media download URL"| MEDIA["harborline-media<br/>(storage authority)"]
 
     PROF -->|"stream:groups events"| MSG_BROKER["Kvrocks / Redpanda"]
     MEDIA -->|"Membership check<br/>(SISMEMBER)"| VALKEY["Valkey 8.0"]
 
-    MSG_BROKER -->|"group events"| FEEDS["alldare-feeds<br/>(fan-out)"]
-    MSG_BROKER -->|"group events"| MSG["alldare-messaging<br/>(E2EE key rotation)"]
-    MSG_BROKER -->|"group events"| STATS["alldare-statistics<br/>(metrics)"]
+    MSG_BROKER -->|"group events"| FEEDS["harborline-feeds<br/>(fan-out)"]
+    MSG_BROKER -->|"group events"| MSG["harborline-messaging<br/>(E2EE key rotation)"]
+    MSG_BROKER -->|"group events"| STATS["harborline-statistics<br/>(metrics)"]
 ```
 
 ---
@@ -96,7 +96,7 @@ OWNER
 
 ---
 
-## 5. Data Model (`alldare-profiles` PostgreSQL)
+## 5. Data Model (`harborline-profiles` PostgreSQL)
 
 ```sql
 -- The group itself
@@ -105,8 +105,8 @@ CREATE TABLE groups (
     handle              VARCHAR(50) UNIQUE NOT NULL,    -- @cooking-with-alice
     display_name        VARCHAR(100) NOT NULL,
     description         TEXT,
-    avatar_media_id     UUID,                           -- ref to alldare-media file_metadata.id
-    banner_media_id     UUID,                           -- ref to alldare-media file_metadata.id
+    avatar_media_id     UUID,                           -- ref to harborline-media file_metadata.id
+    banner_media_id     UUID,                           -- ref to harborline-media file_metadata.id
     type                VARCHAR(10) NOT NULL CHECK (type IN ('public','private','secret')),
     upload_policy       VARCHAR(25) NOT NULL            -- who can upload media
                         DEFAULT 'ALL_MEMBERS'
@@ -191,7 +191,7 @@ SADD  group_members:{groupId}  {userId}
 SREM  group_members:{groupId}  {userId}
 SISMEMBER group_members:{groupId}  {userId}  → 0 or 1
 
-# Role lookup (used by alldare-media for permission checks)
+# Role lookup (used by harborline-media for permission checks)
 HSET  group_role:{groupId}:{userId}  role  "moderator"
 HGET  group_role:{groupId}:{userId}  role
 
@@ -202,7 +202,7 @@ HSET  group:{groupId}
     type            "public"
     upload_policy   "ALL_MEMBERS"
     member_count    1423
-    avatar_url      "https://cdn.alldare.online/public/groups/..."
+    avatar_url      "https://cdn.harborline.social/public/groups/..."
 TTL: 3600s (invalidated on any group update)
 
 # User's group list (for sidebar / navigation)
@@ -211,10 +211,10 @@ SADD  user_groups:{userId}  {groupId}
 
 ---
 
-## 7. Media Integration with `alldare-media`
+## 7. Media Integration with `harborline-media`
 
 > [!IMPORTANT]
-> `alldare-media` already implements a Unix-style permission model (`ownerRead`, `ownerWrite`, `groupRead`, `groupWrite`, `worldRead`) and already has a `groupId` column on `file_metadata`. The design builds on these existing primitives rather than duplicating them.
+> `harborline-media` already implements a Unix-style permission model (`ownerRead`, `ownerWrite`, `groupRead`, `groupWrite`, `worldRead`) and already has a `groupId` column on `file_metadata`. The design builds on these existing primitives rather than duplicating them.
 
 ### 7.1 S3 Key Structure
 
@@ -244,7 +244,7 @@ When a file is uploaded in a group context, its `FileMetadata` row is created wi
 | `groupWrite` | `true` | Owner of the file can replace/delete (moderators+ also can via service logic) |
 | `worldRead` | `true` (public group) / `false` (private/secret) | CDN vs presigned delivery |
 
-### 7.3 Group membership check in `alldare-media`
+### 7.3 Group membership check in `harborline-media`
 
 The existing `getDownloadUrl` has a TODO for group checks. The implementation should:
 
@@ -252,7 +252,7 @@ The existing `getDownloadUrl` has a TODO for group checks. The implementation sh
 1. File has groupRead=true and groupId set
 2. Check Valkey: SISMEMBER group_members:{groupId} {requestingUserId}
 3. If hit → issue presigned URL (or CDN URL if worldRead=true)
-4. If miss (key not cached) → gRPC call to alldare-profiles to verify membership
+4. If miss (key not cached) → gRPC call to harborline-profiles to verify membership
 5. If not a member → AccessDeniedException
 ```
 
@@ -260,7 +260,7 @@ This keeps cross-service calls off the hot path for cached membership data.
 
 ### 7.4 Upload permission enforcement
 
-Before issuing a presigned upload URL for a group context, `alldare-media` must verify the requesting user satisfies the group's `upload_policy`:
+Before issuing a presigned upload URL for a group context, `harborline-media` must verify the requesting user satisfies the group's `upload_policy`:
 
 ```
 upload_policy       Minimum role required to upload
@@ -292,7 +292,7 @@ The existing `GET /api/v1/storage/presigned-url` needs two optional parameters:
 
 ### 7.7 Group media listing endpoint
 
-A new endpoint on `alldare-media`:
+A new endpoint on `harborline-media`:
 
 ```
 GET /api/v1/storage/group-media/{groupId}
@@ -322,11 +322,11 @@ public record MediaUploadEvent(
 ) { ... }
 ```
 
-Consumers (`alldare-statistics`, `alldare-feeds`) check which field is populated to route the event correctly.
+Consumers (`harborline-statistics`, `harborline-feeds`) check which field is populated to route the event correctly.
 
 ---
 
-## 8. REST API (`alldare-profiles`)
+## 8. REST API (`harborline-profiles`)
 
 ### Group CRUD
 
@@ -383,7 +383,7 @@ GET    /v1/groups/{groupId}/audit-log           Paginated audit history (admin+)
 
 ## 9. Event Stream — `stream:groups`
 
-Published by `alldare-profiles` to Apache Kvrocks streams whenever group state changes. Other services subscribe.
+Published by `harborline-profiles` to Apache Kvrocks streams whenever group state changes. Other services subscribe.
 
 ```
 XADD stream:groups * 
@@ -398,7 +398,7 @@ XADD stream:groups *
 
 ### Event types and consumers
 
-| Event | `alldare-feeds` | `alldare-messaging` | `alldare-statistics` | `alldare-media` |
+| Event | `harborline-feeds` | `harborline-messaging` | `harborline-statistics` | `harborline-media` |
 |-------|:--------------:|:------------------:|:--------------------:|:---------------:|
 | `group_created` | — | Provision E2EE conversation | Increment group count | — |
 | `member_added` | Begin fan-out of group content to new member | Distribute Sender Keys | Track join | Invalidate membership cache |
@@ -411,20 +411,20 @@ XADD stream:groups *
 
 ## 10. E2EE Messaging Integration
 
-The E2EE group conversation in `alldare-messaging` is **subordinate** to the group in `alldare-profiles`:
+The E2EE group conversation in `harborline-messaging` is **subordinate** to the group in `harborline-profiles`:
 
 | Responsibility | Owner |
 |----------------|-------|
-| Who is in the group | `alldare-profiles` (source of truth) |
-| Sender Key distribution | `alldare-messaging` (reacts to `stream:groups` events) |
-| Message storage & delivery | `alldare-messaging` |
-| Membership enforcement | `alldare-profiles` |
+| Who is in the group | `harborline-profiles` (source of truth) |
+| Sender Key distribution | `harborline-messaging` (reacts to `stream:groups` events) |
+| Message storage & delivery | `harborline-messaging` |
+| Membership enforcement | `harborline-profiles` |
 
 ```mermaid
 sequenceDiagram
-    participant P as alldare-profiles
+    participant P as harborline-profiles
     participant S as stream:groups
-    participant M as alldare-messaging
+    participant M as harborline-messaging
 
     P->>S: XADD member_added { groupId, userId }
     S->>M: Consumer reads event
@@ -443,7 +443,7 @@ sequenceDiagram
 
 ## 11. Group Media Gallery
 
-Each group exposes a **browsable media archive** — served by `alldare-media` querying `file_metadata WHERE group_id = ?`.
+Each group exposes a **browsable media archive** — served by `harborline-media` querying `file_metadata WHERE group_id = ?`.
 
 ### Access rules
 
@@ -455,7 +455,7 @@ Each group exposes a **browsable media archive** — served by `alldare-media` q
 
 ### Pinning
 
-Moderators+ can pin up to **20** media items to the top of the gallery. Pinned items are tracked in a lightweight table in `alldare-profiles` (not `alldare-media`, since it's a social graph concern):
+Moderators+ can pin up to **20** media items to the top of the gallery. Pinned items are tracked in a lightweight table in `harborline-profiles` (not `harborline-media`, since it's a social graph concern):
 
 ```sql
 CREATE TABLE group_pinned_media (
@@ -472,8 +472,8 @@ CREATE TABLE group_pinned_media (
 | Group tier | Storage quota |
 |------------|--------------|
 | Free group | 1 GB across all member uploads |
-| Alldare+ group | 10 GB |
-| Alldare Pro group | 100 GB |
+| Harborline+ group | 10 GB |
+| Harborline Pro group | 100 GB |
 
 Enforced by summing `file_metadata` sizes for a given `group_id` before issuing a new presigned upload URL.
 
@@ -481,13 +481,13 @@ Enforced by summing `file_metadata` sizes for a given `group_id` before issuing 
 
 ## 12. Group Avatar & Banner
 
-Both are managed via `alldare-media`. The upload flow:
+Both are managed via `harborline-media`. The upload flow:
 
 ```mermaid
 sequenceDiagram
     participant Client
-    participant Profiles as alldare-profiles
-    participant Media as alldare-media
+    participant Profiles as harborline-profiles
+    participant Media as harborline-media
     participant S3
 
     Client->>Profiles: PATCH /v1/groups/{groupId} (request avatar update)
@@ -509,7 +509,7 @@ sequenceDiagram
 
 ## 13. Changes Required to Existing Services
 
-### `alldare-media`
+### `harborline-media`
 
 | Change | Priority | Details |
 |--------|----------|---------|
@@ -521,7 +521,7 @@ sequenceDiagram
 | Extend `MediaUploadEvent` with optional `groupId` | **Medium** | Enables statistics and feed routing |
 | Add upload policy enforcement | **Medium** | Check role before issuing presigned URL |
 
-### `alldare-common`
+### `harborline-common`
 
 | Change | Priority | Details |
 |--------|----------|---------|

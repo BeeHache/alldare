@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Dependency Vulnerability Audit & Baseline Suite
+# Harborline Platform — Dependency Vulnerability Audit & Baseline Suite
 #
 # Validates:
 #   1. Maven Backend Dependencies Security Baseline (checks for high-risk components)
@@ -49,7 +49,7 @@ log_test() {
 }
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}      Alldare Platform — Dependency Vulnerability Audit Suite       ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}      Harborline Platform — Dependency Vulnerability Audit Suite       ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}\n"
 
 # ------------------------------------------------------------------------------
@@ -57,7 +57,7 @@ echo -e "${CLR_CYAN}${CLR_BOLD}=================================================
 # ------------------------------------------------------------------------------
 echo -e "${CLR_BOLD}[1/4] Auditing Java Maven Backend Dependencies...${CLR_RESET}"
 
-STATELESS_POM="$WORKSPACE_ROOT/alldare-parent-stateless/pom.xml"
+STATELESS_POM="$WORKSPACE_ROOT/harborline-parent/pom.xml"
 if [ -f "$STATELESS_POM" ]; then
     # Verify Java 25 & Spring Boot 4.x baseline
     if grep -q "<java.version>25</java.version>" "$STATELESS_POM" && grep -q "<spring.boot.version>4.1.0-RC1</spring.boot.version>" "$STATELESS_POM"; then
@@ -113,7 +113,7 @@ else
 fi
 
 # Verify OpenResty edge uses hardened minimal Alpine base
-GATEWAY_DOCKERFILE="$WORKSPACE_ROOT/alldare-gateway/Dockerfile"
+GATEWAY_DOCKERFILE="$WORKSPACE_ROOT/harborline-gateway/Dockerfile"
 if [ -f "$GATEWAY_DOCKERFILE" ] && grep -q "FROM openresty/openresty:alpine" "$GATEWAY_DOCKERFILE"; then
     log_test "OpenResty Ingress Gateway uses minimal hardened Alpine base" "PASS"
 else
@@ -121,11 +121,11 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# Test 3: NPM Frontend Production Audit: alldare-publisher
+# Test 3: NPM Frontend Production Audit: harborline-publisher
 # ------------------------------------------------------------------------------
-echo -e "\n${CLR_BOLD}[3/4] Auditing Frontend Production NPM Dependencies: alldare-publisher...${CLR_RESET}"
+echo -e "\n${CLR_BOLD}[3/4] Auditing Frontend Production NPM Dependencies: harborline-publisher...${CLR_RESET}"
 
-PUBLISHER_DIR="$WORKSPACE_ROOT/alldare-publisher"
+PUBLISHER_DIR="$WORKSPACE_ROOT/harborline-publisher"
 if [ -d "$PUBLISHER_DIR" ] && [ -f "$PUBLISHER_DIR/package.json" ]; then
     AUDIT_OUT=$(cd "$PUBLISHER_DIR" && npm audit --omit=dev --json 2>/dev/null || true)
     
@@ -133,47 +133,47 @@ if [ -d "$PUBLISHER_DIR" ] && [ -f "$PUBLISHER_DIR/package.json" ]; then
     CRIT_COUNT=$(echo "$AUDIT_OUT" | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('metadata', {}).get('vulnerabilities', {}).get('critical', 0))" 2>/dev/null || echo "0")
     
     if [ "$CRIT_COUNT" -eq 0 ]; then
-        log_test "Zero CRITICAL vulnerabilities in alldare-publisher production runtime" "PASS"
+        log_test "Zero CRITICAL vulnerabilities in harborline-publisher production runtime" "PASS"
     else
-        log_test "Zero CRITICAL vulnerabilities in alldare-publisher production runtime" "FAIL" "Found $CRIT_COUNT critical vulnerabilities"
+        log_test "Zero CRITICAL vulnerabilities in harborline-publisher production runtime" "FAIL" "Found $CRIT_COUNT critical vulnerabilities"
     fi
 
     # Verify triaged Angular client-only SPA status (8 moderate/high related to Angular 19 SSR/i18n, zero server-side exposure)
     HIGH_COUNT=$(echo "$AUDIT_OUT" | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('metadata', {}).get('vulnerabilities', {}).get('high', 0))" 2>/dev/null || echo "0")
     if [ "$HIGH_COUNT" -le 4 ]; then
-        log_test "alldare-publisher vulnerabilities triaged within documented SPA threshold" "PASS"
+        log_test "harborline-publisher vulnerabilities triaged within documented SPA threshold" "PASS"
     else
-        log_test "alldare-publisher vulnerabilities triaged within documented SPA threshold" "FAIL" "Unexpected high vulnerability count: $HIGH_COUNT"
+        log_test "harborline-publisher vulnerabilities triaged within documented SPA threshold" "FAIL" "Unexpected high vulnerability count: $HIGH_COUNT"
     fi
 else
-    log_test "alldare-publisher package exists" "FAIL" "Directory not found"
+    log_test "harborline-publisher package exists" "FAIL" "Directory not found"
 fi
 
 # ------------------------------------------------------------------------------
-# Test 4: NPM Frontend Production Audit: alldare-web
+# Test 4: NPM Frontend Production Audit: harborline-web
 # ------------------------------------------------------------------------------
-echo -e "\n${CLR_BOLD}[4/4] Auditing Frontend Production NPM Dependencies: alldare-web...${CLR_RESET}"
+echo -e "\n${CLR_BOLD}[4/4] Auditing Frontend Production NPM Dependencies: harborline-web...${CLR_RESET}"
 
-WEB_DIR="$WORKSPACE_ROOT/alldare-web"
+WEB_DIR="$WORKSPACE_ROOT/harborline-web"
 if [ -d "$WEB_DIR" ] && [ -f "$WEB_DIR/package.json" ]; then
     AUDIT_OUT=$(cd "$WEB_DIR" && npm audit --omit=dev --json 2>/dev/null || true)
     
     CRIT_COUNT=$(echo "$AUDIT_OUT" | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('metadata', {}).get('vulnerabilities', {}).get('critical', 0))" 2>/dev/null || echo "0")
     
     if [ "$CRIT_COUNT" -eq 0 ]; then
-        log_test "Zero CRITICAL vulnerabilities in alldare-web production runtime (proxy-addr patched)" "PASS"
+        log_test "Zero CRITICAL vulnerabilities in harborline-web production runtime (proxy-addr patched)" "PASS"
     else
-        log_test "Zero CRITICAL vulnerabilities in alldare-web production runtime" "FAIL" "Found $CRIT_COUNT critical vulnerabilities"
+        log_test "Zero CRITICAL vulnerabilities in harborline-web production runtime" "FAIL" "Found $CRIT_COUNT critical vulnerabilities"
     fi
 
     HIGH_COUNT=$(echo "$AUDIT_OUT" | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('metadata', {}).get('vulnerabilities', {}).get('high', 0))" 2>/dev/null || echo "0")
     if [ "$HIGH_COUNT" -le 10 ]; then
-        log_test "alldare-web vulnerabilities triaged within documented SPA threshold" "PASS"
+        log_test "harborline-web vulnerabilities triaged within documented SPA threshold" "PASS"
     else
-        log_test "alldare-web vulnerabilities triaged within documented SPA threshold" "FAIL" "Unexpected high vulnerability count: $HIGH_COUNT"
+        log_test "harborline-web vulnerabilities triaged within documented SPA threshold" "FAIL" "Unexpected high vulnerability count: $HIGH_COUNT"
     fi
 else
-    log_test "alldare-web package exists" "FAIL" "Directory not found"
+    log_test "harborline-web package exists" "FAIL" "Directory not found"
 fi
 
 # ------------------------------------------------------------------------------

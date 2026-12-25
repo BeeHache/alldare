@@ -1,6 +1,6 @@
-# Alldare Platform — Playwright E2E Test Suite (`tests/e2e`)
+# Harborline Platform — Playwright E2E Test Suite (`tests/e2e`)
 
-This directory houses the **Playwright End-to-End (E2E) Browser Automation Suite** for the Alldare Platform.
+This directory houses the **Playwright End-to-End (E2E) Browser Automation Suite** for the Harborline Platform.
 
 It exercises real browser rendering engines (**Chromium** and **WebKit/Safari**) against the integrated microservices and web user interfaces, catching regressions in:
 * Native HTML5 audio decoding, buffering, and live chunked streaming.
@@ -12,16 +12,16 @@ It exercises real browser rendering engines (**Chromium** and **WebKit/Safari**)
 
 ## 1. Quick Start
 
-### Recommended: Via Unified Platform CLI (`./alldare`)
+### Recommended: Via Unified Platform CLI (`./harborline`)
 ```bash
 # Run full E2E test suite
-./alldare test e2e
+./harborline test e2e
 
 # Run with interactive UI mode
-./alldare test e2e --ui
+./harborline test e2e --ui
 
 # Run against a specific target environment
-E2E_BASE_URL="http://localhost:3000" ./alldare test e2e
+E2E_BASE_URL="http://localhost:3000" ./harborline test e2e
 ```
 
 ### Direct NPM Execution
@@ -71,5 +71,5 @@ The test suite automatically targets `http://localhost:3000` by default (Phase 0
 | **Local Staff Admin Gateway (Droplet B)** | `http://localhost:3000` *(Default)* |
 | **Local Phase 0 Gateway (Droplet Phase 0)** | `http://localhost:8080` (or `http://localhost:80`) |
 | **Local Publisher UI Direct** | `http://localhost:4200` |
-| **Ephemeral Staging Cloud** | `https://staging-phase0.alldare.net` |
-| **Production Cloud (Verification)** | `https://alldare.net` |
+| **Ephemeral Staging Cloud** | `https://staging-phase0.harborline.net` |
+| **Production Cloud (Verification)** | `https://harborline.net` |

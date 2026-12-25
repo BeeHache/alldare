@@ -1,9 +1,9 @@
-# Alldare Platform — Operational Toolchain (`scripts/`)
+# Harborline Platform — Operational Toolchain (`scripts/`)
 
-This directory houses the operational, lifecycle, testing, and multi-repository scripts supporting the decentralized Alldare Platform.
+This directory houses the operational, lifecycle, testing, and multi-repository scripts supporting the decentralized Harborline Platform.
 
 > [!TIP]
-> The recommended entry point for executing these scripts is the root **Unified Platform CLI** (`./alldare`). Direct execution of scripts within `scripts/` and their respective subdirectories is also fully supported.
+> The recommended entry point for executing these scripts is the root **Unified Platform CLI** (`./harborline`). Direct execution of scripts within `scripts/` and their respective subdirectories is also fully supported.
 
 ---
 
@@ -35,7 +35,7 @@ Operational CLI scripts managing external cloud infrastructure, DNS, object stor
 * **`staging-reaper.sh`**: Automated TTL Reaper. Scheduled cron job detecting and tearing down orphaned staging Droplets exceeding maximum age thresholds.
 * **`cloudflare.sh`**: Cloudflare DNS & Edge Automation CLI. Manages DNS records (A, CNAME), SSL/TLS strict mode, and edge cache purging.
 * **`sync-cloudflare-ufw.sh`**: Firewall Synchronizer. Fetches official Cloudflare edge IP ranges and configures host UFW firewalls to drop direct IP traffic.
-* **`run-staging-load-test.sh`**: Ephemeral k6 Load Testing Orchestrator. Provisions an ephemeral generator droplet in DigitalOcean `nyc3` (`alldare-vpc-nyc3`), executes multi-stage k6 scenarios against the staging gateway, extracts performance reports, and auto-destroys the generator node.
+* **`run-staging-load-test.sh`**: Ephemeral k6 Load Testing Orchestrator. Provisions an ephemeral generator droplet in DigitalOcean `nyc3` (`harborline-vpc-nyc3`), executes multi-stage k6 scenarios against the staging gateway, extracts performance reports, and auto-destroys the generator node.
 * **`manage-spaces.py`**: DigitalOcean Spaces Manager. Idempotently provisions S3 buckets, CORS policies, file expiration lifecycles, and CDN origins.
 
 ### 💻 Local Development (`scripts/local/`)
@@ -77,7 +77,7 @@ Automated verification, compliance testing, and security scanning suites:
 Android Virtual Device (AVD) and Kotlin Multiplatform build helpers:
 * **`start-emulator.sh`**: Auto-detects Android SDK installation, selects an available AVD, and boots the native emulator with GPU acceleration.
 * **`build-apk.sh`**: Compiles the KMP project and builds the debug Android application APK (`androidApp-debug.apk`).
-* **`deploy-apk.sh`**: Locates running ADB devices/emulators, installs the APK, and launches `online.alldare.mobile`.
+* **`deploy-apk.sh`**: Locates running ADB devices/emulators, installs the APK, and launches `social.harborline.mobile`.
 * **`tail-logcat.sh`**: Tails and formats Android system logcat output filtered for the platform package ID.
 
 ### 📦 Workspace & Multi-Repo (`scripts/workspace/`)
@@ -99,22 +99,22 @@ Coordination tools for managing the 29 decoupled platform repositories:
 
 ## 3. Usage & CLI Dispatcher
 
-### Preferred: Unified CLI (`./alldare`)
+### Preferred: Unified CLI (`./harborline`)
 ```bash
 # View command help
-./alldare --help
+./harborline --help
 
 # Start local infrastructure
-./alldare local infra start
+./harborline local infra start
 
 # Run automated smoke suite
-./alldare test smoke
+./harborline test smoke
 
 # Run route contract parity check
-./alldare test parity
+./harborline test parity
 
 # Pull master across all 29 repos
-./alldare repo pull
+./harborline repo pull
 ```
 
 ### Direct Script Execution

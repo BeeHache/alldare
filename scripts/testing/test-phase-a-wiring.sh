@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Phase A Production Wiring & Manifest Remediation Audit
+# Harborline Platform — Phase A Production Wiring & Manifest Remediation Audit
 #
 # Validates all 5 P0 Pre-Launch Phase A Remediations:
 #   1. Parent Cloud Lifecycle & Firewall Parity:
 #      - Droplet B production sizing standardized on s-2vcpu-4gb ($24/mo)
 #      - UFW synchronizer permits DO Private VPC east-west ports
 #        (9080:9090, 9000, 6379, 8123, 9100, 7007)
-#   2. Chronicle Queue L1 WAL Outbox Durability (alldare-infrastructure):
-#      - Persistent outbox_* volumes mounted at /var/log/alldare/outbox across all 9 Core
-#        stateful services and alldare-admin on Droplet B
+#   2. Chronicle Queue L1 WAL Outbox Durability (harborline-infrastructure):
+#      - Persistent outbox_* volumes mounted at /var/log/harborline/outbox across all 9 Core
+#        stateful services and harborline-admin on Droplet B
 #   3. Admin & Core BFF gRPC Wiring & DB Pool Budgeting:
 #      - FINANCIAL_GRPC_ADDRESS and UNLEASH_ENABLED=false on Core BFF
 #      - VPC port bindings (:9000 JWKS, :9090 gRPC, :6379 Kvrocks) on Droplet A
@@ -20,7 +20,7 @@
 #      - Separate apache/kvrocks (messaging) and valkey allkeys-lru (cache) in prod & staging
 #      - SPRING_FLYWAY_VALIDATE_ON_MIGRATE="true" in Phase 0 prod & staging
 #   5. Cross-Droplet Observability & Log Archival:
-#      - OpenResty VPC-restricted metrics listener on :9100 (alldare-gateway & infra configs)
+#      - OpenResty VPC-restricted metrics listener on :9100 (harborline-gateway & infra configs)
 #      - Prometheus scraping droplet-a:9100/metrics/<service>
 #      - Vector shipping gzipped JSON batches to aws_s3 (no console no-op sink)
 #      - Dozzle remote agent (:7007) on Droplet A wired to Droplet B DOZZLE_REMOTE_AGENT
@@ -38,8 +38,8 @@ else
   ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || (cd -- "${SCRIPT_DIR}/../.." && pwd -P))"
 fi
 
-GATEWAY_DIR="${ROOT_DIR}/alldare-gateway"
-INFRA_DIR="${ROOT_DIR}/alldare-infrastructure"
+GATEWAY_DIR="${ROOT_DIR}/harborline-gateway"
+INFRA_DIR="${ROOT_DIR}/harborline-infrastructure"
 
 # ANSI Colors
 if [[ -t 1 ]]; then
@@ -105,7 +105,7 @@ assert_not_contains() {
 }
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare Platform — Phase A Production Wiring & Manifest Audit    ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}  Harborline Platform — Phase A Production Wiring & Manifest Audit    ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}\n"
 
 # ------------------------------------------------------------------------------
@@ -136,40 +136,40 @@ assert_contains "$MASTER_PLAN" 's-2vcpu-4gb' \
   "master_infrastructure_plan.md reflects standardized s-2vcpu-4gb Droplet B tier"
 
 # ------------------------------------------------------------------------------
-# 2. Edge Gateway VPC Metrics Proxy Checks (alldare-gateway)
+# 2. Edge Gateway VPC Metrics Proxy Checks (harborline-gateway)
 # ------------------------------------------------------------------------------
-echo -e "\n${CLR_BOLD}2. OpenResty VPC Metrics Proxy Audit (alldare-gateway):${CLR_RESET}"
+echo -e "\n${CLR_BOLD}2. OpenResty VPC Metrics Proxy Audit (harborline-gateway):${CLR_RESET}"
 
 if [[ ! -d "$GATEWAY_DIR" ]]; then
-  echo -e "  [${CLR_YELLOW}INFO${CLR_RESET}] alldare-gateway sub-repo not cloned in current checkout; skipping sub-repo checks."
+  echo -e "  [${CLR_YELLOW}INFO${CLR_RESET}] harborline-gateway sub-repo not cloned in current checkout; skipping sub-repo checks."
 else
   assert_contains "${GATEWAY_DIR}/conf.d/gateway.conf" 'listen 9100;' \
-    "alldare-gateway/conf.d/gateway.conf defines internal VPC listener on :9100"
+    "harborline-gateway/conf.d/gateway.conf defines internal VPC listener on :9100"
   assert_contains "${GATEWAY_DIR}/conf.d/gateway.conf" 'location = /metrics/podcasts' \
-    "alldare-gateway/conf.d/gateway.conf routes /metrics/<service> to downstream actuators"
+    "harborline-gateway/conf.d/gateway.conf routes /metrics/<service> to downstream actuators"
   assert_contains "${GATEWAY_DIR}/Dockerfile" 'EXPOSE 80 443 9100' \
-    "alldare-gateway/Dockerfile exposes port 9100"
+    "harborline-gateway/Dockerfile exposes port 9100"
 fi
 
 # ------------------------------------------------------------------------------
-# 3. Infrastructure Compose & Observability Wiring Checks (alldare-infrastructure)
+# 3. Infrastructure Compose & Observability Wiring Checks (harborline-infrastructure)
 # ------------------------------------------------------------------------------
-echo -e "\n${CLR_BOLD}3. Infrastructure Manifest & Observability Audit (alldare-infrastructure):${CLR_RESET}"
+echo -e "\n${CLR_BOLD}3. Infrastructure Manifest & Observability Audit (harborline-infrastructure):${CLR_RESET}"
 
 if [[ ! -d "$INFRA_DIR" ]]; then
-  echo -e "  [${CLR_YELLOW}INFO${CLR_RESET}] alldare-infrastructure sub-repo not cloned in current checkout; skipping sub-repo checks."
+  echo -e "  [${CLR_YELLOW}INFO${CLR_RESET}] harborline-infrastructure sub-repo not cloned in current checkout; skipping sub-repo checks."
 else
   # 3a. Chronicle Queue L1 Outbox Volumes & VPC Bindings on Droplet A (prod & staging)
   CORE_OUTBOX_VOLS=(
-    "outbox_auth:/var/log/alldare/outbox"
-    "outbox_profiles:/var/log/alldare/outbox"
-    "outbox_posts:/var/log/alldare/outbox"
-    "outbox_feeds:/var/log/alldare/outbox"
-    "outbox_comments:/var/log/alldare/outbox"
-    "outbox_media:/var/log/alldare/outbox"
-    "outbox_podcasts:/var/log/alldare/outbox"
-    "outbox_financial:/var/log/alldare/outbox"
-    "outbox_statistics:/var/log/alldare/outbox"
+    "outbox_auth:/var/log/harborline/outbox"
+    "outbox_profiles:/var/log/harborline/outbox"
+    "outbox_posts:/var/log/harborline/outbox"
+    "outbox_feeds:/var/log/harborline/outbox"
+    "outbox_comments:/var/log/harborline/outbox"
+    "outbox_media:/var/log/harborline/outbox"
+    "outbox_podcasts:/var/log/harborline/outbox"
+    "outbox_financial:/var/log/harborline/outbox"
+    "outbox_statistics:/var/log/harborline/outbox"
   )
 
   for env_file in "droplet-a-core/docker-compose.prod.yml" "droplet-a-core/docker-compose.staging.yml"; do
@@ -202,8 +202,8 @@ else
   # 3b. Droplet B Admin gRPC Wiring, Outbox Volume & DB Pool Cap (prod & staging)
   for admin_cf_rel in "droplet-b-admin/docker-compose.prod.yml" "droplet-b-admin/docker-compose.staging.yml"; do
     admin_cf="${INFRA_DIR}/${admin_cf_rel}"
-    assert_contains "$admin_cf" 'outbox_admin:/var/log/alldare/outbox' \
-      "${admin_cf_rel}: mounts persistent outbox_admin volume on alldare-admin"
+    assert_contains "$admin_cf" 'outbox_admin:/var/log/harborline/outbox' \
+      "${admin_cf_rel}: mounts persistent outbox_admin volume on harborline-admin"
     assert_contains "$admin_cf" 'GRPC_CLIENT_AUTH_ADDRESS=static://\$\{DROPLET_A_VPC_IP\}:9090' \
       "${admin_cf_rel}: targets auth gRPC on :9090"
     assert_not_contains "$admin_cf" 'GRPC_CLIENT_AUTH_ADDRESS=.*:9000' \
@@ -217,7 +217,7 @@ else
     assert_contains "$admin_cf" 'GATEWAY_INTERNAL_SECRET=' \
       "${admin_cf_rel}: injects GATEWAY_INTERNAL_SECRET for gRPC metadata auth"
     assert_contains "$admin_cf" 'SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=[0-9]+' \
-      "${admin_cf_rel}: explicitly configures alldare-admin HikariCP pool size"
+      "${admin_cf_rel}: explicitly configures harborline-admin HikariCP pool size"
     assert_contains "$admin_cf" 'TieredStopAtLevel=1' \
       "${admin_cf_rel}: tunes admin JVM JIT memory with -XX:TieredStopAtLevel=1"
     assert_contains "$admin_cf" 'DOZZLE_REMOTE_AGENT=' \

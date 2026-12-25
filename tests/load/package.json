@@ -1,8 +1,8 @@
 {
-  "name": "alldare-load-tests",
+  "name": "harborline-load-tests",
   "version": "1.0.0",
   "private": true,
-  "description": "k6 load, stress, and capacity testing suite for the Alldare Platform",
+  "description": "k6 load, stress, and capacity testing suite for the Harborline Platform",
   "type": "module",
   "scripts": {
     "test": "docker run --rm -i -v \"$(pwd):/tests\" grafana/k6:latest run /tests/scenarios/stepped-streaming.js",

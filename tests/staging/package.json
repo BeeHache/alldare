@@ -1,8 +1,8 @@
 {
-  "name": "alldare-staging-tests",
+  "name": "harborline-staging-tests",
   "version": "1.0.0",
   "private": true,
-  "description": "Automated remote functional test suite targeting Alldare staging environment",
+  "description": "Automated remote functional test suite targeting Harborline staging environment",
   "type": "module",
   "scripts": {
     "test": "vitest run",

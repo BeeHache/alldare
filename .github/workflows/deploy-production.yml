@@ -50,7 +50,7 @@ jobs:
           DO_SEC: ${{ secrets.DO_SPACES_SECRET }}
           REDIS_PASS: ${{ secrets.REDIS_PASSWORD }}
           GW_SEC: ${{ secrets.GATEWAY_INTERNAL_SECRET }}
-          VAULT_SEC: ${{ secrets.ALLDARE_VAULT_SECRET }}
+          VAULT_SEC: ${{ secrets.HARBORLINE_VAULT_SECRET }}
           CH_PASS: ${{ secrets.CLICKHOUSE_PASSWORD }}
           STRIPE_SEC: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WH: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
@@ -73,7 +73,7 @@ jobs:
           check_secret "DO_SPACES_SECRET" "$DO_SEC"
           check_secret "REDIS_PASSWORD" "$REDIS_PASS"
           check_secret "GATEWAY_INTERNAL_SECRET" "$GW_SEC"
-          check_secret "ALLDARE_VAULT_SECRET" "$VAULT_SEC"
+          check_secret "HARBORLINE_VAULT_SECRET" "$VAULT_SEC"
           check_secret "CLICKHOUSE_PASSWORD" "$CH_PASS"
           check_secret "STRIPE_SECRET_KEY" "$STRIPE_SEC"
           check_secret "STRIPE_WEBHOOK_SECRET" "$STRIPE_WH"
@@ -91,7 +91,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure
+          gh repo clone BeeHache/harborline-infrastructure harborline-infrastructure
 
       - name: Configure SSH Key
         run: |
@@ -102,55 +102,55 @@ jobs:
 
       - name: Sync Infrastructure Configs to Droplet A
         run: |
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "mkdir -p /opt/alldare/alldare-infrastructure/droplet-a-core/certs /opt/alldare/alldare-infrastructure/droplet-a-core/keys /opt/alldare/scripts"
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/droplet-a-core/ "root@${{ env.DROPLET_A_IP }}:/opt/alldare/alldare-infrastructure/droplet-a-core/"
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/scripts/ "root@${{ env.DROPLET_A_IP }}:/opt/alldare/alldare-infrastructure/scripts/"
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" scripts/ "root@${{ env.DROPLET_A_IP }}:/opt/alldare/scripts/"
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "mkdir -p /opt/harborline/harborline-infrastructure/droplet-a-core/certs /opt/harborline/harborline-infrastructure/droplet-a-core/keys /opt/harborline/scripts"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" harborline-infrastructure/droplet-a-core/ "root@${{ env.DROPLET_A_IP }}:/opt/harborline/harborline-infrastructure/droplet-a-core/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" harborline-infrastructure/scripts/ "root@${{ env.DROPLET_A_IP }}:/opt/harborline/harborline-infrastructure/scripts/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" scripts/ "root@${{ env.DROPLET_A_IP }}:/opt/harborline/scripts/"
 
       - name: Inject Production Environment File (.env.prod)
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cat << 'EOF' > /opt/alldare/alldare-infrastructure/droplet-a-core/.env.prod
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cat << 'EOF' > /opt/harborline/harborline-infrastructure/droplet-a-core/.env.prod
           REGISTRY=ghcr.io/${OWNER}
           IMAGE_TAG=${{ inputs.image_tag || 'latest' }}
 
           # Managed PostgreSQL 16 (Private VPC Connection)
-          AUTH_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_auth?sslmode=require
+          AUTH_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_auth?sslmode=require
           AUTH_DB_USER=doadmin
           AUTH_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          POSTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_posts?sslmode=require
+          POSTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_posts?sslmode=require
           POSTS_DB_USER=doadmin
           POSTS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          FEEDS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_feeds?sslmode=require
+          FEEDS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_feeds?sslmode=require
           FEEDS_DB_USER=doadmin
           FEEDS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          PROFILES_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_profiles?sslmode=require
+          PROFILES_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_profiles?sslmode=require
           PROFILES_DB_USER=doadmin
           PROFILES_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          COMMENTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_comments?sslmode=require
+          COMMENTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_comments?sslmode=require
           COMMENTS_DB_USER=doadmin
           COMMENTS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          MEDIA_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_media?sslmode=require
+          MEDIA_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_media?sslmode=require
           MEDIA_DB_USER=doadmin
           MEDIA_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          PODCASTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_podcasts?sslmode=require
+          PODCASTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_podcasts?sslmode=require
           PODCASTS_DB_USER=doadmin
           PODCASTS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          FINANCIAL_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_financial?sslmode=require
+          FINANCIAL_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_financial?sslmode=require
           FINANCIAL_DB_USER=doadmin
           FINANCIAL_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
 
           # DigitalOcean Spaces S3 & CDN
           DO_SPACES_KEY=${{ secrets.DO_SPACES_KEY }}
           DO_SPACES_SECRET=${{ secrets.DO_SPACES_SECRET }}
-          DO_SPACES_BUCKET=alldare-media-prod
+          DO_SPACES_BUCKET=harborline-media-prod
           DO_SPACES_REGION=nyc3
           DO_SPACES_ENDPOINT=https://nyc3.digitaloceanspaces.com
-          CDN_BASE_URL=https://media.alldare.online
+          CDN_BASE_URL=https://media.harborline.social
 
           REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
           GATEWAY_INTERNAL_SECRET=${{ secrets.GATEWAY_INTERNAL_SECRET }}
-          ALLDARE_VAULT_SECRET=${{ secrets.ALLDARE_VAULT_SECRET }}
+          HARBORLINE_VAULT_SECRET=${{ secrets.HARBORLINE_VAULT_SECRET }}
           CLICKHOUSE_PASSWORD=${{ secrets.CLICKHOUSE_PASSWORD }}
           STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET }}
@@ -165,7 +165,7 @@ jobs:
       - name: Generate Host Keys & Certificates (If Missing)
         run: |
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" '
-            cd /opt/alldare/alldare-infrastructure/droplet-a-core
+            cd /opt/harborline/harborline-infrastructure/droplet-a-core
             if [ ! -f keys/private.pem ]; then
               mkdir -p keys
               openssl genpkey -algorithm RSA -out keys/private.pem -pkeyopt rsa_keygen_bits:2048
@@ -177,7 +177,7 @@ jobs:
               mkdir -p certs
               openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
                 -keyout certs/server.key -out certs/server.crt \
-                -subj "/CN=alldare.online/O=Alldare/C=US"
+                -subj "/CN=harborline.social/O=Harborline/C=US"
               chmod 400 certs/server.key
               chmod 444 certs/server.crt
             fi
@@ -186,17 +186,17 @@ jobs:
       - name: Authenticate GHCR and Pull Containers on Droplet A
         run: |
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml pull"
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/harborline/harborline-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml pull"
 
       - name: Launch / Update Core Stack on Droplet A
         run: |
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --remove-orphans"
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "cd /opt/harborline/harborline-infrastructure/droplet-a-core && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --remove-orphans"
 
       - name: Verify Droplet A Services
         run: |
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}" "
             sleep 5
-            docker compose -f /opt/alldare/alldare-infrastructure/droplet-a-core/docker-compose.prod.yml ps
+            docker compose -f /opt/harborline/harborline-infrastructure/droplet-a-core/docker-compose.prod.yml ps
           "
 
   # ============================================================================
@@ -245,7 +245,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure
+          gh repo clone BeeHache/harborline-infrastructure harborline-infrastructure
 
       - name: Configure SSH Key
         run: |
@@ -259,40 +259,40 @@ jobs:
         run: |
           # 1. Clean up any corrupted directories created by Docker daemon when files were missing
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" '
-            if [ -d /opt/alldare/alldare-infrastructure/monitoring/alertmanager.yml ]; then
-              rm -rf /opt/alldare/alldare-infrastructure/monitoring/alertmanager.yml
+            if [ -d /opt/harborline/harborline-infrastructure/monitoring/alertmanager.yml ]; then
+              rm -rf /opt/harborline/harborline-infrastructure/monitoring/alertmanager.yml
             fi
-            if [ -d /opt/alldare/alldare-infrastructure/monitoring/prometheus.yml ]; then
-              rm -rf /opt/alldare/alldare-infrastructure/monitoring/prometheus.yml
+            if [ -d /opt/harborline/harborline-infrastructure/monitoring/prometheus.yml ]; then
+              rm -rf /opt/harborline/harborline-infrastructure/monitoring/prometheus.yml
             fi
-            mkdir -p /opt/alldare/alldare-infrastructure/droplet-b-admin/keys \
-                     /opt/alldare/alldare-infrastructure/monitoring \
-                     /opt/alldare/alldare-infrastructure/scripts \
-                     /opt/alldare/scripts
+            mkdir -p /opt/harborline/harborline-infrastructure/droplet-b-admin/keys \
+                     /opt/harborline/harborline-infrastructure/monitoring \
+                     /opt/harborline/harborline-infrastructure/scripts \
+                     /opt/harborline/scripts
           '
           # 2. Sync admin, monitoring, and operational scripts
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/droplet-b-admin/ "root@${{ env.DROPLET_B_IP }}:/opt/alldare/alldare-infrastructure/droplet-b-admin/"
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/monitoring/ "root@${{ env.DROPLET_B_IP }}:/opt/alldare/alldare-infrastructure/monitoring/"
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/scripts/ "root@${{ env.DROPLET_B_IP }}:/opt/alldare/alldare-infrastructure/scripts/"
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" scripts/ "root@${{ env.DROPLET_B_IP }}:/opt/alldare/scripts/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" harborline-infrastructure/droplet-b-admin/ "root@${{ env.DROPLET_B_IP }}:/opt/harborline/harborline-infrastructure/droplet-b-admin/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" harborline-infrastructure/monitoring/ "root@${{ env.DROPLET_B_IP }}:/opt/harborline/harborline-infrastructure/monitoring/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" harborline-infrastructure/scripts/ "root@${{ env.DROPLET_B_IP }}:/opt/harborline/harborline-infrastructure/scripts/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" scripts/ "root@${{ env.DROPLET_B_IP }}:/opt/harborline/scripts/"
 
       - name: Copy Public JWT Key from Droplet A to Droplet B
         run: |
           # Retrieve public key from Droplet A
-          scp -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}:/opt/alldare/alldare-infrastructure/droplet-a-core/keys/public.pem" ./public.pem
+          scp -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_A_IP }}:/opt/harborline/harborline-infrastructure/droplet-a-core/keys/public.pem" ./public.pem
           # Copy to Droplet B
-          scp -i ~/.ssh/id_ed25519 ./public.pem "root@${{ env.DROPLET_B_IP }}:/opt/alldare/alldare-infrastructure/droplet-b-admin/keys/public.pem"
+          scp -i ~/.ssh/id_ed25519 ./public.pem "root@${{ env.DROPLET_B_IP }}:/opt/harborline/harborline-infrastructure/droplet-b-admin/keys/public.pem"
 
       - name: Inject Droplet B Production Environment File (.env.prod)
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cat << 'EOF' > /opt/alldare/alldare-infrastructure/droplet-b-admin/.env.prod
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cat << 'EOF' > /opt/harborline/harborline-infrastructure/droplet-b-admin/.env.prod
           REGISTRY=ghcr.io/${OWNER}
           IMAGE_TAG=${{ inputs.image_tag || 'latest' }}
           DROPLET_A_VPC_IP=10.108.0.2
 
           # Managed PostgreSQL 16
-          ADMIN_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_admin?sslmode=require
+          ADMIN_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_admin?sslmode=require
           ADMIN_DB_USER=doadmin
           ADMIN_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
 
@@ -307,17 +307,17 @@ jobs:
       - name: Authenticate GHCR and Pull Containers on Droplet B
         run: |
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml pull"
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/harborline/harborline-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml pull"
 
       - name: Launch / Update Admin Stack on Droplet B
         run: |
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/alldare/alldare-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --remove-orphans"
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "cd /opt/harborline/harborline-infrastructure/droplet-b-admin && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --remove-orphans"
 
       - name: Verify Droplet B Admin Services
         run: |
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.DROPLET_B_IP }}" "
             sleep 5
-            docker compose -f /opt/alldare/alldare-infrastructure/droplet-b-admin/docker-compose.prod.yml ps
+            docker compose -f /opt/harborline/harborline-infrastructure/droplet-b-admin/docker-compose.prod.yml ps
           "
 
   # ============================================================================
@@ -340,8 +340,8 @@ jobs:
         run: |
           echo "Testing Cloudflare edge resolution and gateway health endpoint..."
           for i in {1..12}; do
-            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" https://alldare.online/health || true)
-            echo "Attempt $i: https://alldare.online/health returned HTTP $HTTP_CODE"
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" https://harborline.social/health || true)
+            echo "Attempt $i: https://harborline.social/health returned HTTP $HTTP_CODE"
             if [ "$HTTP_CODE" = "200" ]; then
               echo "✅ Gateway /health is responding 200 OK via Cloudflare!"
               break

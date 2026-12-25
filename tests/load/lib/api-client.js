@@ -55,7 +55,7 @@ export function buildVuHeaders(baseHeaders) {
   }
   const region = __ENV.GENERATOR_REGION || 'local';
   return Object.assign({}, baseHeaders, {
-    'User-Agent': `Alldare-k6-VU-${region}-${__VU}/1.0`,
+    'User-Agent': `Harborline-k6-VU-${region}-${__VU}/1.0`,
   });
 }
 
@@ -77,7 +77,7 @@ export function getTargetConfig() {
   // Public headers: NEVER attach Authorization so public /podcasts/* routes remain anonymous
   const headers = {
     Accept: 'application/json, audio/mpeg, application/rss+xml, application/xml',
-    'User-Agent': 'Alldare-k6-LoadTest/1.0',
+    'User-Agent': 'Harborline-k6-LoadTest/1.0',
   };
 
   if (hostHeader) {
@@ -160,7 +160,7 @@ function loginWithMockOidc(config, baseHeaders, login) {
   }
 
   const claims = JSON.stringify({
-    email: `${login}@staging.alldare.online`,
+    email: `${login}@staging.harborline.social`,
     name: login,
     email_verified: true,
   });
@@ -204,7 +204,7 @@ function loginWithMockOidc(config, baseHeaders, login) {
     }
   }
 
-  const cookieToken = callbackRes.cookies && callbackRes.cookies.alldare_auth_token && callbackRes.cookies.alldare_auth_token[0];
+  const cookieToken = callbackRes.cookies && callbackRes.cookies.harborline_auth_token && callbackRes.cookies.harborline_auth_token[0];
   if (cookieToken && cookieToken.value) {
     return cookieToken.value;
   }
@@ -230,7 +230,7 @@ export function ensureAuthConfig(config) {
 
   const apiHeaders = {
     Accept: 'application/json',
-    'User-Agent': 'Alldare-k6-LoadTest/1.0',
+    'User-Agent': 'Harborline-k6-LoadTest/1.0',
   };
   if (config.apiHostHeader) {
     apiHeaders['Host'] = config.apiHostHeader;
@@ -258,7 +258,7 @@ function buildApiHeaders(authConfig, extra = {}) {
   const h = Object.assign(
     {
       Accept: 'application/json',
-      'User-Agent': 'Alldare-k6-LoadTest/1.0',
+      'User-Agent': 'Harborline-k6-LoadTest/1.0',
     },
     extra
   );
@@ -364,7 +364,7 @@ export function discoverOrSeedShow(config) {
   const slug = `k6-auto-${stamp}`;
   let mediaUrl =
     __ENV.PODCAST_BENCHMARK_MEDIA_URL ||
-    'https://alldare-media-staging.nyc3.digitaloceanspaces.com/public/load-benchmark.mp3';
+    'https://harborline-media-staging.nyc3.digitaloceanspaces.com/public/load-benchmark.mp3';
 
   // Ensure the seeded MP3 is large enough (default 2 MiB) so Range: bytes=0-131071 returns full 128 KiB chunks
   const targetBytes = Number(__ENV.PODCAST_BENCHMARK_MIN_BYTES || 2 * 1024 * 1024);
@@ -420,8 +420,8 @@ export function discoverOrSeedShow(config) {
           slug,
           description: 'Automated k6 load benchmark show',
           category: 'Technology',
-          authorName: 'Alldare Benchmark',
-          email: 'benchmark@alldare.online',
+          authorName: 'Harborline Benchmark',
+          email: 'benchmark@harborline.social',
           isPublic: true,
           showType: 'AUDIO',
         }),

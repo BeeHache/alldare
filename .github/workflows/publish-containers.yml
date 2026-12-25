@@ -37,20 +37,20 @@ jobs:
         run: |
           TARGET_SVC="${{ inputs.service || github.event.client_payload.service || 'all' }}"
           ALL_JAVA=(
-            "alldare-auth"
-            "alldare-posts"
-            "alldare-feeds"
-            "alldare-profiles"
-            "alldare-comments"
-            "alldare-media"
-            "alldare-podcasts"
-            "alldare-statistics"
-            "alldare-financial"
-            "alldare-notifications"
-            "alldare-ads"
-            "alldare-api"
-            "alldare-admin"
-            "alldare-admin-api"
+            "harborline-auth"
+            "harborline-posts"
+            "harborline-feeds"
+            "harborline-profiles"
+            "harborline-comments"
+            "harborline-media"
+            "harborline-podcasts"
+            "harborline-statistics"
+            "harborline-financial"
+            "harborline-notifications"
+            "harborline-ads"
+            "harborline-api"
+            "harborline-admin"
+            "harborline-admin-api"
           )
 
           SELECTED=()
@@ -69,7 +69,7 @@ jobs:
             echo "has_java_services=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ "$TARGET_SVC" = "all" ] || [[ "$TARGET_SVC" =~ ^alldare-(gateway|publisher|admin-ui|media|media-worker|alert-twilio)$ ]]; then
+          if [ "$TARGET_SVC" = "all" ] || [[ "$TARGET_SVC" =~ ^harborline-(gateway|publisher|admin-ui|media|media-worker|alert-twilio)$ ]]; then
             echo "build_infra_ui=true" >> "$GITHUB_OUTPUT"
           else
             echo "build_infra_ui=false" >> "$GITHUB_OUTPUT"
@@ -115,10 +115,10 @@ jobs:
           git config --global --unset-all http.https://github.com/.extraheader 2>/dev/null || true
           SVC="${{ matrix.service }}"
           REPOS_TO_CLONE=(
-            "alldare-parent-stateless"
-            "alldare-parent"
-            "alldare-common"
-            "alldare-common-stateful"
+            "harborline-parent"
+            "harborline-parent-stateful"
+            "harborline-common"
+            "harborline-common-stateful"
             "${SVC}"
           )
           for repo in "${REPOS_TO_CLONE[@]}"; do
@@ -133,7 +133,7 @@ jobs:
           SVC="${{ matrix.service }}"
           REQ_MODE="${{ inputs.build_mode || github.event.client_payload.build_mode || 'auto' }}"
           # Services whose Dockerfile supports ARG BUILD_MODE=native (populated across Phases 2-4)
-          NATIVE_SERVICES=("alldare-api" "alldare-admin-api" "alldare-ads" "alldare-notifications")
+          NATIVE_SERVICES=("harborline-api" "harborline-admin-api" "harborline-ads" "harborline-notifications")
 
           MODE="jvm"
           if [ "$REQ_MODE" = "native" ] || [ "$REQ_MODE" = "jvm" ]; then
@@ -172,10 +172,10 @@ jobs:
               -t "${IMAGE_PREFIX}/${SVC}:${SHA_TAG}" \
               .
           elif [ -f "$SVC/Dockerfile.local" ]; then
-            mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
-            mvn -f alldare-parent/pom.xml install -N -DskipTests
-            mvn -f alldare-common/pom.xml install -DskipTests
-            mvn -f alldare-common-stateful/pom.xml install -DskipTests
+            mvn -f harborline-parent/pom.xml install -N -DskipTests
+            mvn -f harborline-parent-stateful/pom.xml install -N -DskipTests
+            mvn -f harborline-common/pom.xml install -DskipTests
+            mvn -f harborline-common-stateful/pom.xml install -DskipTests
             mvn -f "$SVC/pom.xml" package -DskipTests
             docker build \
               -f "$SVC/Dockerfile.local" \
@@ -248,15 +248,15 @@ jobs:
       - name: Build Web UI Clients (Angular)
         run: |
           TARGET_SVC="${{ inputs.service || github.event.client_payload.service || 'all' }}"
-          if [ -d "alldare-publisher" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-publisher" ] ); then
-            cd alldare-publisher
+          if [ -d "harborline-publisher" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "harborline-publisher" ] ); then
+            cd harborline-publisher
             npm ci --ignore-scripts || npm install
             npm run build
             cd ..
           fi
 
-          if [ -d "alldare-admin-ui" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-admin-ui" ] ); then
-            cd alldare-admin-ui
+          if [ -d "harborline-admin-ui" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "harborline-admin-ui" ] ); then
+            cd harborline-admin-ui
             npm ci --ignore-scripts || npm install
             npm run build
             cd ..
@@ -268,50 +268,50 @@ jobs:
           SHA_TAG="sha-${{ github.sha }}"
           TARGET_SVC="${{ inputs.service || github.event.client_payload.service || 'all' }}"
 
-          if [ -d "alldare-gateway" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-gateway" ] ); then
-            docker build -t "${IMAGE_PREFIX}/alldare-gateway:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-gateway:${SHA_TAG}" \
-                         alldare-gateway/
-            docker push "${IMAGE_PREFIX}/alldare-gateway:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-gateway:${SHA_TAG}"
+          if [ -d "harborline-gateway" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "harborline-gateway" ] ); then
+            docker build -t "${IMAGE_PREFIX}/harborline-gateway:${IMAGE_TAG}" \
+                         -t "${IMAGE_PREFIX}/harborline-gateway:${SHA_TAG}" \
+                         harborline-gateway/
+            docker push "${IMAGE_PREFIX}/harborline-gateway:${IMAGE_TAG}"
+            docker push "${IMAGE_PREFIX}/harborline-gateway:${SHA_TAG}"
           fi
 
-          if [ -d "alldare-publisher" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-publisher" ] ); then
-            docker build -t "${IMAGE_PREFIX}/alldare-publisher:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-publisher:${SHA_TAG}" \
-                         alldare-publisher/
-            docker push "${IMAGE_PREFIX}/alldare-publisher:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-publisher:${SHA_TAG}"
+          if [ -d "harborline-publisher" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "harborline-publisher" ] ); then
+            docker build -t "${IMAGE_PREFIX}/harborline-publisher:${IMAGE_TAG}" \
+                         -t "${IMAGE_PREFIX}/harborline-publisher:${SHA_TAG}" \
+                         harborline-publisher/
+            docker push "${IMAGE_PREFIX}/harborline-publisher:${IMAGE_TAG}"
+            docker push "${IMAGE_PREFIX}/harborline-publisher:${SHA_TAG}"
           fi
 
-          if [ -d "alldare-admin-ui" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-admin-ui" ] ); then
-            docker build -t "${IMAGE_PREFIX}/alldare-admin-ui:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-admin-ui:${SHA_TAG}" \
-                         alldare-admin-ui/
-            docker push "${IMAGE_PREFIX}/alldare-admin-ui:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-admin-ui:${SHA_TAG}"
+          if [ -d "harborline-admin-ui" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "harborline-admin-ui" ] ); then
+            docker build -t "${IMAGE_PREFIX}/harborline-admin-ui:${IMAGE_TAG}" \
+                         -t "${IMAGE_PREFIX}/harborline-admin-ui:${SHA_TAG}" \
+                         harborline-admin-ui/
+            docker push "${IMAGE_PREFIX}/harborline-admin-ui:${IMAGE_TAG}"
+            docker push "${IMAGE_PREFIX}/harborline-admin-ui:${SHA_TAG}"
           fi
 
-          if [ -d "alldare-media" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-media-worker" ] || [ "$TARGET_SVC" = "alldare-media" ] ); then
-            mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
-            mvn -f alldare-parent/pom.xml install -N -DskipTests
-            mvn -f alldare-common/pom.xml install -DskipTests
-            mvn -f alldare-common-stateful/pom.xml install -DskipTests
-            mvn -f alldare-media/pom.xml package -DskipTests
-            docker build -f "alldare-media/Dockerfile.worker.local" \
-                         -t "${IMAGE_PREFIX}/alldare-media-worker:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-media-worker:${SHA_TAG}" \
-                         "alldare-media/"
-            docker push "${IMAGE_PREFIX}/alldare-media-worker:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-media-worker:${SHA_TAG}"
+          if [ -d "harborline-media" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "harborline-media-worker" ] || [ "$TARGET_SVC" = "harborline-media" ] ); then
+            mvn -f harborline-parent/pom.xml install -N -DskipTests
+            mvn -f harborline-parent-stateful/pom.xml install -N -DskipTests
+            mvn -f harborline-common/pom.xml install -DskipTests
+            mvn -f harborline-common-stateful/pom.xml install -DskipTests
+            mvn -f harborline-media/pom.xml package -DskipTests
+            docker build -f "harborline-media/Dockerfile.worker.local" \
+                         -t "${IMAGE_PREFIX}/harborline-media-worker:${IMAGE_TAG}" \
+                         -t "${IMAGE_PREFIX}/harborline-media-worker:${SHA_TAG}" \
+                         "harborline-media/"
+            docker push "${IMAGE_PREFIX}/harborline-media-worker:${IMAGE_TAG}"
+            docker push "${IMAGE_PREFIX}/harborline-media-worker:${SHA_TAG}"
           fi
 
-          if [ -d "alldare-infrastructure/monitoring/alert-twilio" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "alldare-alert-twilio" ] ); then
-            docker build -t "${IMAGE_PREFIX}/alldare-alert-twilio:${IMAGE_TAG}" \
-                         -t "${IMAGE_PREFIX}/alldare-alert-twilio:${SHA_TAG}" \
-                         "alldare-infrastructure/monitoring/alert-twilio/"
-            docker push "${IMAGE_PREFIX}/alldare-alert-twilio:${IMAGE_TAG}"
-            docker push "${IMAGE_PREFIX}/alldare-alert-twilio:${SHA_TAG}"
+          if [ -d "harborline-infrastructure/monitoring/alert-twilio" ] && ( [ "$TARGET_SVC" = "all" ] || [ "$TARGET_SVC" = "harborline-alert-twilio" ] ); then
+            docker build -t "${IMAGE_PREFIX}/harborline-alert-twilio:${IMAGE_TAG}" \
+                         -t "${IMAGE_PREFIX}/harborline-alert-twilio:${SHA_TAG}" \
+                         "harborline-infrastructure/monitoring/alert-twilio/"
+            docker push "${IMAGE_PREFIX}/harborline-alert-twilio:${IMAGE_TAG}"
+            docker push "${IMAGE_PREFIX}/harborline-alert-twilio:${SHA_TAG}"
           fi
 
           echo "✅ All requested infra & UI containers successfully built and pushed to GHCR!"

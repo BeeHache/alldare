@@ -34,7 +34,7 @@ function signEdgeHmac(secret: string, method: string, reqPath: string, body: str
 describe('Suite 12: Large Media (~150 MiB) Range Seeking, Full Downloads & Telemetry', () => {
   const config = loadConfig();
   const edgeSecret = process.env.EDGE_WORKER_HMAC_SECRET || process.env.GATEWAY_INTERNAL_SECRET || '';
-  const podcastsOrigin = process.env.STAGING_PODCASTS_URL || 'https://podcasts-staging.alldare.online';
+  const podcastsOrigin = process.env.STAGING_PODCASTS_URL || 'https://podcasts-staging.harborline.social';
 
   let clientA: ApiClient;
   let createdShowId: string | undefined;
@@ -54,7 +54,7 @@ describe('Suite 12: Large Media (~150 MiB) Range Seeking, Full Downloads & Telem
       description: `Automated ~150 MiB multi-hour podcast verification ${runId}`,
       category: 'Technology',
       authorName: 'Large Media Test Bot',
-      email: 'large-media-test@alldare.online',
+      email: 'large-media-test@harborline.social',
       isPublic: true,
       showType: 'AUDIO',
     });
@@ -253,7 +253,7 @@ describe('Suite 12: Large Media (~150 MiB) Range Seeking, Full Downloads & Telem
     const before = await clientA.get('/api/v1/statistics/summary');
     expect(before.status).toBe(200);
 
-    const listenerUa = `Alldare-Staging-LargeMedia-${runId}/1.0`;
+    const listenerUa = `Harborline-Staging-LargeMedia-${runId}/1.0`;
     const r1 = await fetch(`${podcastsOrigin}/podcasts/stream/${createdEpisodeId}.mp3?subscriber=true`, {
       method: 'GET',
       headers: { Range: 'bytes=0-131071', 'User-Agent': listenerUa },

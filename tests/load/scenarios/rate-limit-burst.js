@@ -50,7 +50,7 @@ export default function (config) {
 export function handleSummary(data) {
   return {
     'stdout': textSummary(data, { indent: ' ', enableColors: true }),
-    'reports/k6-report.html': generateHtmlReport(data, 'Alldare Platform — Gateway Rate-Limit Burst Test'),
+    'reports/k6-report.html': generateHtmlReport(data, 'Harborline Platform — Gateway Rate-Limit Burst Test'),
     'reports/k6-metrics.json': JSON.stringify(data, null, 2),
   };
 }

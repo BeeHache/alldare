@@ -45,7 +45,7 @@ log_error()   { echo -e "${CLR_RED}[ERROR]${CLR_RESET} $*" >&2; }
 
 usage() {
   cat <<EOF
-${CLR_BOLD}Alldare Ephemeral Staging TTL Reaper${CLR_RESET}
+${CLR_BOLD}Harborline Ephemeral Staging TTL Reaper${CLR_RESET}
 Usage: $(basename "$0") [options]
 
 Options:
@@ -108,7 +108,7 @@ NOW_EPOCH=$(date +%s)
 REAPED_COUNT=0
 ACTIVE_COUNT=0
 
-# Query droplets tagged staging or named alldare-*-staging
+# Query droplets tagged staging or named harborline-*-staging
 DROPLETS_RAW=""
 if command -v doctl &>/dev/null && doctl account get &>/dev/null; then
   DROPLETS_RAW=$(doctl compute droplet list --format ID,Name,CreatedAt,Status --no-header 2>/dev/null || true)

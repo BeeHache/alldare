@@ -1,6 +1,6 @@
-# Alldare Platform — k6 Load & Capacity Testing Suite (`tests/load`)
+# Harborline Platform — k6 Load & Capacity Testing Suite (`tests/load`)
 
-This directory houses the **k6 distributed load and performance testing suite** for the Alldare Platform.
+This directory houses the **k6 distributed load and performance testing suite** for the Harborline Platform.
 
 It evaluates high-concurrency capacity and ensures Service Level Objectives (SLOs) are maintained across:
 * **Strategy B Live Chunked MP3 Streaming:** Validates audio buffer latency and bandwidth throughput under concurrent listener spikes.
@@ -11,19 +11,19 @@ It evaluates high-concurrency capacity and ensures Service Level Objectives (SLO
 
 ## 1. Quick Start
 
-### Recommended: Via Unified Platform CLI (`./alldare`)
+### Recommended: Via Unified Platform CLI (`./harborline`)
 ```bash
 # Run against active DigitalOcean Staging droplet (provisions ephemeral generator node in nyc3)
-./alldare staging load
+./harborline staging load
 
 # Top-level test alias
-./alldare test load
+./harborline test load
 
 # Run against Cloudflare Edge CDN instead of direct gateway
-./alldare staging load --target cloudflare
+./harborline staging load --target cloudflare
 
 # Run specific scenario with custom duration
-./alldare staging load --scenario rss-syndication
+./harborline staging load --scenario rss-syndication
 ```
 
 ### Local Docker Execution (For Script Development)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Stop Droplet B (Staff Operations Node)
+# Harborline Platform — Stop Droplet B (Staff Operations Node)
 # ==============================================================================
 
 set -Eeuo pipefail
@@ -12,7 +12,7 @@ if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
 else
   ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
 fi
-readonly DROPLET_B_DIR="$ROOT_DIR/alldare-infrastructure/droplet-b-admin"
+readonly DROPLET_B_DIR="$ROOT_DIR/harborline-infrastructure/droplet-b-admin"
 readonly COMPOSE_FILE="$DROPLET_B_DIR/docker-compose.local.yml"
 
 # ------------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Maven Version Manager
+# Harborline Platform — Maven Version Manager
 # Governs the platform release version via the central ${revision} property in
-# alldare-parent-stateless/pom.xml.
+# harborline-parent/pom.xml.
 #
 # Usage:
 #   ./scripts/set-platform-version.sh              # Display current version
@@ -19,7 +19,7 @@ else
 fi
 cd "$ROOT_DIR"
 
-STATELESS_POM="alldare-parent-stateless/pom.xml"
+STATELESS_POM="harborline-parent/pom.xml"
 
 if [ ! -f "$STATELESS_POM" ]; then
     echo "❌ Error: $STATELESS_POM not found from root directory." >&2
@@ -34,7 +34,7 @@ CURRENT_VERSION="$(get_current_version)"
 
 if [ $# -eq 0 ]; then
     echo "==================================================================="
-    echo " Alldare Platform Version Status"
+    echo " Harborline Platform Version Status"
     echo "==================================================================="
     echo "  Current Platform Version (revision): ${CURRENT_VERSION}"
     echo "  Governing POM: ${STATELESS_POM}"
@@ -55,10 +55,10 @@ if [[ ! "$NEW_VERSION" =~ $SEMVER_REGEX ]]; then
 fi
 
 echo "==================================================================="
-echo " Updating Alldare Platform Version: ${CURRENT_VERSION} -> ${NEW_VERSION}"
+echo " Updating Harborline Platform Version: ${CURRENT_VERSION} -> ${NEW_VERSION}"
 echo "==================================================================="
 
-# Update <revision> in alldare-parent-stateless/pom.xml
+# Update <revision> in harborline-parent/pom.xml
 sed -i -E "s|<revision>[^<]+</revision>|<revision>${NEW_VERSION}</revision>|g" "$STATELESS_POM"
 
 echo "✓ Updated <revision>${NEW_VERSION}</revision> in ${STATELESS_POM}"
@@ -68,17 +68,17 @@ echo "==================================================================="
 echo " Compiling & Installing Maven Foundations with Version ${NEW_VERSION}"
 echo "==================================================================="
 
-echo "📦 1/4 Installing alldare-parent-stateless..."
-mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests -q
+echo "📦 1/4 Installing harborline-parent..."
+mvn -f harborline-parent/pom.xml install -N -DskipTests -q
 
-echo "📦 2/4 Installing alldare-parent..."
-mvn -f alldare-parent/pom.xml install -N -DskipTests -q
+echo "📦 2/4 Installing harborline-parent-stateful..."
+mvn -f harborline-parent-stateful/pom.xml install -N -DskipTests -q
 
-echo "📦 3/4 Installing alldare-common..."
-mvn -f alldare-common/pom.xml install -DskipTests -q
+echo "📦 3/4 Installing harborline-common..."
+mvn -f harborline-common/pom.xml install -DskipTests -q
 
-echo "📦 4/4 Installing alldare-common-stateful..."
-mvn -f alldare-common-stateful/pom.xml install -DskipTests -q
+echo "📦 4/4 Installing harborline-common-stateful..."
+mvn -f harborline-common-stateful/pom.xml install -DskipTests -q
 
 echo ""
 echo "==================================================================="

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Playwright E2E Browser Test Runner
+# Harborline Platform — Playwright E2E Browser Test Runner
 #
 # Executes headless Chromium and WebKit browser automation tests against local
 # development stacks or remote staging environments.
@@ -29,7 +29,7 @@ CLR_CYAN="\033[0;36m"
 CLR_BOLD="\033[1m"
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare Platform — Playwright E2E Browser Automation Suite      ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}  Harborline Platform — Playwright E2E Browser Automation Suite      ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}\n"
 
 if [[ ! -d "$E2E_DIR" ]]; then

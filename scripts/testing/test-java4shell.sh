@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Java4Shell (CVE-2026-114938) Security Verification Suite
+# Harborline Platform — Java4Shell (CVE-2026-114938) Security Verification Suite
 #
 # Validates:
 #   1. Host CPU instruction set capabilities (AVX-512 VBMI detection)
@@ -21,7 +21,7 @@ else
   ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || (cd -- "${SCRIPT_DIR}/../.." && pwd -P))"
 fi
 
-INFRA_DIR="${ROOT_DIR}/alldare-infrastructure"
+INFRA_DIR="${ROOT_DIR}/harborline-infrastructure"
 
 # ANSI Colors
 CLR_RESET="\033[0m"
@@ -53,7 +53,7 @@ log_test() {
 }
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare Platform — Java4Shell (CVE-2026-114938) Security Audit   ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}  Harborline Platform — Java4Shell (CVE-2026-114938) Security Audit   ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}\n"
 
 # ------------------------------------------------------------------------------
@@ -67,7 +67,7 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 2. Manifest Mitigation Audit across alldare-infrastructure
+# 2. Manifest Mitigation Audit across harborline-infrastructure
 # ------------------------------------------------------------------------------
 echo -e "\n${CLR_BOLD}2. Infrastructure Manifest Audit (JDK_JAVA_OPTIONS -XX:UseAVX=2):${CLR_RESET}"
 
@@ -87,7 +87,7 @@ COMPOSE_FILES=(
 )
 
 if [[ ! -d "$INFRA_DIR" ]]; then
-    log_test "alldare-infrastructure directory existence" "FAIL" "Directory not found at $INFRA_DIR"
+    log_test "harborline-infrastructure directory existence" "FAIL" "Directory not found at $INFRA_DIR"
 else
     for cf in "${COMPOSE_FILES[@]}"; do
         full_path="${INFRA_DIR}/${cf}"
@@ -143,7 +143,7 @@ if command -v docker &>/dev/null && docker info &>/dev/null; then
     done
 
     if [[ "$FOUND_JVM_CONTAINER" == false ]]; then
-        echo -e "  [${CLR_YELLOW}INFO${CLR_RESET}] No active Java microservice containers currently running (run './alldare local infra start' or './alldare local phase0 start' to verify live containers)"
+        echo -e "  [${CLR_YELLOW}INFO${CLR_RESET}] No active Java microservice containers currently running (run './harborline local infra start' or './harborline local phase0 start' to verify live containers)"
     fi
 fi
 

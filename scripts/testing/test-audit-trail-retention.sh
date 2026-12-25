@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Audit Trail Storage & 90-Day Retention Verification
+# Harborline Platform — Audit Trail Storage & 90-Day Retention Verification
 # ==============================================================================
 # Verifies:
 #   1. Loki configuration has compactor enabled with retention_enabled: true.
@@ -27,10 +27,10 @@ if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
 else
   ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 fi
-INFRA_DIR="${ROOT_DIR}/alldare-infrastructure"
+INFRA_DIR="${ROOT_DIR}/harborline-infrastructure"
 LOKI_CONF="${INFRA_DIR}/local-infrastructure/configs/loki-config.yaml"
 VECTOR_CONF="${INFRA_DIR}/local-infrastructure/configs/vector.yaml"
-LOGROTATE_CONF="${INFRA_DIR}/monitoring/logrotate/alldare-audit.conf"
+LOGROTATE_CONF="${INFRA_DIR}/monitoring/logrotate/harborline-audit.conf"
 STRATEGY_DOC="${INFRA_DIR}/monitoring/audit_trail_strategy.md"
 
 log_info() {
@@ -55,7 +55,7 @@ fail() {
 }
 
 echo -e "${BOLD}====================================================================${NC}"
-echo -e "${BOLD}     Alldare Platform: Audit Trail Storage & Retention Suite        ${NC}"
+echo -e "${BOLD}     Harborline Platform: Audit Trail Storage & Retention Suite        ${NC}"
 echo -e "${BOLD}====================================================================${NC}"
 
 # ------------------------------------------------------------------------------
@@ -149,7 +149,7 @@ fi
 log_info "Step 6: Verifying audit trail strategy documentation..."
 
 if [ -f "${STRATEGY_DOC}" ]; then
-    if grep -q "90 days" "${STRATEGY_DOC}" && grep -q "alldare-gateway" "${STRATEGY_DOC}" && grep -q "alldare-auth" "${STRATEGY_DOC}"; then
+    if grep -q "90 days" "${STRATEGY_DOC}" && grep -q "harborline-gateway" "${STRATEGY_DOC}" && grep -q "harborline-auth" "${STRATEGY_DOC}"; then
         log_success "Master audit trail strategy documentation verified with complete taxonomy."
     else
         fail "Audit trail strategy document is missing required event categories."

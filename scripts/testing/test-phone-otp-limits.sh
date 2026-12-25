@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Mobile OTP Rate Limiting & Toll Fraud Verification Suite
+# Harborline Platform — Mobile OTP Rate Limiting & Toll Fraud Verification Suite
 #
 # Validates:
 #   1. Successful phone OTP request returns 200 with verificationId.
@@ -27,10 +27,10 @@ BASE_URL="${BASE_URL:-https://localhost}"
 find_service_container() {
     local svc="$1"
     local candidates=(
-        "alldare-phase0-${svc}-local"
-        "alldare-${svc}-local"
-        "alldare-${svc}"
-        "alldare-phase0-${svc}"
+        "harborline-phase0-${svc}-local"
+        "harborline-${svc}-local"
+        "harborline-${svc}"
+        "harborline-phase0-${svc}"
         "${svc}"
     )
     for cand in "${candidates[@]}"; do
@@ -42,9 +42,9 @@ find_service_container() {
     return 1
 }
 
-GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "alldare-gateway-local")}"
-VALKEY_CONTAINER="${VALKEY_CONTAINER:-$(find_service_container "valkey" || echo "alldare-valkey-local")}"
-AUTH_CONTAINER="${AUTH_CONTAINER:-$(find_service_container "auth" || echo "alldare-auth-local")}"
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "harborline-gateway-local")}"
+VALKEY_CONTAINER="${VALKEY_CONTAINER:-$(find_service_container "valkey" || echo "harborline-valkey-local")}"
+AUTH_CONTAINER="${AUTH_CONTAINER:-$(find_service_container "auth" || echo "harborline-auth-local")}"
 
 # Auto-detect gateway host port if not explicitly set
 if [ -z "${BASE_URL:-}" ] || [ "$BASE_URL" = "https://localhost" ]; then
@@ -83,7 +83,7 @@ log_test() {
 }
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}   Alldare Platform — Mobile Phone OTP Rate Limiting Test Suite     ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}   Harborline Platform — Mobile Phone OTP Rate Limiting Test Suite     ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}\n"
 
 # Generate unique phone number for this run
@@ -160,8 +160,8 @@ BODY_S=$(echo "$REQ_SUCCESS" | sed '$d')
 VERIF_ID_S=$(echo "$BODY_S" | python3 -c "import sys, json; print(json.load(sys.stdin).get('verificationId', ''))" 2>/dev/null || echo "")
 
 OTP_CODE=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password GET "otp:$VERIF_ID_S" 2>/dev/null | cut -d ':' -f2 | tr -d '\r\n')
-if [[ -z "$OTP_CODE" && -x "alldare-sms-mock/scripts/get-latest-otp.sh" ]]; then
-    OTP_CODE=$(./alldare-sms-mock/scripts/get-latest-otp.sh --to "$TEST_PHONE_SUCCESS" --host localhost:8095 2>/dev/null || echo "")
+if [[ -z "$OTP_CODE" && -x "harborline-sms-mock/scripts/get-latest-otp.sh" ]]; then
+    OTP_CODE=$(./harborline-sms-mock/scripts/get-latest-otp.sh --to "$TEST_PHONE_SUCCESS" --host localhost:8095 2>/dev/null || echo "")
 fi
 if [[ -z "$OTP_CODE" ]]; then
     OTP_CODE=$(docker logs --tail 30 "$AUTH_CONTAINER" 2>/dev/null | grep -F "[SMS-MOCK] Sent OTP" | grep -F "$TEST_PHONE_SUCCESS" | tail -n1 | sed -E 's/.*\[SMS-MOCK\] Sent OTP \[([0-9]{6})\].*/\1/' || echo "")

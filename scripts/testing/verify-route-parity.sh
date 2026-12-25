@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Route Contract Parity Verification Script
+# Harborline Platform — Route Contract Parity Verification Script
 # Validates 1:1 parity between backend ApiRoutes.java and frontend api-routes.ts
 # ==============================================================================
 set -euo pipefail
@@ -19,12 +19,12 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
-JAVA_ROUTES="alldare-common/src/main/java/online/alldare/common/constants/ApiRoutes.java"
-WEB_ROUTES="alldare-web/src/app/core/constants/api-routes.ts"
-PUBLISHER_ROUTES="alldare-publisher/src/app/core/constants/api-routes.ts"
+JAVA_ROUTES="harborline-common/src/main/java/online/harborline/common/constants/ApiRoutes.java"
+WEB_ROUTES="harborline-web/src/app/core/constants/api-routes.ts"
+PUBLISHER_ROUTES="harborline-publisher/src/app/core/constants/api-routes.ts"
 
 echo -e "${CYAN}================================================================${NC}"
-echo -e "${CYAN}  Alldare Platform: API Route Contract Parity Validator         ${NC}"
+echo -e "${CYAN}  Harborline Platform: API Route Contract Parity Validator         ${NC}"
 echo -e "${CYAN}================================================================${NC}"
 
 # Check required files
@@ -91,8 +91,8 @@ validate_ts_file() {
   echo -e "${GREEN}✓ Verified ${#ROUTES[@]} endpoints in $client_name${NC}"
 }
 
-validate_ts_file "alldare-web" "$WEB_ROUTES"
-validate_ts_file "alldare-publisher" "$PUBLISHER_ROUTES"
+validate_ts_file "harborline-web" "$WEB_ROUTES"
+validate_ts_file "harborline-publisher" "$PUBLISHER_ROUTES"
 
 echo -e "\n${CYAN}================================================================${NC}"
 if [ $ERRORS -eq 0 ]; then

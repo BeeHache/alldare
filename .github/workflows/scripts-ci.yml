@@ -7,7 +7,7 @@ on:
     paths:
       - 'scripts/**'
       - '*.sh'
-      - 'alldare'
+      - 'harborline'
       - '.github/workflows/scripts-ci.yml'
   workflow_dispatch:
 
@@ -30,8 +30,8 @@ jobs:
           echo "Checking syntax across all shell scripts and CLI dispatchers..."
           find scripts/ -type f -name "*.sh" -exec bash -n {} +
           find . -maxdepth 1 -type f -name "*.sh" -exec bash -n {} +
-          if [ -f "alldare" ]; then
-            bash -n alldare
+          if [ -f "harborline" ]; then
+            bash -n harborline
           fi
           echo "✅ All shell scripts passed bash syntax verification."
 
@@ -48,24 +48,24 @@ jobs:
       - name: Validate CLI Help & Dry-Run Modes
         run: |
           echo "Testing CLI --help and --dry-run execution..."
-          chmod +x scripts/**/*.sh scripts/*.sh alldare
+          chmod +x scripts/**/*.sh scripts/*.sh harborline
 
-          # Alldare Unified CLI validation
-          ./alldare --help
-          ./alldare --version
-          ./alldare local --help
-          ./alldare test --help
-          ./alldare test list
-          ./alldare mobile --help
-          ./alldare repo --help
-          ./alldare repo list
+          # Harborline Unified CLI validation
+          ./harborline --help
+          ./harborline --version
+          ./harborline local --help
+          ./harborline test --help
+          ./harborline test list
+          ./harborline mobile --help
+          ./harborline repo --help
+          ./harborline repo list
 
           # Cloudflare CLI validation
           ./scripts/cloudflare.sh --help
           ./scripts/cloudflare.sh status --dry-run
           ./scripts/cloudflare.sh list --dry-run
           ./scripts/cloudflare.sh set-record staging 159.203.184.22 --dry-run
-          ./scripts/cloudflare.sh set-record cdn alldare-media-prod.nyc3.digitaloceanspaces.com --type CNAME --dry-run
+          ./scripts/cloudflare.sh set-record cdn harborline-media-prod.nyc3.digitaloceanspaces.com --type CNAME --dry-run
           ./scripts/cloudflare.sh delete-record staging --dry-run -y
           ./scripts/cloudflare.sh purge-cache --dry-run -y
           ./scripts/cloudflare.sh ssl strict --dry-run
@@ -99,7 +99,7 @@ jobs:
           ./scripts/sync-cloudflare-ufw.sh --dry-run
 
           # Phase A & Phase B Production Wiring & Hardening Audits
-          ./alldare test phase-a-wiring
-          ./alldare test phase-b-hardening
+          ./harborline test phase-a-wiring
+          ./harborline test phase-b-hardening
 
           echo "✅ All operational scripts successfully passed syntax, help, and dry-run validation!"

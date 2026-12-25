@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-This report documents the end-to-end cloud provisioning, microservice container deployment, and comprehensive functional verification of the **Alldare Phase 0** platform on ephemeral staging infrastructure. 
+This report documents the end-to-end cloud provisioning, microservice container deployment, and comprehensive functional verification of the **Harborline Phase 0** platform on ephemeral staging infrastructure. 
 
 Phase 0 decouples podcast and vodcast creators from third-party distribution gatekeepers, delivering independent RSS 2.0 / Atom 1.0 syndication, iTunes XML namespace compliance, Strategy B chunked media proxying, S3-compatible cloud asset management, telemetry, and self-hosted creator billing.
 
@@ -17,10 +17,10 @@ All **13 microservices and backing datastores** were provisioned and validated o
 
 ```mermaid
 flowchart TD
-    CF["Cloudflare Edge CDN\nFull (Strict) SSL"] -->|HTTPS / 443| GW["OpenResty Gateway\n(alldare-phase0-gateway-staging)"]
-    GW -->|/api/v1/*| API["BFF API Orchestrator\n(alldare-phase0-api-staging)"]
-    GW -->|/podcasts/shows/*\n/podcasts/stream/*| POD["Podcast Syndication\n(alldare-phase0-podcasts-staging)"]
-    GW -->|Host: publisher.*| PUB["Creator Studio SPA\n(alldare-phase0-publisher-staging)"]
+    CF["Cloudflare Edge CDN\nFull (Strict) SSL"] -->|HTTPS / 443| GW["OpenResty Gateway\n(harborline-phase0-gateway-staging)"]
+    GW -->|/api/v1/*| API["BFF API Orchestrator\n(harborline-phase0-api-staging)"]
+    GW -->|/podcasts/shows/*\n/podcasts/stream/*| POD["Podcast Syndication\n(harborline-phase0-podcasts-staging)"]
+    GW -->|Host: publisher.*| PUB["Creator Studio SPA\n(harborline-phase0-publisher-staging)"]
     
     API -->|gRPC 9090| AUTH["Auth Service"]
     API -->|gRPC 9083| PROF["Profiles Service"]
@@ -29,9 +29,9 @@ flowchart TD
     API -->|gRPC 9087| FIN["Financial Service"]
     API -->|gRPC 9084| STATS["Statistics Service"]
     
-    MEDIA -->|Presigned URLs| SPACES["DigitalOcean Spaces\n(alldare-media-staging)"]
+    MEDIA -->|Presigned URLs| SPACES["DigitalOcean Spaces\n(harborline-media-staging)"]
     STATS -->|JDBC / LZ4| CH["ClickHouse 24.8"]
-    AUTH & PROF & MEDIA & POD & FIN -->|HikariCP (pool=2, ssl=require)| PG[("DO Managed Postgres 16\n(alldare-postgres-prod)")]
+    AUTH & PROF & MEDIA & POD & FIN -->|HikariCP (pool=2, ssl=require)| PG[("DO Managed Postgres 16\n(harborline-postgres-prod)")]
     AUTH & PROF & MEDIA & POD & FIN & STATS & ADS -->|L1 Chronicle WAL / GLIDE| VK[("Valkey 8.0 Engine")]
 ```
 
@@ -44,13 +44,13 @@ flowchart TD
 - **Public IP:** `64.225.29.190`
 - **Private VPC IP:** `10.108.0.5`
 - **Edge Routing & TLS:** Cloudflare Full (Strict) SSL with Origin CA Certificates.
-  - `staging.alldare.online` $\to$ `64.225.29.190`
-  - `api-staging.alldare.online` $\to$ `64.225.29.190`
-  - `podcasts-staging.alldare.online` $\to$ `64.225.29.190`
-  - `cdn-staging.alldare.online` $\to$ `alldare-media-staging.nyc3.cdn.digitaloceanspaces.com`
+  - `staging.harborline.social` $\to$ `64.225.29.190`
+  - `api-staging.harborline.social` $\to$ `64.225.29.190`
+  - `podcasts-staging.harborline.social` $\to$ `64.225.29.190`
+  - `cdn-staging.harborline.social` $\to$ `harborline-media-staging.nyc3.cdn.digitaloceanspaces.com`
 - **Databases & Object Storage:**
   - **Managed Postgres 16:** DigitalOcean Managed Database Cluster (`db-postgresql-nyc3-61129`).
-  - **Object Storage:** DigitalOcean Spaces (`alldare-media-staging.nyc3.digitaloceanspaces.com`).
+  - **Object Storage:** DigitalOcean Spaces (`harborline-media-staging.nyc3.digitaloceanspaces.com`).
   - **ClickHouse:** Self-hosted single-node ClickHouse `24.8.13.16-alpine` on Droplet A.
   - **Valkey:** Self-hosted in-memory broker & cache `valkey:8.0.12-alpine` on Droplet A.
 
@@ -58,25 +58,25 @@ flowchart TD
 
 | Container Name | Image & Tag | Ports Bound | Cgroup Limits | JVM Allocation (`JAVA_TOOL_OPTIONS`) | Health Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `alldare-phase0-gateway-staging` | `alldare-gateway:latest` | `80:80`, `443:443` | 1.0 CPU / 256M | N/A (OpenResty 1.25) | Healthy |
-| `alldare-phase0-publisher-staging` | `alldare-publisher:latest` | `127.0.0.1:4200` | 0.5 CPU / 128M | N/A (Nginx SPA) | Up |
-| `alldare-phase0-api-staging` | `alldare-api:latest` | `8080/tcp` (int) | 1.0 CPU / 256M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
-| `alldare-phase0-auth-staging` | `alldare-auth:latest` | `10.108.0.5:9090` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
-| `alldare-phase0-profiles-staging` | `alldare-profiles:latest` | `10.108.0.5:9083` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
-| `alldare-phase0-media-staging` | `alldare-media:latest` | `10.108.0.5:9081`, `:8081` | 1.0 CPU / 512M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
-| `alldare-phase0-media-worker-staging` | `alldare-media-worker:latest`| Internal | 2.0 CPU / 1024M | N/A (Node.js FFmpeg worker) | Up |
-| `alldare-phase0-ads-staging` | `alldare-ads:latest` | `10.108.0.5:9085` | 0.5 CPU / 256M | `-XX:TieredStopAtLevel=1 -Xmx192m -Xms96m` | Up |
-| `alldare-phase0-podcasts-staging` | `alldare-podcasts:latest` | `10.108.0.5:8089`, `:9089` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
-| `alldare-phase0-financial-staging` | `alldare-financial:latest` | `10.108.0.5:8087`, `:9087` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
-| `alldare-phase0-statistics-staging` | `alldare-statistics:latest` | `10.108.0.5:9084`, `8084` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
-| `alldare-phase0-valkey-staging` | `valkey:8.0.12-alpine` | `127.0.0.1:6379` | Uncapped / 512M max | N/A (C / In-Memory LRU) | Healthy |
-| `alldare-phase0-clickhouse-staging` | `clickhouse-server:24.8.13.16` | `10.108.0.5:8123`, `9000` | 2.0 CPU / 1024M | N/A (C++ OLAP Engine) | Healthy |
+| `harborline-phase0-gateway-staging` | `harborline-gateway:latest` | `80:80`, `443:443` | 1.0 CPU / 256M | N/A (OpenResty 1.25) | Healthy |
+| `harborline-phase0-publisher-staging` | `harborline-publisher:latest` | `127.0.0.1:4200` | 0.5 CPU / 128M | N/A (Nginx SPA) | Up |
+| `harborline-phase0-api-staging` | `harborline-api:latest` | `8080/tcp` (int) | 1.0 CPU / 256M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
+| `harborline-phase0-auth-staging` | `harborline-auth:latest` | `10.108.0.5:9090` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
+| `harborline-phase0-profiles-staging` | `harborline-profiles:latest` | `10.108.0.5:9083` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
+| `harborline-phase0-media-staging` | `harborline-media:latest` | `10.108.0.5:9081`, `:8081` | 1.0 CPU / 512M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
+| `harborline-phase0-media-worker-staging` | `harborline-media-worker:latest`| Internal | 2.0 CPU / 1024M | N/A (Node.js FFmpeg worker) | Up |
+| `harborline-phase0-ads-staging` | `harborline-ads:latest` | `10.108.0.5:9085` | 0.5 CPU / 256M | `-XX:TieredStopAtLevel=1 -Xmx192m -Xms96m` | Up |
+| `harborline-phase0-podcasts-staging` | `harborline-podcasts:latest` | `10.108.0.5:8089`, `:9089` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
+| `harborline-phase0-financial-staging` | `harborline-financial:latest` | `10.108.0.5:8087`, `:9087` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
+| `harborline-phase0-statistics-staging` | `harborline-statistics:latest` | `10.108.0.5:9084`, `8084` | 1.0 CPU / 384M | `-XX:TieredStopAtLevel=1 -Xmx256m -Xms128m` | Up |
+| `harborline-phase0-valkey-staging` | `valkey:8.0.12-alpine` | `127.0.0.1:6379` | Uncapped / 512M max | N/A (C / In-Memory LRU) | Healthy |
+| `harborline-phase0-clickhouse-staging` | `clickhouse-server:24.8.13.16` | `10.108.0.5:8123`, `9000` | 2.0 CPU / 1024M | N/A (C++ OLAP Engine) | Healthy |
 
 ---
 
 ## 3. Remote Functional Test Results
 
-All tests executed via `./scripts/run-staging-tests.sh` utilizing Vitest test harness pointing directly against `https://api-staging.alldare.online` and `https://staging.alldare.online`.
+All tests executed via `./scripts/run-staging-tests.sh` utilizing Vitest test harness pointing directly against `https://api-staging.harborline.social` and `https://staging.harborline.social`.
 
 ### 3.1 Suite-by-Suite Summary
 
@@ -98,11 +98,11 @@ All tests executed via `./scripts/run-staging-tests.sh` utilizing Vitest test ha
 
 #### Suite 01: Gateway Health, Security & JWKS (3/3 Passed)
 - `[PASS]` **Gateway responds to /health probe with HTTP 200 and healthy JSON** (132 ms): Validated OpenResty active Lua healthcheck block.
-- `[PASS]` **Gateway exposes public JWKS keyset at /oauth2/jwks with RS256 keys** (141 ms): Verified asymmetric public keys fetched from `alldare-auth`.
+- `[PASS]` **Gateway exposes public JWKS keyset at /oauth2/jwks with RS256 keys** (141 ms): Verified asymmetric public keys fetched from `harborline-auth`.
 - `[PASS]` **Gateway blocks direct access to internal /actuator/health with HTTP 401** (171 ms): Validated fail-closed perimeter defense blocking internal actuator probes from public egress.
 
 #### Suite 02: Multi-Tenant Data Isolation & Security (6/6 Passed)
-- `[PASS]` **Tenant A creates an isolated podcast show and retrieves show ID** (245 ms): Verified transactional entity insertion in PostgreSQL `alldare_podcasts`.
+- `[PASS]` **Tenant A creates an isolated podcast show and retrieves show ID** (245 ms): Verified transactional entity insertion in PostgreSQL `harborline_podcasts`.
 - `[PASS]` **Tenant B cannot update or mutate Tenant A's podcast show** (128 ms): Verified HTTP 403 Forbidden cross-tenant isolation enforcement.
 - `[PASS]` **Tenant B cannot delete Tenant A's podcast show** (122 ms): Verified ownership validation in Spring Data JPA repository.
 - `[PASS]` **Tenant A creates an isolated episode within their show** (249 ms): Episode persisted with UUID primary keys and stateful metadata.
@@ -110,7 +110,7 @@ All tests executed via `./scripts/run-staging-tests.sh` utilizing Vitest test ha
 - `[PASS]` **Tenant B cannot delete Tenant A's episode** (113 ms): Verified authorization guardrails on episode deletion.
 
 #### Suite 03: Financial Billing & Stripe Entitlements (3/3 Passed)
-- `[PASS]` **Creator A queries billing subscription and receives FREE default tier** (182 ms): Verified `alldare-financial` gRPC stub integration with `alldare-api`.
+- `[PASS]` **Creator A queries billing subscription and receives FREE default tier** (182 ms): Verified `harborline-financial` gRPC stub integration with `harborline-api`.
 - `[PASS]` **Creator A initiates Stripe checkout session for CREATOR_PRO tier** (338 ms): Verified sandbox session initialization with checkout redirect URL.
 - `[PASS]` **Simulated Stripe checkout.session.completed webhook promotes entitlement tier** (361 ms): Verified HMAC signature bypass on sandbox webhook, asynchronous PostgreSQL entitlement promotion, and Tier upgraded from `FREE` to `CREATOR_PRO`.
 
@@ -121,9 +121,9 @@ All tests executed via `./scripts/run-staging-tests.sh` utilizing Vitest test ha
 
 #### Suite 05: Media Library & Asset Storage Ingress (4/4 Passed)
 - `[PASS]` **Creator A mints presigned S3 upload URL for audio asset** (234 ms): Validated S3 AWS SDK v2 presigner targeting DigitalOcean Spaces NYC3 endpoint.
-- `[PASS]` **Creator A queries personal Media Library assets** (280 ms): Validated Media Library gRPC retrieval through `alldare-api` to `alldare-media:9081`.
+- `[PASS]` **Creator A queries personal Media Library assets** (280 ms): Validated Media Library gRPC retrieval through `harborline-api` to `harborline-media:9081`.
 - `[PASS]` **Unauthenticated requests to Media Library storage are blocked** (59 ms): Verified edge Lua JWT validation rejecting missing Bearer tokens with HTTP 401.
-- `[PASS]` **Tenant B cannot access Tenant A's private storage path** (257 ms): Verified tenant prefix isolation (`/alldare-media/private/{tenantId}/...`) returning HTTP 400 Bad Request on forged cross-tenant requests.
+- `[PASS]` **Tenant B cannot access Tenant A's private storage path** (257 ms): Verified tenant prefix isolation (`/harborline-media/private/{tenantId}/...`) returning HTTP 400 Bad Request on forged cross-tenant requests.
 
 #### Suite 06: Analytics & Watch-Time Telemetry (4/4 Passed)
 - `[PASS]` **Creator A retrieves platform analytics summary with metrics schema** (313 ms): Validated ClickHouse OLAP queries across watch-time and audience aggregates.
@@ -154,7 +154,7 @@ flowchart LR
     A["Diagnosis"] --> B["Root Cause"] --> C["Remediation"]
     
     A1["Postgres connection errors"] --> B1["Hikari default pool=10 x 9 = 90 > 22 limit"] --> C1["Set Hikari max=2, min=1 across all compose files"]
-    A2["Statistics failed to start"] --> B2["DatabaseSecurityAutoConfiguration required sslmode for ClickHouse"] --> C2["Added ALLDARE_SECURITY_DATABASE_ENFORCE_SSL=false"]
+    A2["Statistics failed to start"] --> B2["DatabaseSecurityAutoConfiguration required sslmode for ClickHouse"] --> C2["Added HARBORLINE_SECURITY_DATABASE_ENFORCE_SSL=false"]
     A3["Financial 500 on checkout"] --> B3["Attempting real Stripe API calls with mock IDs"] --> C3["Set STRIPE_MOCK_SANDBOX=true"]
     A4["DO Spaces SSL Handshake Reset"] --> B4["Nginx variable proxy_pass cleared SNI extension"] --> C4["Configured proxy_ssl_name $proxy_host in gateway.conf"]
     A5["Podcasts HTTP 502 Bad Gateway"] --> B5["Tomcat sent Content-Length + chunked Transfer-Encoding"] --> C5["Removed redundant chunked header in PodcastFeedController"]
@@ -167,12 +167,12 @@ flowchart LR
 - **Remediation:** Added `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 2` and `SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1` to `x-logging-env` across both `droplet-phase0/docker-compose.staging.yml` and `docker-compose.prod.yml`. Total connection footprint reduced to $\le 14$ connections.
 
 ### Defect 2: ClickHouse Driver Exemption from Mandatory PostgreSQL SSL Check
-- **Symptom:** `alldare-statistics` crashed during boot: `DatabaseSecurityAutoConfiguration DATABASE SECURITY VIOLATION: Active profile connects to PostgreSQL without mandatory SSL enforcement. Found URL: jdbc:clickhouse://...`.
-- **Root Cause:** `DatabaseSecurityAutoConfiguration` (inherited from `alldare-common-stateful`) strictly mandates `sslmode=require` for Postgres in staging/prod. ClickHouse uses an HTTP/REST driver without PostgreSQL `sslmode` parameters.
-- **Remediation:** Configured `ALLDARE_SECURITY_DATABASE_ENFORCE_SSL: "false"` specifically on `statistics` in `droplet-phase0` compose files.
+- **Symptom:** `harborline-statistics` crashed during boot: `DatabaseSecurityAutoConfiguration DATABASE SECURITY VIOLATION: Active profile connects to PostgreSQL without mandatory SSL enforcement. Found URL: jdbc:clickhouse://...`.
+- **Root Cause:** `DatabaseSecurityAutoConfiguration` (inherited from `harborline-common-stateful`) strictly mandates `sslmode=require` for Postgres in staging/prod. ClickHouse uses an HTTP/REST driver without PostgreSQL `sslmode` parameters.
+- **Remediation:** Configured `HARBORLINE_SECURITY_DATABASE_ENFORCE_SSL: "false"` specifically on `statistics` in `droplet-phase0` compose files.
 
 ### Defect 3: Financial Microservice Live Stripe Validation Failure
-- **Symptom:** `alldare-financial` threw `InvalidRequestException: No such customer: 'cus_staging_...'` and `IllegalArgumentException: Missing Stripe-Signature header`.
+- **Symptom:** `harborline-financial` threw `InvalidRequestException: No such customer: 'cus_staging_...'` and `IllegalArgumentException: Missing Stripe-Signature header`.
 - **Root Cause:** `financial` microservice was attempting live Stripe API validation with generated mock IDs because sandbox mocking was disabled by default.
 - **Remediation:** Injected `STRIPE_MOCK_SANDBOX: "true"` into `financial` in `droplet-phase0/docker-compose.staging.yml`.
 
@@ -183,8 +183,8 @@ flowchart LR
 
 ### Defect 5: RFC 7230 Header Collision on Audio Streaming Proxy
 - **Symptom:** Vitest Suite 04 failed with HTTP 502 Bad Gateway: `upstream sent "Content-Length" and "Transfer-Encoding" headers at the same time while reading response header from upstream`.
-- **Root Cause:** In `alldare-podcasts` [`PodcastFeedController.java`](../../alldare-podcasts/src/main/java/online/alldare/podcasts/controller/PodcastFeedController.java#L225), dynamic streaming explicitly set `Transfer-Encoding: chunked` while total file bytes also populated `Content-Length`. OpenResty strictly rejects upstream responses containing both headers per RFC 7230 / RFC 9112 Section 6.1.
-- **Remediation:** Removed manual `Transfer-Encoding: chunked` header from [`PodcastFeedController.java`](../../alldare-podcasts/src/main/java/online/alldare/podcasts/controller/PodcastFeedController.java#L260) (PR [BeeHache/alldare-podcasts#11](https://github.com/BeeHache/alldare-podcasts/pull/11)), allowing Tomcat to manage output streaming natively. Built and deployed updated jar to Droplet A.
+- **Root Cause:** In `harborline-podcasts` [`PodcastFeedController.java`](../../harborline-podcasts/src/main/java/online/harborline/podcasts/controller/PodcastFeedController.java#L225), dynamic streaming explicitly set `Transfer-Encoding: chunked` while total file bytes also populated `Content-Length`. OpenResty strictly rejects upstream responses containing both headers per RFC 7230 / RFC 9112 Section 6.1.
+- **Remediation:** Removed manual `Transfer-Encoding: chunked` header from [`PodcastFeedController.java`](../../harborline-podcasts/src/main/java/online/harborline/podcasts/controller/PodcastFeedController.java#L260) (PR [BeeHache/harborline-podcasts#11](https://github.com/BeeHache/harborline-podcasts/pull/11)), allowing Tomcat to manage output streaming natively. Built and deployed updated jar to Droplet A.
 
 ### Defect 6: Cgroup OOM Killer on Media Microservice Under gRPC Load
 - **Symptom:** `05_media_storage.test.ts` failed with HTTP 503; dmesg showed `Memory cgroup out of memory: Killed process 50552 (java) total-vm:3818716kB, anon-rss:389784kB`.
@@ -199,22 +199,22 @@ flowchart LR
 
 In strict adherence to Trunk-Based Development and `AGENTS.md` guidelines, all changes were committed to topic branches and submitted via PRs:
 
-1. **`alldare` (Parent Repository):**
+1. **`harborline` (Parent Repository):**
    - **Branch:** `feat/staging-stack-support`
-   - **PR:** [BeeHache/alldare#74](https://github.com/BeeHache/alldare/pull/74)
+   - **PR:** [BeeHache/harborline#74](https://github.com/BeeHache/harborline/pull/74)
    - **Scope:** Added `--stack <core|phase0>` and `STAGING_STACK` support in `./scripts/staging.sh`.
-2. **`alldare-infrastructure`:**
+2. **`harborline-infrastructure`:**
    - **Branch:** `feat/phase0-hikari-limits-and-admin-pass`
-   - **PR:** [BeeHache/alldare-infrastructure#32](https://github.com/BeeHache/alldare-infrastructure/pull/32)
+   - **PR:** [BeeHache/harborline-infrastructure#32](https://github.com/BeeHache/harborline-infrastructure/pull/32)
    - **Scope:** 
      - Added Hikari limits (`pool_size=2`, `min_idle=1`) to prevent Managed Postgres pool exhaustion.
      - Added `JAVA_TOOL_OPTIONS` memory controls across all Phase 0 services and raised `media` to 512M.
      - Added `proxy_ssl_name $proxy_host;` and mounted `gateway.conf` in `droplet-phase0`.
-     - Exemption flag `ALLDARE_SECURITY_DATABASE_ENFORCE_SSL=false` for ClickHouse.
+     - Exemption flag `HARBORLINE_SECURITY_DATABASE_ENFORCE_SSL=false` for ClickHouse.
      - Injected `STRIPE_MOCK_SANDBOX=true` into `financial`.
-3. **`alldare-podcasts`:**
+3. **`harborline-podcasts`:**
    - **Branch:** `fix/rfc7230-chunked-stream-header`
-   - **PR:** [BeeHache/alldare-podcasts#11](https://github.com/BeeHache/alldare-podcasts/pull/11) *(Merged)*
+   - **PR:** [BeeHache/harborline-podcasts#11](https://github.com/BeeHache/harborline-podcasts/pull/11) *(Merged)*
    - **Scope:** Eliminated RFC 7230 `Content-Length` and `Transfer-Encoding` header collision on audio proxy streams.
 
 ---
@@ -227,7 +227,7 @@ Based on empirical performance data and staging test results, the following step
    - Maintain `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 2` on all production microservices to guarantee total connection usage does not exceed the Managed Postgres pool limit (22 connections).
    - Once traffic scales, upgrade Managed Postgres to a dedicated pooler node (PgBouncer) or higher memory tier before increasing pool size.
 2. **CDN Custom Domain TLS Certificate for Audio Direct Streaming:**
-   - For public RSS audio enclosures using `cdn.alldare.online`, ensure Cloudflare Custom Origin or DigitalOcean Spaces Custom Certificate is configured with a valid SAN matching `cdn.alldare.online` to avoid hostname verification warnings during internal DAI ad-stitching.
+   - For public RSS audio enclosures using `cdn.harborline.social`, ensure Cloudflare Custom Origin or DigitalOcean Spaces Custom Certificate is configured with a valid SAN matching `cdn.harborline.social` to avoid hostname verification warnings during internal DAI ad-stitching.
 3. **Droplet Sizing & Memory Headroom:**
    - Droplet A (`s-4vcpu-8gb`) ran comfortably under 50% RAM utilization (3.8 GB used out of 7.8 GB, 3.9 GB free/available) with all 13 Phase 0 microservices running simultaneously. This node size is optimal for Phase 0 production launch.
 4. **Staging Ephemeral Teardown:**

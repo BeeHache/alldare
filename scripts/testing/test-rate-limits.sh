@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Rate Limiting Verification Test Suite
+# Harborline Platform — Rate Limiting Verification Test Suite
 #
 # Validates OpenResty Edge Gateway Ingress Rate Limiting:
 #   1. Sensitive Auth Endpoints (Client IP-Keyed):
@@ -68,7 +68,7 @@ SESSION_ID=$((RANDOM % 200 + 10))
 
 echo ""
 echo -e "${CLR_CYAN}${CLR_BOLD}==============================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare Edge Gateway Rate Limiting Verification Suite                      ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}  Harborline Edge Gateway Rate Limiting Verification Suite                      ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}==============================================================================${CLR_RESET}"
 echo -e "${CLR_BLUE}Target Gateway:${CLR_RESET}   $BASE_URL"
 echo -e "${CLR_BLUE}Session Prefix:${CLR_RESET}   198.51.$SESSION_ID.*"

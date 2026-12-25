@@ -2,17 +2,17 @@
 
 **Date:** November 2, 2026  
 **Status:** Tabled for Future Phase  
-**Target Repositories:** `alldare-common`, `alldare-auth`, `alldare-infrastructure`, `alldare` (parent), `alldare-publisher`, `alldare-web`
+**Target Repositories:** `harborline-common`, `harborline-auth`, `harborline-infrastructure`, `harborline` (parent), `harborline-publisher`, `harborline-web`
 
 ---
 
 ## 1. Goal Description
 
-Implement **Sign in with Apple (Apple SSO)** across the Alldare Platform to enable creators and users to seamlessly register and authenticate using their Apple ID.
+Implement **Sign in with Apple (Apple SSO)** across the Harborline Platform to enable creators and users to seamlessly register and authenticate using their Apple ID.
 
 This implementation satisfies two critical goals:
-1. **Web Creator Onboarding (`alldare-publisher` & `alldare-web`):** Standard OAuth2 / OpenID Connect (OIDC) authorization code flow redirecting creators via Apple's secure login sheet and issuing Alldare session JWTs.
-2. **Mobile App Store Compliance (`alldare-mobile`):** In accordance with Apple App Store Review Guideline 4.8, native iOS applications that offer third-party social logins (e.g. Google) must also provide "Sign in with Apple" natively. We introduce a dedicated REST endpoint for native iOS `ASAuthorizationAppleIDCredential` identity token exchange.
+1. **Web Creator Onboarding (`harborline-publisher` & `harborline-web`):** Standard OAuth2 / OpenID Connect (OIDC) authorization code flow redirecting creators via Apple's secure login sheet and issuing Harborline session JWTs.
+2. **Mobile App Store Compliance (`harborline-mobile`):** In accordance with Apple App Store Review Guideline 4.8, native iOS applications that offer third-party social logins (e.g. Google) must also provide "Sign in with Apple" natively. We introduce a dedicated REST endpoint for native iOS `ASAuthorizationAppleIDCredential` identity token exchange.
 
 ---
 
@@ -21,14 +21,14 @@ This implementation satisfies two critical goals:
 > [!IMPORTANT]
 > **Apple Developer Credentials & Client Secret Generation:**
 > Unlike Google and GitHub, Apple does not provide a static client secret password. Instead, Apple requires an **ES256-signed JWT** (using a private `.p8` key, Team ID, and Key ID) valid for up to 6 months.
-> - We implement an automated `AppleClientSecretService` in `alldare-auth` that generates and caches this client secret JWT dynamically when Apple Developer keys are mounted.
-> - For environments where a pre-generated secret is preferred, `alldare-auth` will also accept a direct `APPLE_CLIENT_SECRET` environment variable as a fallback.
+> - We implement an automated `AppleClientSecretService` in `harborline-auth` that generates and caches this client secret JWT dynamically when Apple Developer keys are mounted.
+> - For environments where a pre-generated secret is preferred, `harborline-auth` will also accept a direct `APPLE_CLIENT_SECRET` environment variable as a fallback.
 > - In `test` and local profiles, mock Apple JWKS and key stubs will be used to ensure test suites and offline development run with zero external network dependencies.
 
 > [!NOTE]
 > **Apple First-Time Name Capture:**
 > Apple provides the user's name (`{"name": {"firstName": "...", "lastName": "..."}}`) **only on the very first authorization request**. Subsequent logins only return the unique pairwise `sub` identifier and (optionally) the private relay email.
-> The implementation extracts and persists the name on first registration, associating it with the provisioned profile in `alldare-profiles`.
+> The implementation extracts and persists the name on first registration, associating it with the provisioned profile in `harborline-profiles`.
 
 ---
 
@@ -38,12 +38,12 @@ This implementation satisfies two critical goals:
 sequenceDiagram
     autonumber
     actor Creator as Creator / User
-    participant Web as Alldare Publisher / Web
+    participant Web as Harborline Publisher / Web
     participant Gateway as Edge Gateway (:80/:443)
-    participant Auth as alldare-auth (:9000)
+    participant Auth as harborline-auth (:9000)
     participant Apple as Apple ID (appleid.apple.com)
-    participant DB as Postgres (alldare_auth)
-    participant Profiles as alldare-profiles (:9083)
+    participant DB as Postgres (harborline_auth)
+    participant Profiles as harborline-profiles (:9083)
 
     alt Web OIDC Authorization Code Flow
         Creator->>Web: Click "Sign in with Apple"
@@ -71,9 +71,9 @@ sequenceDiagram
 
 ## 4. Proposed Changes
 
-### Component 1: `alldare-common` (Contract & Shared Enums)
+### Component 1: `harborline-common` (Contract & Shared Enums)
 
-#### [MODIFY] `online.alldare.common.enums.AuthProvider`
+#### [MODIFY] `social.harborline.common.enums.AuthProvider`
 - Add `APPLE` enum value with deserialization support.
 
 ```diff
@@ -85,7 +85,7 @@ sequenceDiagram
    PHONE;
 ```
 
-#### [MODIFY] `online.alldare.common.constants.ApiRoutes`
+#### [MODIFY] `social.harborline.common.constants.ApiRoutes`
 - Add routing constants for Apple authorization and native token exchange.
 
 ```java
@@ -95,7 +95,7 @@ public static final String AUTH_APPLE = "/apple";
 
 ---
 
-### Component 2: `alldare-auth` (Backend Authentication Service)
+### Component 2: `harborline-auth` (Backend Authentication Service)
 
 #### [NEW] `V3__Add_Apple_Identity_Provider.sql`
 - Seed Apple in the `identity_providers` catalog table:
@@ -127,14 +127,14 @@ spring:
             jwk-set-uri: https://appleid.apple.com/auth/keys
             user-name-attribute: sub
 
-alldare:
+harborline:
   auth:
     apple:
       team-id: ${APPLE_TEAM_ID:}
       key-id: ${APPLE_KEY_ID:}
       private-key-path: ${APPLE_PRIVATE_KEY_PATH:}
       client-id: ${APPLE_CLIENT_ID:}
-      app-bundle-id: ${APPLE_APP_BUNDLE_ID:online.alldare.mobile}
+      app-bundle-id: ${APPLE_APP_BUNDLE_ID:social.harborline.mobile}
 ```
 
 #### [NEW] `AppleClientSecretService.java`
@@ -150,7 +150,7 @@ alldare:
   - Validates incoming `identityToken` against Apple JWKS keys (`https://appleid.apple.com/auth/keys`).
   - Verifies claims (`iss = https://appleid.apple.com`, `aud = APPLE_CLIENT_ID` or `APPLE_APP_BUNDLE_ID`, `exp > now`).
   - Resolves or creates user via `AccountService.provisionOAuth2User`.
-  - Mints and returns Alldare JWT access token.
+  - Mints and returns Harborline JWT access token.
 
 #### [MODIFY] `FederatedIdentityAuthenticationEntryPoint.java`
 - Route `APPLE` provider query to `ApiRoutes.OAUTH2_AUTH_APPLE`:
@@ -169,7 +169,7 @@ alldare:
 
 ---
 
-### Component 3: `alldare-infrastructure` & Parent Workflows
+### Component 3: `harborline-infrastructure` & Parent Workflows
 
 #### [MODIFY] `droplet-a-core/docker-compose.prod.yml` & `docker-compose.staging.yml`
 - Inject Apple configuration variables into container environment for service `auth`:
@@ -178,7 +178,7 @@ alldare:
   - `APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}`
   - `APPLE_KEY_ID: ${APPLE_KEY_ID:-}`
   - `APPLE_PRIVATE_KEY_PATH: ${APPLE_PRIVATE_KEY_PATH:-}`
-  - `APPLE_APP_BUNDLE_ID: ${APPLE_APP_BUNDLE_ID:-online.alldare.mobile}`
+  - `APPLE_APP_BUNDLE_ID: ${APPLE_APP_BUNDLE_ID:-social.harborline.mobile}`
 
 #### [MODIFY] `droplet-a-core/.env.production.template`
 - Document Apple SSO setup variables and key mounting path (`keys/apple.p8`).
@@ -188,9 +188,9 @@ alldare:
 
 ---
 
-### Component 4: Web Clients (`alldare-publisher` & `alldare-web`)
+### Component 4: Web Clients (`harborline-publisher` & `harborline-web`)
 
-#### [MODIFY] `alldare-publisher`:
+#### [MODIFY] `harborline-publisher`:
 1. **`auth.service.ts`:**
    - Add `loginWithApple()` and expand `getOAuthUrl(provider: 'github' | 'google' | 'apple')`.
 2. **`registration-wizard.service.ts`:**
@@ -198,7 +198,7 @@ alldare:
 3. **`step-sso.component.html` & `publisher.component.html`:**
    - Add "Continue with Apple" button with Apple SVG icon, black background, and compliant styling.
 
-#### [MODIFY] `alldare-web`:
+#### [MODIFY] `harborline-web`:
 1. **`auth.service.ts`:**
    - Add `getAppleSsoUrl() { return ApiRoutes.OAUTH2_AUTH_APPLE; }`.
 2. **`sso-buttons.component.html` & `.ts`:**
@@ -209,23 +209,23 @@ alldare:
 ## 5. Verification Plan
 
 ### Automated Tests
-1. **`alldare-common`:**
+1. **`harborline-common`:**
    - Verify `AuthProvider.fromString("apple") == AuthProvider.APPLE`.
-   - Command: `mvn -f alldare-common/pom.xml test`
-2. **`alldare-auth`:**
+   - Command: `mvn -f harborline-common/pom.xml test`
+2. **`harborline-auth`:**
    - **`AppleClientSecretServiceTest`:** Verify ES256 JWT generation with ECDSA key, claim validation (`iss`, `sub`, `aud`, `exp`), and caching.
    - **`AppleAuthControllerTest`:** Mock Apple JWKS and test successful registration, existing user login, expired token rejection (`401`), and wrong audience rejection (`401`).
    - **`OAuth2AuthenticationSuccessHandlerTest`:** Test Apple OIDC login success handler and JWT issuance.
-   - Command: `mvn -f alldare-auth/pom.xml test` (Must maintain $\ge 80\%$ test coverage).
+   - Command: `mvn -f harborline-auth/pom.xml test` (Must maintain $\ge 80\%$ test coverage).
 3. **Web UIs:**
-   - Run unit tests in `alldare-publisher` and `alldare-web`:
-     - `npm --prefix alldare-publisher run test -- --run`
-     - `npm --prefix alldare-web run test -- --run`
+   - Run unit tests in `harborline-publisher` and `harborline-web`:
+     - `npm --prefix harborline-publisher run test -- --run`
+     - `npm --prefix harborline-web run test -- --run`
 
 ### Manual Verification
 1. **Local Web Flow Verification:**
-   - Navigate to `https://publisher.alldare.online` (or local simulation).
+   - Navigate to `https://publisher.harborline.social` (or local simulation).
    - Click "Continue with Apple".
    - Confirm browser redirects to `/oauth2/authorization/apple` -> `appleid.apple.com`.
 2. **REST Native Verification:**
-   - POST a test Apple identity token to `/api/v1/auth/apple` and assert `200 OK` with valid Alldare session JWT.
+   - POST a test Apple identity token to `/api/v1/auth/apple` and assert `200 OK` with valid Harborline session JWT.

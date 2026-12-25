@@ -9,7 +9,7 @@ export interface StagingEnvironmentConfig {
 }
 
 export function loadConfig(): StagingEnvironmentConfig {
-  const rawBaseUrl = process.env.STAGING_API_URL || 'https://api-staging.alldare.online';
+  const rawBaseUrl = process.env.STAGING_API_URL || 'https://api-staging.harborline.social';
   // Strip trailing slashes
   const baseUrl = rawBaseUrl.replace(/\/+$/, '');
   const rawAdminUrl = process.env.STAGING_ADMIN_URL;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Backing Stores & Reliability Hardening Verification Suite
+# Harborline Platform — Backing Stores & Reliability Hardening Verification Suite
 #
 # Validates:
 #   1. Managed PostgreSQL 16 SSL fail-closed guardrail in production/staging.
@@ -32,10 +32,10 @@ fi
 find_service_container() {
     local svc="$1"
     local candidates=(
-        "alldare-phase0-${svc}-local"
-        "alldare-${svc}-local"
-        "alldare-${svc}"
-        "alldare-phase0-${svc}"
+        "harborline-phase0-${svc}-local"
+        "harborline-${svc}-local"
+        "harborline-${svc}"
+        "harborline-phase0-${svc}"
         "${svc}"
     )
     for cand in "${candidates[@]}"; do
@@ -73,7 +73,7 @@ log_test() {
 }
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}   Alldare Platform — Backing Stores & Reliability Hardening Test   ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}   Harborline Platform — Backing Stores & Reliability Hardening Test   ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}\n"
 
 # ------------------------------------------------------------------------------
@@ -81,7 +81,7 @@ echo -e "${CLR_CYAN}${CLR_BOLD}=================================================
 # ------------------------------------------------------------------------------
 echo -e "${CLR_BOLD}Checking PostgreSQL SSL Fail-Closed Security Guardrails...${CLR_RESET}"
 
-STATEFUL_DIR="$WORKSPACE_ROOT/alldare-common-stateful"
+STATEFUL_DIR="$WORKSPACE_ROOT/harborline-common-stateful"
 if [ -d "$STATEFUL_DIR" ]; then
     MVN_OUTPUT=$(mvn test -Dtest=DatabaseSecurityAutoConfigurationTest -f "$STATEFUL_DIR/pom.xml" -q 2>&1)
     MVN_EXIT=$?
@@ -91,7 +91,7 @@ if [ -d "$STATEFUL_DIR" ]; then
         log_test "PostgreSQL SSL fail-closed guardrail in prod/staging" "FAIL" "DatabaseSecurityAutoConfigurationTest failed: $MVN_OUTPUT"
     fi
 else
-    log_test "PostgreSQL SSL fail-closed guardrail in prod/staging" "FAIL" "alldare-common-stateful directory not found"
+    log_test "PostgreSQL SSL fail-closed guardrail in prod/staging" "FAIL" "harborline-common-stateful directory not found"
 fi
 
 # ------------------------------------------------------------------------------
@@ -99,10 +99,10 @@ fi
 # ------------------------------------------------------------------------------
 echo -e "\n${CLR_BOLD}Checking PostgreSQL Instance Configuration...${CLR_RESET}"
 
-POSTGRES_CONTAINER="${POSTGRES_CONTAINER:-$(find_service_container "postgres" || echo "alldare-postgres-local")}"
+POSTGRES_CONTAINER="${POSTGRES_CONTAINER:-$(find_service_container "postgres" || echo "harborline-postgres-local")}"
 
 if docker ps --format '{{.Names}}' | grep -qw "$POSTGRES_CONTAINER"; then
-    PG_MAX_CONN=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_db -t -c "SHOW max_connections;" 2>/dev/null | tr -d '[:space:]')
+    PG_MAX_CONN=$(docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_db -t -c "SHOW max_connections;" 2>/dev/null | tr -d '[:space:]')
     if [ -n "$PG_MAX_CONN" ] && [ "$PG_MAX_CONN" -ge 100 ]; then
         log_test "PostgreSQL max_connections capacity" "PASS" "max_connections=$PG_MAX_CONN (>=100)"
     else
@@ -117,7 +117,7 @@ fi
 # ------------------------------------------------------------------------------
 echo -e "\n${CLR_BOLD}Checking Valkey 8.0 Memory Eviction Policy & Sizing...${CLR_RESET}"
 
-VALKEY_CONTAINER="${VALKEY_CONTAINER:-$(find_service_container "valkey" || echo "alldare-valkey-local")}"
+VALKEY_CONTAINER="${VALKEY_CONTAINER:-$(find_service_container "valkey" || echo "harborline-valkey-local")}"
 
 if docker ps --format '{{.Names}}' | grep -qw "$VALKEY_CONTAINER"; then
     VALKEY_POLICY=$(docker exec "$VALKEY_CONTAINER" valkey-cli -a password CONFIG GET maxmemory-policy 2>/dev/null | tail -n 1 | tr -d '[:space:]')

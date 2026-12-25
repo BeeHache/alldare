@@ -12,7 +12,7 @@
 - Verify ownership via **SMS OTP** (one‑time passcode)
 - Store phone numbers securely and support **privacy‑respecting contact discovery** for E2EE messaging
 - Abstract the SMS delivery behind a **provider‑agnostic interface** so the gateway can be swapped
-- Integrate with the existing **`alldare-auth`** and **`alldare-profiles`** services
+- Integrate with the existing **`harborline-auth`** and **`harborline-profiles`** services
 
 ### Non‑Goals (for v1)
 - Voice call verification
@@ -50,7 +50,7 @@ All phone numbers are stored and compared in **E.164** format — the internatio
 ```mermaid
 sequenceDiagram
     participant Client as Client (App / Web)
-    participant Auth as alldare‑auth
+    participant Auth as harborline‑auth
     participant DFD as Valkey (cache)
     participant SMS as SMS Gateway
     participant Phone as User's Phone
@@ -65,7 +65,7 @@ sequenceDiagram
         Auth-->>Client: 429 Too Many Requests
     else Within limits
         Auth->>SMS: Send OTP to +14155551234
-        SMS->>Phone: SMS: "Your Alldare code is: 482901"
+        SMS->>Phone: SMS: "Your Harborline code is: 482901"
         Auth-->>Client: 200 { verificationId }
     end
 
@@ -208,7 +208,7 @@ public class MockSmsGateway implements SmsGateway {
 # application.yaml
 sms:
   provider: twilio              # or aws-sns, vonage, plivo, mock
-  message-template: "Your Alldare code is: {code}. It expires in 5 minutes."
+  message-template: "Your Harborline code is: {code}. It expires in 5 minutes."
   twilio:
     account-sid: ${TWILIO_ACCOUNT_SID}
     auth-token: ${TWILIO_AUTH_TOKEN}
@@ -233,7 +233,7 @@ sms:
 
 ## 7. Contact Discovery for E2EE Messaging
 
-When phone numbers are the user identity, the app needs to determine which of the user's contacts are also on Alldare.
+When phone numbers are the user identity, the app needs to determine which of the user's contacts are also on Harborline.
 
 ### Approaches
 
@@ -249,8 +249,8 @@ When phone numbers are the user identity, the app needs to determine which of th
 ```mermaid
 sequenceDiagram
     participant Client
-    participant Auth as alldare‑auth
-    participant Profiles as alldare‑profiles
+    participant Auth as harborline‑auth
+    participant Profiles as harborline‑profiles
 
     Client->>Auth: POST /v1/contacts/discover<br/>{ phones: ["+1...", "+44...", ...] }
     Note over Auth: Rate limit: max 500 numbers<br/>per request, 3 requests per day
@@ -275,7 +275,7 @@ sequenceDiagram
 
 ## 8. Data Model Additions
 
-### `alldare-auth` (PostgreSQL)
+### `harborline-auth` (PostgreSQL)
 
 ```sql
 -- Add phone fields to existing accounts table
@@ -288,7 +288,7 @@ ALTER TABLE accounts ADD COLUMN phone_hash      BYTEA;
 CREATE INDEX idx_accounts_phone_hash ON accounts (phone_hash);
 ```
 
-### `alldare-profiles` (PostgreSQL)
+### `harborline-profiles` (PostgreSQL)
 
 ```sql
 -- Display and privacy settings
@@ -314,7 +314,7 @@ otp_rate:ip_daily:{ipHash}          → counter           TTL 86400s
 
 ## 9. REST API Endpoints
 
-All endpoints belong to **`alldare-auth`**.
+All endpoints belong to **`harborline-auth`**.
 
 ### Request OTP
 
@@ -434,7 +434,7 @@ flowchart TB
 
 ## 11. Testing Strategy
 
-### Unit tests (`alldare-auth`)
+### Unit tests (`harborline-auth`)
 
 | Test | What it verifies |
 |------|------------------|
@@ -442,7 +442,7 @@ flowchart TB
 | `OtpGenerationTest` | 6‑digit codes, cryptographic randomness, no leading‑zero truncation |
 | `RateLimitServiceTest` | Per‑phone, per‑IP, cooldown enforcement |
 
-### Integration tests (`alldare-auth`)
+### Integration tests (`harborline-auth`)
 
 | Test | What it verifies |
 |------|------------------|
@@ -463,14 +463,14 @@ flowchart TB
 
 ## 12. Client Integration Notes
 
-### Mobile (KMP — `alldare-mobile`)
+### Mobile (KMP — `harborline-mobile`)
 
 - Use Google's **`libphonenumber`** (Kotlin/JVM) for phone parsing and formatting
 - Store the JWT securely (Android Keystore / iOS Keychain)
 - Request SMS permission for **auto‑read OTP** on Android (optional UX enhancement via SMS Retriever API)
 - Country code picker UI — pre‑populate from device SIM locale
 
-### Web (Angular — `alldare-web`)
+### Web (Angular — `harborline-web`)
 
 - Use **`google-libphonenumber`** (JS port) for parsing
 - Country code dropdown with flag icons

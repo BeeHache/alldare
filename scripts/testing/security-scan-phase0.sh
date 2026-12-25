@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Phase 0 OWASP ZAP DAST Security Verification Runner
+# Harborline Platform — Phase 0 OWASP ZAP DAST Security Verification Runner
 #
 # Executes automated Dynamic Application Security Testing (DAST) using
 # OWASP ZAP container against OpenResty Ingress Gateway and backend APIs.
@@ -33,10 +33,10 @@ fi
 find_service_container() {
     local svc="$1"
     local candidates=(
-        "alldare-phase0-${svc}-local"
-        "alldare-${svc}-local"
-        "alldare-${svc}"
-        "alldare-phase0-${svc}"
+        "harborline-phase0-${svc}-local"
+        "harborline-${svc}-local"
+        "harborline-${svc}"
+        "harborline-phase0-${svc}"
         "${svc}"
     )
     for cand in "${candidates[@]}"; do
@@ -48,10 +48,10 @@ find_service_container() {
     return 1
 }
 
-GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "alldare-gateway-local")}"
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "harborline-gateway-local")}"
 
 DETECTED_NETWORK=$(docker inspect "$GATEWAY_CONTAINER" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{break}}{{end}}' 2>/dev/null || echo "")
-DOCKER_NETWORK="${DOCKER_NETWORK:-${DETECTED_NETWORK:-alldare-network}}"
+DOCKER_NETWORK="${DOCKER_NETWORK:-${DETECTED_NETWORK:-harborline-network}}"
 
 # Auto-detect host gateway URL from docker port binding
 if [ -z "${GATEWAY_HOST_URL:-}" ] || [ "$GATEWAY_HOST_URL" = "https://localhost" ]; then
@@ -70,7 +70,7 @@ GATEWAY_URL="${GATEWAY_URL:-https://${GATEWAY_CONTAINER}:443}"
 ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:stable}"
 REPORT_DIR="$WORKSPACE_ROOT/build/reports/zap"
 RULES_FILE="/zap/wrk/.zap/rules.tsv"
-API_CONTRACT_PATH="/zap/wrk/alldare-mobile/api-contract.yaml"
+API_CONTRACT_PATH="/zap/wrk/harborline-mobile/api-contract.yaml"
 
 ADMIN_USER="${ADMIN_USER:-${DEFAULT_ADMIN_LOGIN:-admin}}"
 ADMIN_PASS="${ADMIN_PASS:-${DEFAULT_ADMIN_PASSWORD:-secret123}}"
@@ -82,7 +82,7 @@ mkdir -p "$REPORT_DIR"
 
 echo ""
 echo -e "${CLR_CYAN}${CLR_BOLD}==============================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare OWASP ZAP DAST Security Test Suite                                 ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}  Harborline OWASP ZAP DAST Security Test Suite                                 ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}==============================================================================${CLR_RESET}"
 echo -e "${CLR_BLUE}Target Gateway:${CLR_RESET}   $GATEWAY_URL"
 echo -e "${CLR_BLUE}Host Ingress:${CLR_RESET}     $GATEWAY_HOST_URL"
@@ -103,7 +103,7 @@ echo -e "${CLR_BOLD}[1/4] Verifying Target Environment & Gateway Availability...
 if ! docker ps --format '{{.Names}}' | grep -qw "$GATEWAY_CONTAINER"; then
     echo -e "${CLR_RED}❌ Error: '$GATEWAY_CONTAINER' container is not running.${CLR_RESET}"
     echo -e "   Please start the Phase 0 environment first:"
-    echo -e "   docker compose -f alldare-infrastructure/docker/docker-compose.phase0.local.yml up -d\n"
+    echo -e "   docker compose -f harborline-infrastructure/docker/docker-compose.phase0.local.yml up -d\n"
     exit 1
 fi
 echo -e "  [${CLR_GREEN}PASS${CLR_RESET}] Target gateway container '$GATEWAY_CONTAINER' is active on network '${DOCKER_NETWORK}'."
@@ -127,7 +127,7 @@ fi
 # Step 3: Run ZAP API Scan
 run_api_scan() {
     echo -e "\n${CLR_BOLD}[3/4] Executing OWASP ZAP Contract-Driven API Scan...${CLR_RESET}"
-    echo -e "${CLR_BLUE}Ingesting Contract:${CLR_RESET} alldare-mobile/api-contract.yaml"
+    echo -e "${CLR_BLUE}Ingesting Contract:${CLR_RESET} harborline-mobile/api-contract.yaml"
 
     ZAP_API_EXIT=0
     docker run --rm \

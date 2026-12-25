@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Gateway CORS Whitelisting & CSP Verification Test Suite
+# Harborline Platform — Gateway CORS Whitelisting & CSP Verification Test Suite
 #
 # Validates OpenResty Edge Gateway Ingress CORS & CSP Defense:
 #   1. Port 80 Insecure Wildcard Elimination:
 #      - Verifies HTTP port 80 redirect emits NO 'Access-Control-Allow-Origin: *'
 #   2. Strict Production Origin Enforcement:
-#      - https://alldare.online (ALLOWED)
-#      - https://*.alldare.online subdomains (ALLOWED)
-#      - http://alldare.online unencrypted (DENIED)
+#      - https://harborline.social (ALLOWED)
+#      - https://*.harborline.social subdomains (ALLOWED)
+#      - http://harborline.social unencrypted (DENIED)
 #   3. Hostile & Typosquat Origin Denial:
 #      - https://evil.com (DENIED)
-#      - https://evil-alldare.online (DENIED)
-#      - https://alldare.online.evil.com (DENIED)
-#      - https://evilalldare.online (DENIED)
+#      - https://evil-harborline.social (DENIED)
+#      - https://harborline.social.evil.com (DENIED)
+#      - https://evilharborline.social (DENIED)
 #   4. Local Development & Hybrid Mobile Support:
 #      - http://localhost:* (ALLOWED)
 #      - http://127.0.0.1:* (ALLOWED)
-#      - https?://*.alldare.local:* (ALLOWED)
+#      - https?://*.harborline.local:* (ALLOWED)
 #      - capacitor://localhost (ALLOWED)
 #   5. Content Security Policy (CSP) & Frame Protection:
 #      - Web App Index (frame-ancestors 'none', script/style restrictions)
@@ -75,10 +75,10 @@ done
 find_service_container() {
     local svc="$1"
     local candidates=(
-        "alldare-phase0-${svc}-local"
-        "alldare-${svc}-local"
-        "alldare-${svc}"
-        "alldare-phase0-${svc}"
+        "harborline-phase0-${svc}-local"
+        "harborline-${svc}-local"
+        "harborline-${svc}"
+        "harborline-phase0-${svc}"
         "${svc}"
     )
     for cand in "${candidates[@]}"; do
@@ -90,7 +90,7 @@ find_service_container() {
     return 1
 }
 
-GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "alldare-gateway-local")}"
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "harborline-gateway-local")}"
 
 if [ -z "${BASE_URL:-}" ] || [ "$BASE_URL" = "https://localhost" ]; then
     DETECTED_HTTPS_PORT=$(docker port "$GATEWAY_CONTAINER" 443/tcp 2>/dev/null | head -n1 | awk -F: '{print $NF}' | tr -d '\r\n')
@@ -142,7 +142,7 @@ print_header() {
 
 echo ""
 echo -e "${CLR_CYAN}${CLR_BOLD}==============================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare Ingress Gateway CORS & CSP Verification Test Suite                  ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}  Harborline Ingress Gateway CORS & CSP Verification Test Suite                  ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}==============================================================================${CLR_RESET}"
 echo -e "${CLR_BLUE}Target HTTPS Gateway:${CLR_RESET} $BASE_URL"
 echo -e "${CLR_BLUE}Target HTTP Gateway:${CLR_RESET}  $HTTP_URL"
@@ -172,27 +172,27 @@ fi
 print_header "Suite 2: Strict Production Origin Enforcement"
 
 # 1. Main Production Origin
-PROD_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: https://alldare.online" 2>/dev/null || true)
-if echo "$PROD_RES" | grep -qi "Access-Control-Allow-Origin: https://alldare.online"; then
-    record_pass "Production Origin (https://alldare.online)" "Allowed with exact origin echo"
+PROD_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: https://harborline.social" 2>/dev/null || true)
+if echo "$PROD_RES" | grep -qi "Access-Control-Allow-Origin: https://harborline.social"; then
+    record_pass "Production Origin (https://harborline.social)" "Allowed with exact origin echo"
 else
-    record_fail "Production Origin (https://alldare.online)" "Missing or mismatched Access-Control-Allow-Origin"
+    record_fail "Production Origin (https://harborline.social)" "Missing or mismatched Access-Control-Allow-Origin"
 fi
 
 # 2. Production Subdomain
-SUB_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: https://publisher.alldare.online" 2>/dev/null || true)
-if echo "$SUB_RES" | grep -qi "Access-Control-Allow-Origin: https://publisher.alldare.online"; then
-    record_pass "Production Subdomain (https://publisher.alldare.online)" "Allowed with exact origin echo"
+SUB_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: https://publisher.harborline.social" 2>/dev/null || true)
+if echo "$SUB_RES" | grep -qi "Access-Control-Allow-Origin: https://publisher.harborline.social"; then
+    record_pass "Production Subdomain (https://publisher.harborline.social)" "Allowed with exact origin echo"
 else
-    record_fail "Production Subdomain (https://publisher.alldare.online)" "Missing or mismatched Access-Control-Allow-Origin"
+    record_fail "Production Subdomain (https://publisher.harborline.social)" "Missing or mismatched Access-Control-Allow-Origin"
 fi
 
 # 3. Unencrypted Production Origin (MUST BE DENIED)
-UNENC_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: http://alldare.online" 2>/dev/null || true)
+UNENC_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: http://harborline.social" 2>/dev/null || true)
 if echo "$UNENC_RES" | grep -qi "Access-Control-Allow-Origin"; then
-    record_fail "Unencrypted Production (http://alldare.online)" "Insecure http origin was allowed"
+    record_fail "Unencrypted Production (http://harborline.social)" "Insecure http origin was allowed"
 else
-    record_pass "Unencrypted Production (http://alldare.online)" "Denied (no Access-Control-Allow-Origin returned)"
+    record_pass "Unencrypted Production (http://harborline.social)" "Denied (no Access-Control-Allow-Origin returned)"
 fi
 
 # ==============================================================================
@@ -202,9 +202,9 @@ print_header "Suite 3: Hostile & Typosquat Origin Denial"
 
 HOSTILE_ORIGINS=(
     "https://evil.com"
-    "https://evil-alldare.online"
-    "https://alldare.online.evil.com"
-    "https://evilalldare.online"
+    "https://evil-harborline.social"
+    "https://harborline.social.evil.com"
+    "https://evilharborline.social"
     "http://localhost.evil.com"
 )
 
@@ -225,8 +225,8 @@ print_header "Suite 4: Local Development & Mobile Webview Support"
 DEV_ORIGINS=(
     "http://localhost:4200"
     "http://127.0.0.1:3000"
-    "https://alldare.local"
-    "http://publisher.alldare.local:4200"
+    "https://harborline.local"
+    "http://publisher.harborline.local:4200"
     "capacitor://localhost"
 )
 

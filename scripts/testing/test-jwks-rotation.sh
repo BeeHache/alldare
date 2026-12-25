@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — JWKS Caching & Key Rotation Pipeline Test Suite
+# Harborline Platform — JWKS Caching & Key Rotation Pipeline Test Suite
 #
 # Validates:
 #   1. JWKS JSON Web Key Set discovery and schema compliance (/oauth2/jwks).
@@ -27,10 +27,10 @@ TOTAL_TESTS=0
 PASSED_TESTS=0
 FAILED_TESTS=0
 
-GATEWAY_CONTAINER="alldare-gateway-local"
-if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "alldare-gateway-local"; then
-    if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "alldare-gateway"; then
-        GATEWAY_CONTAINER="alldare-gateway"
+GATEWAY_CONTAINER="harborline-gateway-local"
+if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "harborline-gateway-local"; then
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "harborline-gateway"; then
+        GATEWAY_CONTAINER="harborline-gateway"
     else
         echo -e "${CLR_RED}Error: Gateway container not found.${CLR_RESET}"
         exit 1
@@ -55,7 +55,7 @@ log_test() {
 }
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}      Alldare Platform — JWKS Caching & Rotation Pipeline Suite     ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}      Harborline Platform — JWKS Caching & Rotation Pipeline Suite     ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}\n"
 
 # ------------------------------------------------------------------------------

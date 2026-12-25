@@ -27,7 +27,7 @@ describe('Suite 04: Podcast Syndication & Streaming Proxy', () => {
       description: `Automated podcast syndication test show ${runId}`,
       category: 'Technology',
       authorName: 'Syndication Bot',
-      email: 'syndication@alldare.online',
+      email: 'syndication@harborline.social',
       isPublic: true,
       showType: 'AUDIO',
     };
@@ -43,7 +43,7 @@ describe('Suite 04: Podcast Syndication & Streaming Proxy', () => {
         showId: createdShowId,
         title: `Episode 1 - ${runId}`,
         description: 'Syndication episode validation',
-        mediaUrl: `https://cdn.alldare.online/test-${runId}.mp3`,
+        mediaUrl: `https://cdn.harborline.social/test-${runId}.mp3`,
         mediaType: 'audio/mpeg',
         durationSeconds: 180,
         fileSizeBytes: 1024000,

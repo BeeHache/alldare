@@ -1,6 +1,6 @@
 # Ephemeral Dual-Droplet Staging Environment Runbook (Snapshot & Destroy)
 
-This runbook defines the operational procedures for managing Alldare's on-demand staging environment using the **Ephemeral On-Demand Staging Strategy (Snapshot & Destroy)**.
+This runbook defines the operational procedures for managing Harborline's on-demand staging environment using the **Ephemeral On-Demand Staging Strategy (Snapshot & Destroy)**.
 
 To maintain 100% production parity without incurring 24/7 compute costs ($48–$72/mo) for idle staging nodes, the platform operates staging on-demand:
 - **Cost Efficiency:** DigitalOcean charges the full hourly rate for powered-off Droplets ($48/mo for Core, $24/mo for Admin), but charges only **$0.06/GB/month** for disk snapshots (~$0.60–$1.20/mo). Destroying staging Droplets between testing sprints reduces non-production compute expenses by **~98%**.
@@ -10,12 +10,12 @@ To maintain 100% production parity without incurring 24/7 compute costs ($48–$
 ```mermaid
 flowchart TD
     subgraph IdleState ["Idle / Inactive State (~$0.60–$1.20/mo)"]
-        SNAP_A["Droplet A Snapshot<br/>(alldare-staging-golden-vX)"]
-        SNAP_B["Droplet B Snapshot<br/>(alldare-admin-staging-golden-vX)"]
+        SNAP_A["Droplet A Snapshot<br/>(harborline-staging-golden-vX)"]
+        SNAP_B["Droplet B Snapshot<br/>(harborline-admin-staging-golden-vX)"]
     end
 
     subgraph ActiveSprint ["Active Pre-Release Testing (~$0.107/hr total)"]
-        SNAP_A -->|1. Boot Core| BOOT_A["Droplet A: Core Platform<br/>(s-4vcpu-8gb, alldare-vpc-nyc3)"]
+        SNAP_A -->|1. Boot Core| BOOT_A["Droplet A: Core Platform<br/>(s-4vcpu-8gb, harborline-vpc-nyc3)"]
         SNAP_B -->|2. Boot Admin| BOOT_B["Droplet B: Staff Enclave<br/>(s-2vcpu-4gb, Zero Public Ports)"]
         BOOT_A <-->|VPC Link 10.x.x.x| BOOT_B
         BOOT_B <-->|Tailscale Mesh| STAFF["Staff Operations<br/>Unleash, Dozzle, Audit Logs"]
@@ -24,7 +24,7 @@ flowchart TD
     end
 
     subgraph TeardownState ["Teardown & Cost Elimination"]
-        VERIF -->|5. Save Snapshots| NEWSNAP["Capture Updated Snapshots<br/>(alldare-staging-golden-... / admin-golden-...)"]
+        VERIF -->|5. Save Snapshots| NEWSNAP["Capture Updated Snapshots<br/>(harborline-staging-golden-... / admin-golden-...)"]
         NEWSNAP -->|6. Destroy Droplets| DESTROY["Destroy Staging Droplets<br/>(Compute Billing Halts Immediately)"]
         DESTROY --> IdleState
     end
@@ -49,7 +49,7 @@ The platform provides a unified CLI helper script, [`scripts/staging.sh`](../../
 # Spin up Droplet B (Air-Gapped Staff Admin Enclave) only
 ./scripts/staging.sh up --droplet admin
 
-# Spin up both Droplets linked via VPC (alldare-vpc-nyc3)
+# Spin up both Droplets linked via VPC (harborline-vpc-nyc3)
 ./scripts/staging.sh up --all
 
 # Run automated functional test suite against active staging environment
@@ -76,8 +76,8 @@ The platform provides a unified CLI helper script, [`scripts/staging.sh`](../../
 
 ### Manual Execution Procedures
 1. **Provision Staging Node:**
-   - **Droplet A:** Create Droplet `alldare-staging` (`s-4vcpu-8gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
-   - **Droplet B:** Create Droplet `alldare-admin-staging` (`s-2vcpu-4gb`) in `nyc3` attached to `alldare-vpc-nyc3` with **0 open public ports** (Tailscale WireGuard only).
+   - **Droplet A:** Create Droplet `harborline-staging` (`s-4vcpu-8gb`) in `nyc3` attached to `harborline-vpc-nyc3`.
+   - **Droplet B:** Create Droplet `harborline-admin-staging` (`s-2vcpu-4gb`) in `nyc3` attached to `harborline-vpc-nyc3` with **0 open public ports** (Tailscale WireGuard only).
 2. **Pre-Cache Docker Images & Dependencies:**
    - Clone platform repositories and build/pull all service containers.
    - Run [`scripts/run-staging-tests.sh`](../../scripts/run-staging-tests.sh) to confirm 100% test pass rate.
@@ -102,18 +102,18 @@ When a release or infrastructure change requires pre-production staging verifica
 
 ### Cloudflare DNS Configuration
 When Droplet A boots, [`scripts/staging.sh`](../../scripts/staging.sh) automatically points Cloudflare DNS `A` records to the new Core Droplet public IP:
-- `staging.alldare.online` $\rightarrow$ Web Landing & Angular SPA Shell
-- `api-staging.alldare.online` $\rightarrow$ OpenResty Gateway & BFF
-- `podcasts-staging.alldare.online` $\rightarrow$ RSS 2.0 / Atom 1.0 Syndication Feeds
-- `media-staging.alldare.online` $\rightarrow$ Asset Upload Presigned Ingress
-- `cdn-staging.alldare.online` $\rightarrow$ Static Media Delivery
+- `staging.harborline.social` $\rightarrow$ Web Landing & Angular SPA Shell
+- `api-staging.harborline.social` $\rightarrow$ OpenResty Gateway & BFF
+- `podcasts-staging.harborline.social` $\rightarrow$ RSS 2.0 / Atom 1.0 Syndication Feeds
+- `media-staging.harborline.social` $\rightarrow$ Asset Upload Presigned Ingress
+- `cdn-staging.harborline.social` $\rightarrow$ Static Media Delivery
 
 ### Staff Admin Access (Droplet B)
 Droplet B maintains **Zero Open Public Ports**. Access is restricted strictly to authorized staff over the **Tailscale WireGuard Mesh** on standard Port 80:
-- `http://alldare-admin-staging-node/` $\rightarrow$ Staff Angular SPA
-- `http://alldare-admin-staging-node/api/v1/admin/` $\rightarrow$ Staff Admin API & BFF
-- `http://alldare-admin-staging-node/flags/` $\rightarrow$ Unleash Feature Flag Control Plane
-- `http://alldare-admin-staging-node/logs/` $\rightarrow$ Dozzle Real-Time Container Streamer
+- `http://harborline-admin-staging-node/` $\rightarrow$ Staff Angular SPA
+- `http://harborline-admin-staging-node/api/v1/admin/` $\rightarrow$ Staff Admin API & BFF
+- `http://harborline-admin-staging-node/flags/` $\rightarrow$ Unleash Feature Flag Control Plane
+- `http://harborline-admin-staging-node/logs/` $\rightarrow$ Dozzle Real-Time Container Streamer
 
 ---
 
@@ -123,14 +123,14 @@ The staging test suite located in [`tests/staging`](../../tests/staging) validat
 
 ```bash
 # Run against staging API gateway
-./scripts/run-staging-tests.sh --url https://api-staging.alldare.online
+./scripts/run-staging-tests.sh --url https://api-staging.harborline.social
 
 # Run against both public API and Tailscale Admin gateway
-./scripts/run-staging-tests.sh --url https://api-staging.alldare.online --admin-url http://alldare-admin-staging-node
+./scripts/run-staging-tests.sh --url https://api-staging.harborline.social --admin-url http://harborline-admin-staging-node
 
 # Run targeted suite (e.g., isolation or admin staff)
 ./scripts/run-staging-tests.sh isolation
-./scripts/run-staging-tests.sh --admin-url http://alldare-admin-staging-node 08_admin_staff
+./scripts/run-staging-tests.sh --admin-url http://harborline-admin-staging-node 08_admin_staff
 ```
 
 ### Test Suite Inventory
@@ -181,7 +181,7 @@ To protect the infrastructure budget against forgotten or orphaned staging Dropl
 Operators can schedule an hourly cron job on a management host or local workstation to automatically reap expired staging nodes:
 ```cron
 # Reaps any staging droplet running longer than 4 hours every hour on the hour
-0 * * * * /opt/alldare/scripts/staging-reaper.sh --max-age 4 >> /var/log/alldare-staging-reaper.log 2>&1
+0 * * * * /opt/harborline/scripts/staging-reaper.sh --max-age 4 >> /var/log/harborline-staging-reaper.log 2>&1
 ```
 
 ### GitHub Actions Workflow Automation

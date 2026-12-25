@@ -10,9 +10,9 @@ if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
 else
   ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 fi
-MOBILE_DIR="${ROOT_DIR}/alldare-mobile"
+MOBILE_DIR="${ROOT_DIR}/harborline-mobile"
 APK_PATH="${MOBILE_DIR}/androidApp/build/outputs/apk/debug/androidApp-debug.apk"
-PACKAGE_NAME="online.alldare.mobile"
+PACKAGE_NAME="social.harborline.mobile"
 
 NO_LOGCAT=false
 TARGET_PARAM=""

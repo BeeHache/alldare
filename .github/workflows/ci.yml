@@ -41,30 +41,30 @@ jobs:
 
       - name: Install Parent POMs & Shared Libraries
         run: |
-          mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
-          mvn -f alldare-parent/pom.xml install -N -DskipTests
-          mvn -f alldare-common/pom.xml install -DskipTests
-          mvn -f alldare-common-stateful/pom.xml install -DskipTests
+          mvn -f harborline-parent/pom.xml install -N -DskipTests
+          mvn -f harborline-parent-stateful/pom.xml install -N -DskipTests
+          mvn -f harborline-common/pom.xml install -DskipTests
+          mvn -f harborline-common-stateful/pom.xml install -DskipTests
 
       - name: Run Checkstyle Verification
         run: |
           echo "Running Checkstyle audit across all microservices..."
           SERVICES=(
-            "alldare-common"
-            "alldare-common-stateful"
-            "alldare-auth"
-            "alldare-posts"
-            "alldare-feeds"
-            "alldare-profiles"
-            "alldare-comments"
-            "alldare-media"
-            "alldare-podcasts"
-            "alldare-statistics"
-            "alldare-financial"
-            "alldare-notifications"
-            "alldare-ads"
-            "alldare-api"
-            "alldare-admin"
+            "harborline-common"
+            "harborline-common-stateful"
+            "harborline-auth"
+            "harborline-posts"
+            "harborline-feeds"
+            "harborline-profiles"
+            "harborline-comments"
+            "harborline-media"
+            "harborline-podcasts"
+            "harborline-statistics"
+            "harborline-financial"
+            "harborline-notifications"
+            "harborline-ads"
+            "harborline-api"
+            "harborline-admin"
           )
           FAILED=0
           for s in "${SERVICES[@]}"; do
@@ -115,29 +115,29 @@ jobs:
 
       - name: Install Parent POMs & Shared Libraries
         run: |
-          mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
-          mvn -f alldare-parent/pom.xml install -N -DskipTests
-          mvn -f alldare-common/pom.xml install -DskipTests
-          mvn -f alldare-common-stateful/pom.xml install -DskipTests
+          mvn -f harborline-parent/pom.xml install -N -DskipTests
+          mvn -f harborline-parent-stateful/pom.xml install -N -DskipTests
+          mvn -f harborline-common/pom.xml install -DskipTests
+          mvn -f harborline-common-stateful/pom.xml install -DskipTests
 
       - name: Execute Automated Test Suites
         run: |
           SERVICES=(
-            "alldare-common"
-            "alldare-common-stateful"
-            "alldare-auth"
-            "alldare-posts"
-            "alldare-feeds"
-            "alldare-profiles"
-            "alldare-comments"
-            "alldare-media"
-            "alldare-podcasts"
-            "alldare-statistics"
-            "alldare-financial"
-            "alldare-notifications"
-            "alldare-ads"
-            "alldare-api"
-            "alldare-admin"
+            "harborline-common"
+            "harborline-common-stateful"
+            "harborline-auth"
+            "harborline-posts"
+            "harborline-feeds"
+            "harborline-profiles"
+            "harborline-comments"
+            "harborline-media"
+            "harborline-podcasts"
+            "harborline-statistics"
+            "harborline-financial"
+            "harborline-notifications"
+            "harborline-ads"
+            "harborline-api"
+            "harborline-admin"
           )
           FAILED=0
           for s in "${SERVICES[@]}"; do
@@ -171,7 +171,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          for repo in alldare-publisher alldare-admin-ui alldare-design-system; do
+          for repo in harborline-publisher harborline-admin-ui harborline-design-system; do
             if [ ! -d "$repo" ]; then
               gh repo clone "BeeHache/${repo}" "${repo}" || echo "⚠️ Warning: Could not clone ${repo}"
             fi
@@ -183,21 +183,21 @@ jobs:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: |
-            alldare-publisher/package-lock.json
-            alldare-admin-ui/package-lock.json
+            harborline-publisher/package-lock.json
+            harborline-admin-ui/package-lock.json
 
-      - name: Build & Validate alldare-publisher
-        if: hashFiles('alldare-publisher/package.json') != ''
+      - name: Build & Validate harborline-publisher
+        if: hashFiles('harborline-publisher/package.json') != ''
         run: |
-          cd alldare-publisher
+          cd harborline-publisher
           npm ci --ignore-scripts || npm install
           npm run build
           cd ..
 
-      - name: Build & Validate alldare-admin-ui
-        if: hashFiles('alldare-admin-ui/package.json') != ''
+      - name: Build & Validate harborline-admin-ui
+        if: hashFiles('harborline-admin-ui/package.json') != ''
         run: |
-          cd alldare-admin-ui
+          cd harborline-admin-ui
           npm ci --ignore-scripts || npm install
           npm run build
           cd ..

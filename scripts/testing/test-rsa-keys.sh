@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — RSA Keypair & JWT Cryptography Test Suite
+# Harborline Platform — RSA Keypair & JWT Cryptography Test Suite
 #
 # Validates:
 #   1. Production 4096-bit RSA key generation (modulus, format, permissions).
@@ -25,10 +25,10 @@ TOTAL_TESTS=0
 PASSED_TESTS=0
 FAILED_TESTS=0
 
-GATEWAY_CONTAINER="alldare-gateway-local"
-if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "alldare-gateway-local"; then
-    if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "alldare-gateway"; then
-        GATEWAY_CONTAINER="alldare-gateway"
+GATEWAY_CONTAINER="harborline-gateway-local"
+if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "harborline-gateway-local"; then
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "harborline-gateway"; then
+        GATEWAY_CONTAINER="harborline-gateway"
     else
         echo -e "${CLR_RED}Error: Gateway container not found.${CLR_RESET}"
         exit 1
@@ -53,10 +53,10 @@ log_test() {
 }
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}      Alldare Platform — RSA Cryptography & JWT Key Test Suite     ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}      Harborline Platform — RSA Cryptography & JWT Key Test Suite     ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}\n"
 
-TEMP_KEY_DIR="$(mktemp -d -t alldare-keys-XXXXXX)"
+TEMP_KEY_DIR="$(mktemp -d -t harborline-keys-XXXXXX)"
 trap 'rm -rf "$TEMP_KEY_DIR"' EXIT
 
 # ------------------------------------------------------------------------------
@@ -64,7 +64,7 @@ trap 'rm -rf "$TEMP_KEY_DIR"' EXIT
 # ------------------------------------------------------------------------------
 echo -e "${CLR_BLUE}${CLR_BOLD}[1/3] Testing generate-prod-keys.sh Generator...${CLR_RESET}"
 
-./alldare-infrastructure/scripts/generate-prod-keys.sh --dir "$TEMP_KEY_DIR" >/dev/null
+./harborline-infrastructure/scripts/generate-prod-keys.sh --dir "$TEMP_KEY_DIR" >/dev/null
 
 if [[ -f "$TEMP_KEY_DIR/private.pem" && -f "$TEMP_KEY_DIR/public.pem" ]]; then
     log_test "Key Generation: Private and public key files successfully created" "PASS"
@@ -95,7 +95,7 @@ fi
 # ------------------------------------------------------------------------------
 # Test Section 2: Auth Service Key Exposition
 # ------------------------------------------------------------------------------
-echo -e "\n${CLR_BLUE}${CLR_BOLD}[2/3] Testing alldare-auth Public Key Endpoints...${CLR_RESET}"
+echo -e "\n${CLR_BLUE}${CLR_BOLD}[2/3] Testing harborline-auth Public Key Endpoints...${CLR_RESET}"
 
 JWKS_RESP=$(docker exec "$GATEWAY_CONTAINER" curl -s -k http://auth:9000/oauth2/jwks)
 if echo "$JWKS_RESP" | grep -q '"keys"'; then

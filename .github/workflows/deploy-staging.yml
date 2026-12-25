@@ -52,7 +52,7 @@ jobs:
           DO_SEC: ${{ secrets.DO_SPACES_SECRET }}
           REDIS_PASS: ${{ secrets.REDIS_PASSWORD }}
           GW_SEC: ${{ secrets.GATEWAY_INTERNAL_SECRET }}
-          VAULT_SEC: ${{ secrets.ALLDARE_VAULT_SECRET }}
+          VAULT_SEC: ${{ secrets.HARBORLINE_VAULT_SECRET }}
           CH_PASS: ${{ secrets.CLICKHOUSE_PASSWORD }}
           STRIPE_SEC: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WH: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
@@ -75,7 +75,7 @@ jobs:
           check_secret "DO_SPACES_SECRET" "$DO_SEC"
           check_secret "REDIS_PASSWORD" "$REDIS_PASS"
           check_secret "GATEWAY_INTERNAL_SECRET" "$GW_SEC"
-          check_secret "ALLDARE_VAULT_SECRET" "$VAULT_SEC"
+          check_secret "HARBORLINE_VAULT_SECRET" "$VAULT_SEC"
           check_secret "CLICKHOUSE_PASSWORD" "$CH_PASS"
           check_secret "STRIPE_SECRET_KEY" "$STRIPE_SEC"
           check_secret "STRIPE_WEBHOOK_SECRET" "$STRIPE_WH"
@@ -93,7 +93,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
-          gh repo clone BeeHache/alldare-infrastructure alldare-infrastructure
+          gh repo clone BeeHache/harborline-infrastructure harborline-infrastructure
 
       - name: Resolve Staging Host IP
         id: resolve_host
@@ -118,55 +118,55 @@ jobs:
 
       - name: Sync Infrastructure Configs to Staging Droplet
         run: |
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "mkdir -p /opt/alldare/alldare-infrastructure/droplet-a-core/certs /opt/alldare/alldare-infrastructure/droplet-a-core/keys /opt/alldare/scripts"
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/droplet-a-core/ "root@${{ env.STAGING_HOST }}:/opt/alldare/alldare-infrastructure/droplet-a-core/"
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" alldare-infrastructure/scripts/ "root@${{ env.STAGING_HOST }}:/opt/alldare/alldare-infrastructure/scripts/"
-          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" scripts/ "root@${{ env.STAGING_HOST }}:/opt/alldare/scripts/"
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "mkdir -p /opt/harborline/harborline-infrastructure/droplet-a-core/certs /opt/harborline/harborline-infrastructure/droplet-a-core/keys /opt/harborline/scripts"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" harborline-infrastructure/droplet-a-core/ "root@${{ env.STAGING_HOST }}:/opt/harborline/harborline-infrastructure/droplet-a-core/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" harborline-infrastructure/scripts/ "root@${{ env.STAGING_HOST }}:/opt/harborline/harborline-infrastructure/scripts/"
+          rsync -avz -e "ssh -i ~/.ssh/id_ed25519" scripts/ "root@${{ env.STAGING_HOST }}:/opt/harborline/scripts/"
 
       - name: Inject Staging Environment File (.env.staging)
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cat << 'EOF' > /opt/alldare/alldare-infrastructure/droplet-a-core/.env.staging
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cat << 'EOF' > /opt/harborline/harborline-infrastructure/droplet-a-core/.env.staging
           REGISTRY=ghcr.io/${OWNER}
           IMAGE_TAG=${{ inputs.image_tag || 'latest' }}
 
           # Managed PostgreSQL 16 (Staging)
-          AUTH_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_auth?sslmode=require
+          AUTH_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_auth?sslmode=require
           AUTH_DB_USER=doadmin
           AUTH_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          POSTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_posts?sslmode=require
+          POSTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_posts?sslmode=require
           POSTS_DB_USER=doadmin
           POSTS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          FEEDS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_feeds?sslmode=require
+          FEEDS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_feeds?sslmode=require
           FEEDS_DB_USER=doadmin
           FEEDS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          PROFILES_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_profiles?sslmode=require
+          PROFILES_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_profiles?sslmode=require
           PROFILES_DB_USER=doadmin
           PROFILES_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          COMMENTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_comments?sslmode=require
+          COMMENTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_comments?sslmode=require
           COMMENTS_DB_USER=doadmin
           COMMENTS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          MEDIA_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_media?sslmode=require
+          MEDIA_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_media?sslmode=require
           MEDIA_DB_USER=doadmin
           MEDIA_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          PODCASTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_podcasts?sslmode=require
+          PODCASTS_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_podcasts?sslmode=require
           PODCASTS_DB_USER=doadmin
           PODCASTS_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          FINANCIAL_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/alldare_financial?sslmode=require
+          FINANCIAL_DB_URL=jdbc:postgresql://${{ env.POSTGRES_VPC_HOST }}:25060/harborline_financial?sslmode=require
           FINANCIAL_DB_USER=doadmin
           FINANCIAL_DB_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
 
           # DigitalOcean Spaces S3 & CDN
           DO_SPACES_KEY=${{ secrets.DO_SPACES_KEY }}
           DO_SPACES_SECRET=${{ secrets.DO_SPACES_SECRET }}
-          DO_SPACES_BUCKET=alldare-media-staging
+          DO_SPACES_BUCKET=harborline-media-staging
           DO_SPACES_REGION=nyc3
           DO_SPACES_ENDPOINT=https://nyc3.digitaloceanspaces.com
-          CDN_BASE_URL=https://media-staging.alldare.online
+          CDN_BASE_URL=https://media-staging.harborline.social
 
           REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
           GATEWAY_INTERNAL_SECRET=${{ secrets.GATEWAY_INTERNAL_SECRET }}
-          ALLDARE_VAULT_SECRET=${{ secrets.ALLDARE_VAULT_SECRET }}
+          HARBORLINE_VAULT_SECRET=${{ secrets.HARBORLINE_VAULT_SECRET }}
           CLICKHOUSE_PASSWORD=${{ secrets.CLICKHOUSE_PASSWORD }}
           STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET }}
@@ -183,7 +183,7 @@ jobs:
       - name: Generate Host Keys & Certificates (If Missing)
         run: |
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" '
-            cd /opt/alldare/alldare-infrastructure/droplet-a-core
+            cd /opt/harborline/harborline-infrastructure/droplet-a-core
             if [ ! -f keys/private.pem ]; then
               mkdir -p keys
               openssl genpkey -algorithm RSA -out keys/private.pem -pkeyopt rsa_keygen_bits:2048
@@ -195,7 +195,7 @@ jobs:
               mkdir -p certs
               openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
                 -keyout certs/server.key -out certs/server.crt \
-                -subj "/CN=staging.alldare.online/O=Alldare/C=US"
+                -subj "/CN=staging.harborline.social/O=Harborline/C=US"
               chmod 400 certs/server.key
               chmod 444 certs/server.crt
             fi
@@ -204,17 +204,17 @@ jobs:
       - name: Authenticate GHCR and Pull Containers on Staging Droplet
         run: |
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml pull"
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/harborline/harborline-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml pull"
 
       - name: Launch / Update Staging Stack
         run: |
-          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/alldare/alldare-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --remove-orphans"
+          ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "cd /opt/harborline/harborline-infrastructure/droplet-a-core && docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --remove-orphans"
 
       - name: Verify Staging Gateway Health
         run: |
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "
             sleep 10
-            docker compose -f /opt/alldare/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml ps
+            docker compose -f /opt/harborline/harborline-infrastructure/droplet-a-core/docker-compose.staging.yml ps
             curl -k -f https://127.0.0.1/health || curl -f http://127.0.0.1/health
           "
 
@@ -222,7 +222,7 @@ jobs:
         if: ${{ inputs.run_smoke_tests }}
         run: |
           ssh -i ~/.ssh/id_ed25519 "root@${{ env.STAGING_HOST }}" "
-            cd /opt/alldare
+            cd /opt/harborline
             ./scripts/smoke-test-phase0.sh
           "
 

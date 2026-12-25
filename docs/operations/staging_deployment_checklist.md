@@ -1,10 +1,10 @@
 # Staging Deployment Checklist (Dual-Droplet Ephemeral Cloud)
 
-This operational checklist defines the required verification steps, configuration requirements, and execution procedures to deploy and validate the Alldare Platform in the **DigitalOcean Ephemeral Staging Environment**.
+This operational checklist defines the required verification steps, configuration requirements, and execution procedures to deploy and validate the Harborline Platform in the **DigitalOcean Ephemeral Staging Environment**.
 
 The staging environment implements the **Snapshot & Destroy** pattern documented in [`ephemeral_staging_runbook.md`](ephemeral_staging_runbook.md). It supports independent or joint provisioning of:
-- **Droplet A (Core Platform: `alldare-staging`)**: Edge OpenResty Gateway, Public BFF (`alldare-api`), Auth, Media Library, Podcasts Syndication, Financial/Billing, and backing datastores.
-- **Droplet B (Staff Enclave: `alldare-admin-staging`)**: Air-gapped back-office node with **0 open public ports**, Staff Admin Gateway, Unleash Feature Flag control plane, Dozzle log streamer, and Staff BFF (`alldare-admin-api`) accessible strictly over Tailscale WireGuard.
+- **Droplet A (Core Platform: `harborline-staging`)**: Edge OpenResty Gateway, Public BFF (`harborline-api`), Auth, Media Library, Podcasts Syndication, Financial/Billing, and backing datastores.
+- **Droplet B (Staff Enclave: `harborline-admin-staging`)**: Air-gapped back-office node with **0 open public ports**, Staff Admin Gateway, Unleash Feature Flag control plane, Dozzle log streamer, and Staff BFF (`harborline-admin-api`) accessible strictly over Tailscale WireGuard.
 
 ```mermaid
 flowchart LR
@@ -28,18 +28,18 @@ Ensure the following tools and secrets are present in your local execution envir
   - Snapshot querying verified using `doctl compute snapshot list --resource droplet`.
 - [x] **Cloudflare API Configuration & Zone Verified**:
   - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` (`366f3a2e14ee04e42dd75043f9db70ab`) active in `.env.cloud`.
-  - Token verified against Cloudflare API (`Token Status: active`, Zone: `alldare.online`, Plan: Free Website).
+  - Token verified against Cloudflare API (`Token Status: active`, Zone: `harborline.social`, Plan: Free Website).
   - SSL/TLS mode confirmed active (`Full (Strict)` required for production).
   - Automated DNS record updates verified for:
-    - `staging.alldare.online` (Apex web landing & Publisher SPA)
-    - `api-staging.alldare.online` (OpenResty Gateway & BFF)
-    - `podcasts-staging.alldare.online` (RSS 2.0 / Atom 1.0 Feeds)
-    - `media-staging.alldare.online` (Media upload ingress & CDN alias)
-    - `cdn-staging.alldare.online` (DO Spaces CDN edge delivery)
+    - `staging.harborline.social` (Apex web landing & Publisher SPA)
+    - `api-staging.harborline.social` (OpenResty Gateway & BFF)
+    - `podcasts-staging.harborline.social` (RSS 2.0 / Atom 1.0 Feeds)
+    - `media-staging.harborline.social` (Media upload ingress & CDN alias)
+    - `cdn-staging.harborline.social` (DO Spaces CDN edge delivery)
 - [x] **Tailscale Auth Key Configured**:
   - `TS_AUTHKEY` populated in `.env.cloud` (`tskey-auth-...`).
   - Verified automated injection into `droplet-b-admin` container mesh during `staging.sh up`.
-  - Operator device connected to Tailscale mesh to access `http://alldare-admin-staging-node`.
+  - Operator device connected to Tailscale mesh to access `http://harborline-admin-staging-node`.
 - [x] **Local Operator Tooling**:
   - `jq`, `curl`, `ssh`, and `node` (v20+) / `npm` verified on operator workstation.
 
@@ -50,38 +50,38 @@ Ensure the following tools and secrets are present in your local execution envir
 Verify that shared backing cloud resources are provisioned and accessible:
 
 - [x] **Managed PostgreSQL 16 Staging Databases Provisioned (Option 1 — $0 Extra Cost)**:
-  - Cluster `alldare-postgres-prod` (`5cbe7c95-d2de-49dc-aa05-373c30114e5d`) online in `nyc3` (`PostgreSQL 16`).
+  - Cluster `harborline-postgres-prod` (`5cbe7c95-d2de-49dc-aa05-373c30114e5d`) online in `nyc3` (`PostgreSQL 16`).
   - Private VPC network `default-nyc3` (`084158e5-a1e0-44d9-bfd3-0c7af56cfc23`, `10.108.0.0/20`) confirmed active.
   - **10/10 logical staging databases provisioned on cluster**:
-    - `alldare_auth_staging` (Auth microservice)
-    - `alldare_profiles_staging` (User profiles & social graph)
-    - `alldare_podcasts_staging` (Podcast RSS/Atom syndication & episodes)
-    - `alldare_media_staging` (Media Library & asset storage tracking)
-    - `alldare_financial_staging` (Stripe subscription tiers & billing)
-    - `alldare_posts_staging` (Posts & updates engine)
-    - `alldare_feeds_staging` (Fan-out timelines)
-    - `alldare_comments_staging` (Contextual interaction threads)
-    - `alldare_admin_staging` (Staff operations & audit log trail)
+    - `harborline_auth_staging` (Auth microservice)
+    - `harborline_profiles_staging` (User profiles & social graph)
+    - `harborline_podcasts_staging` (Podcast RSS/Atom syndication & episodes)
+    - `harborline_media_staging` (Media Library & asset storage tracking)
+    - `harborline_financial_staging` (Stripe subscription tiers & billing)
+    - `harborline_posts_staging` (Posts & updates engine)
+    - `harborline_feeds_staging` (Fan-out timelines)
+    - `harborline_comments_staging` (Contextual interaction threads)
+    - `harborline_admin_staging` (Staff operations & audit log trail)
     - `unleash_staging` (Unleash feature flag control plane)
   - Fully automated in `scripts/staging.sh` (`ensure_staging_databases` executed on `up`, `setup`, or standalone via `./scripts/staging.sh databases`).
 - [x] **DigitalOcean Spaces S3 Bucket & CDN Provisioned**:
-  - Dedicated staging media bucket `alldare-media-staging` created in `nyc3`.
+  - Dedicated staging media bucket `harborline-media-staging` created in `nyc3`.
   - Security & lifecycle policies applied via [`scripts/manage-spaces.py`](../../scripts/manage-spaces.py):
     - Bucket Policy: Default private root with public read under `/public/*`.
     - Lifecycle Configuration: Automated 24h purge for `temp/` uploads and 7-day abort for incomplete multipart uploads.
-    - CORS Configuration: Cross-origin access enabled for `https://alldare.online`, `https://*.alldare.online`, and local development origins.
-  - DO Spaces CDN endpoint `alldare-media-staging.nyc3.cdn.digitaloceanspaces.com` provisioned (`ID: ccdc7b2e-0e45-469e-88a9-b7b4641949c2`).
+    - CORS Configuration: Cross-origin access enabled for `https://harborline.social`, `https://*.harborline.social`, and local development origins.
+  - DO Spaces CDN endpoint `harborline-media-staging.nyc3.cdn.digitaloceanspaces.com` provisioned (`ID: ccdc7b2e-0e45-469e-88a9-b7b4641949c2`).
   - Cloudflare CNAME routing verified:
-    - `cdn-staging.alldare.online` $\rightarrow$ `alldare-media-staging.nyc3.cdn.digitaloceanspaces.com` (Proxied ☁️)
-    - `media-staging.alldare.online` $\rightarrow$ `cdn-staging.alldare.online` (Proxied ☁️)
+    - `cdn-staging.harborline.social` $\rightarrow$ `harborline-media-staging.nyc3.cdn.digitaloceanspaces.com` (Proxied ☁️)
+    - `media-staging.harborline.social` $\rightarrow$ `cdn-staging.harborline.social` (Proxied ☁️)
   - S3 credentials populated in `.env.cloud` (`DO_SPACES_KEY`, `DO_SPACES_SECRET`, `DO_SPACES_BUCKET`, `DO_SPACES_REGION`, `DO_SPACES_ENDPOINT`, `DO_SPACES_CDN_ENDPOINT`).
   - Fully automated in `scripts/staging.sh` (`ensure_staging_spaces` executed on `up`, `setup`, or standalone via `./scripts/staging.sh spaces`).
 - [x] **Stripe Test Mode Configuration**:
-  - Stripe Sandbox credentials populated and verified in GitHub repository secrets (`BeeHache/alldare`):
+  - Stripe Sandbox credentials populated and verified in GitHub repository secrets (`BeeHache/harborline`):
     - `STRIPE_SECRET_KEY` (`sk_test_...`) active in repository secrets.
     - `STRIPE_WEBHOOK_SECRET` (`whsec_...`) active in repository secrets.
   - Stripe Webhook destination configured in Stripe Dashboard:
-    - Endpoint URL: `https://api-staging.alldare.online/api/v1/billing/webhook`
+    - Endpoint URL: `https://api-staging.harborline.social/api/v1/billing/webhook`
     - Events: `checkout.session.completed`, `customer.subscription.*`, `invoice.payment_*`
   - Automatically injected into staging compose mesh during CD deploy (`.github/workflows/deploy-staging.yml`) or via local `.env.cloud`.
 
@@ -93,7 +93,7 @@ Before launching on-demand staging nodes, inspect golden snapshot availability i
 
 - [x] **Status & Inventory Query (`./scripts/staging.sh status`)**:
   - Verified live: No active staging droplets found (compute billing halted at `$0.00/hr`).
-  - Snapshot inventory check: No snapshots currently exist matching `alldare-staging-golden-*` or `alldare-admin-staging-golden-*`.
+  - Snapshot inventory check: No snapshots currently exist matching `harborline-staging-golden-*` or `harborline-admin-staging-golden-*`.
 - [ ] **Initial Golden Snapshot Provisioning (One-Time Prerequisite)**:
   - Because no snapshots exist in the DigitalOcean account yet, run the initial automated setup before `up`:
     ```bash
@@ -104,8 +104,8 @@ Before launching on-demand staging nodes, inspect golden snapshot availability i
     ./scripts/staging.sh setup --droplet admin
     ```
   - This captures:
-    - Droplet A: `alldare-staging-golden-v1` (~10 GB, ~$0.60/mo)
-    - Droplet B: `alldare-admin-staging-golden-v1` (~6 GB, ~$0.36/mo)
+    - Droplet A: `harborline-staging-golden-v1` (~10 GB, ~$0.60/mo)
+    - Droplet B: `harborline-admin-staging-golden-v1` (~6 GB, ~$0.36/mo)
 
 ---
 
@@ -118,17 +118,17 @@ Choose the target scope matching your testing objectives:
   ```bash
   ./scripts/staging.sh up --droplet core
   ```
-  - Provisions `alldare-staging` (`s-4vcpu-8gb`) attached to `alldare-vpc-nyc3`.
+  - Provisions `harborline-staging` (`s-4vcpu-8gb`) attached to `harborline-vpc-nyc3`.
   - Updates Cloudflare DNS A records pointing to the newly assigned public IP.
   - Pulls latest `master` trunk and launches `droplet-a-core` Docker Compose stack.
-  - Polling loop verifies `https://staging.alldare.online/health` reports `200 OK`.
+  - Polling loop verifies `https://staging.harborline.social/health` reports `200 OK`.
 
 ### Option B: Staff Admin Enclave Only (Droplet B)
 - [ ] Execute:
   ```bash
   ./scripts/staging.sh up --droplet admin
   ```
-  - Provisions `alldare-admin-staging` (`s-2vcpu-4gb`) attached to `alldare-vpc-nyc3`.
+  - Provisions `harborline-admin-staging` (`s-2vcpu-4gb`) attached to `harborline-vpc-nyc3`.
   - Enforces **0 open public ports** (firewall blocks all direct internet ingress).
   - Joins Tailscale WireGuard mesh using `TS_AUTHKEY`.
   - Launches `droplet-b-admin` Docker Compose stack linked to `DROPLET_A_VPC_IP`.
@@ -199,7 +199,7 @@ Execute the remote functional test suite in [`tests/staging`](../../tests/stagin
 - [ ] **Suite 11: Podcast DAI Edge Stitching & Telemetry** *(5 tests)*
 
 > [!NOTE]
-> The historical run executed against `api-staging.alldare.online` on 2026-11-10 predated Suites 09–11: **27 passed / 27 executed (100% pass rate)**, 4 skipped (Suite 08 air-gapped Tailscale node).
+> The historical run executed against `api-staging.harborline.social` on 2026-11-10 predated Suites 09–11: **27 passed / 27 executed (100% pass rate)**, 4 skipped (Suite 08 air-gapped Tailscale node).
 
 ---
 
@@ -221,7 +221,7 @@ Once testing is complete, destroy active Droplets to eliminate running compute c
   ./scripts/staging.sh down --all --save-snapshot --prune 2 --yes
   ```
   - Automatically powers down nodes cleanly before capturing snapshots.
-  - Tags snapshot with current timestamp (`alldare-staging-golden-YYYYMMDD-HHMMSS`).
+  - Tags snapshot with current timestamp (`harborline-staging-golden-YYYYMMDD-HHMMSS`).
   - Prunes obsolete snapshots to retain only the 2 most recent versions.
   - Destroys active Droplets immediately, reducing ongoing cost to ~$0.60–$1.20/month for snapshot storage.
 

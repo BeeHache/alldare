@@ -3,12 +3,12 @@
 
 get_managed_db_cluster_id() {
   if [[ "${DRY_RUN:-false}" == "true" ]]; then
-    echo "mock-cluster-id-alldare-postgres-prod"
+    echo "mock-cluster-id-harborline-postgres-prod"
     return 0
   fi
   local cluster_id
   cluster_id=$(doctl databases list --format ID,Name --no-header 2>/dev/null \
-    | awk '$2 ~ /alldare-postgres/ {print $1}' | head -n 1 || true)
+    | awk '$2 ~ /harborline-postgres/ {print $1}' | head -n 1 || true)
   if [[ -z "$cluster_id" ]]; then
     cluster_id=$(doctl databases list --format ID --no-header 2>/dev/null | head -n 1 || true)
   fi
@@ -17,7 +17,7 @@ get_managed_db_cluster_id() {
 
 get_managed_db_private_uri() {
   if [[ "${DRY_RUN:-false}" == "true" ]]; then
-    echo "postgresql://mock@private-alldare-postgres-prod:25060/defaultdb?sslmode=require"
+    echo "postgresql://mock@private-harborline-postgres-prod:25060/defaultdb?sslmode=require"
     return 0
   fi
   local cluster_id
@@ -44,7 +44,7 @@ inject_postgres_exporter_dsn() {
   if printf '%s\n' "$dsn" | ssh -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR "${ssh_user}@${public_ip}" '
     set -euo pipefail
     IFS= read -r dsn_val
-    ENV_FILE="/opt/alldare/alldare-infrastructure/droplet-a-core/.env"
+    ENV_FILE="/opt/harborline/harborline-infrastructure/droplet-a-core/.env"
     if [[ -f "$ENV_FILE" ]]; then
       grep -v "^POSTGRES_EXPORTER_DSN=" "$ENV_FILE" > "${ENV_FILE}.tmp" || true
       printf "POSTGRES_EXPORTER_DSN=%s\n" "$dsn_val" >> "${ENV_FILE}.tmp"

@@ -1,8 +1,8 @@
 {
-  "name": "alldare-e2e-tests",
+  "name": "harborline-e2e-tests",
   "version": "1.0.0",
   "private": true,
-  "description": "End-to-end browser automation and user journey test suite for the Alldare Platform using Playwright",
+  "description": "End-to-end browser automation and user journey test suite for the Harborline Platform using Playwright",
   "type": "module",
   "scripts": {
     "test": "playwright test",

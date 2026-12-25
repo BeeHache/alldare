@@ -13,7 +13,7 @@ else
 fi
 
 echo "========================================="
-echo "   Setting up Alldare Dev Workspace"
+echo "   Setting up Harborline Dev Workspace"
 echo "========================================="
 
 # Loop and clone each repository if not already present
@@ -27,16 +27,16 @@ for repo in "${REPOS[@]}"; do
     fi
 done
 
-# Initialize development cryptographic keys if alldare-infrastructure exists
-if [ -f "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-keys.sh" ]; then
+# Initialize development cryptographic keys if harborline-infrastructure exists
+if [ -f "${SCRIPT_DIR}/harborline-infrastructure/scripts/generate-dev-keys.sh" ]; then
     echo "-----------------------------------------"
-    "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-keys.sh"
+    "${SCRIPT_DIR}/harborline-infrastructure/scripts/generate-dev-keys.sh"
 fi
 
-# Initialize development TLS certificates if alldare-infrastructure exists
-if [ -f "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-certs.sh" ]; then
+# Initialize development TLS certificates if harborline-infrastructure exists
+if [ -f "${SCRIPT_DIR}/harborline-infrastructure/scripts/generate-dev-certs.sh" ]; then
     echo "-----------------------------------------"
-    "${SCRIPT_DIR}/alldare-infrastructure/scripts/generate-dev-certs.sh"
+    "${SCRIPT_DIR}/harborline-infrastructure/scripts/generate-dev-certs.sh"
 fi
 
 # Install Git pre-push hooks to enforce Trunk-Based Development

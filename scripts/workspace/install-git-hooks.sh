@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Install Alldare Git Hooks across all workspace repositories
+# Install Harborline Git Hooks across all workspace repositories
 # ==============================================================================
 
 set -e
@@ -21,7 +21,7 @@ fi
 chmod +x "$HOOK_SRC"
 
 echo "================================================="
-echo "   Installing Alldare Pre-Push Hooks"
+echo "   Installing Harborline Pre-Push Hooks"
 echo "================================================="
 
 # 1. Install in root parent repository

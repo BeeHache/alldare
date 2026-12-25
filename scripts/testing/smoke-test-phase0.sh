@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Phase 0.1 End-to-End Automated Smoke Test Suite
+# Harborline Platform — Phase 0.1 End-to-End Automated Smoke Test Suite
 #
 # Validates:
 #   1. Local Infrastructure & Docker Container Health
@@ -34,10 +34,10 @@ fi
 find_service_container() {
     local svc="$1"
     local candidates=(
-        "alldare-phase0-${svc}-local"
-        "alldare-${svc}-local"
-        "alldare-${svc}"
-        "alldare-phase0-${svc}"
+        "harborline-phase0-${svc}-local"
+        "harborline-${svc}-local"
+        "harborline-${svc}"
+        "harborline-phase0-${svc}"
         "${svc}"
     )
     for cand in "${candidates[@]}"; do
@@ -54,9 +54,9 @@ get_env_val() {
     local key="$1"
     local default_val="$2"
     local files=(
-        "$WORKSPACE_ROOT/alldare-infrastructure/droplet-phase0/.env"
-        "$WORKSPACE_ROOT/alldare-infrastructure/droplet-a-core/.env"
-        "$WORKSPACE_ROOT/alldare-infrastructure/local-infrastructure/.env"
+        "$WORKSPACE_ROOT/harborline-infrastructure/droplet-phase0/.env"
+        "$WORKSPACE_ROOT/harborline-infrastructure/droplet-a-core/.env"
+        "$WORKSPACE_ROOT/harborline-infrastructure/local-infrastructure/.env"
         "$WORKSPACE_ROOT/.env"
     )
     for f in "${files[@]}"; do
@@ -71,11 +71,11 @@ get_env_val() {
     echo "$default_val"
 }
 
-GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "alldare-gateway-local")}"
-POSTGRES_CONTAINER="${POSTGRES_CONTAINER:-$(find_service_container "postgres" || echo "alldare-postgres-local")}"
-AUTH_CONTAINER="${AUTH_CONTAINER:-$(find_service_container "auth" || echo "alldare-auth-local")}"
-VALKEY_CONTAINER="${VALKEY_CONTAINER:-$(find_service_container "valkey" || echo "alldare-valkey-local")}"
-CLICKHOUSE_CONTAINER="${CLICKHOUSE_CONTAINER:-$(find_service_container "clickhouse" || echo "alldare-clickhouse-local")}"
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "harborline-gateway-local")}"
+POSTGRES_CONTAINER="${POSTGRES_CONTAINER:-$(find_service_container "postgres" || echo "harborline-postgres-local")}"
+AUTH_CONTAINER="${AUTH_CONTAINER:-$(find_service_container "auth" || echo "harborline-auth-local")}"
+VALKEY_CONTAINER="${VALKEY_CONTAINER:-$(find_service_container "valkey" || echo "harborline-valkey-local")}"
+CLICKHOUSE_CONTAINER="${CLICKHOUSE_CONTAINER:-$(find_service_container "clickhouse" || echo "harborline-clickhouse-local")}"
 POSTS_CONTAINER="$(find_service_container "posts" || echo "")"
 
 # Detect if running in Phase 0 standalone topology (where posts is excluded by architecture design)
@@ -120,7 +120,7 @@ STREAM_LIKES="stream:likes"
 RANDOM_ID="$(date +%s)_$RANDOM"
 TEST_LOGIN="smoke_user_${RANDOM_ID}"
 TEST_PASS="SmokePass_${RANDOM_ID}!"
-TEST_EMAIL="${TEST_LOGIN}@smoke.alldare.online"
+TEST_EMAIL="${TEST_LOGIN}@smoke.harborline.social"
 SMOKE_SLUG="e2e-show-${RANDOM_ID}"
 SMOKE_SUB_ID="sub_smoke_${RANDOM_ID}"
 SMOKE_CUS_ID="cus_smoke_${RANDOM_ID}"
@@ -197,57 +197,57 @@ cleanup() {
     print_header "9. Automated Smoke Test Teardown & Database Cleanup"
     echo -e "${CLR_BLUE}Sweeping test records and restoring clean database state...${CLR_RESET}"
 
-    # 1. Clean up Created Post and Likes from alldare_posts
+    # 1. Clean up Created Post and Likes from harborline_posts
     if [ -n "$CREATED_POST_ID" ]; then
-        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_posts -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_posts -c \
             "DELETE FROM posts WHERE id = '${CREATED_POST_ID}';" >/dev/null 2>&1 || true
     fi
     # Also clean up any syndicated posts created for this smoke show/slug
     if [ -n "$CREATED_SHOW_ID" ] || [ -n "$CREATED_SHOW_SLUG" ] || [ -n "$SMOKE_SLUG" ]; then
-        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_posts -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_posts -c \
             "DELETE FROM posts WHERE content::text LIKE '%${CREATED_SHOW_ID}%' OR content::text LIKE '%${CREATED_SHOW_SLUG}%' OR content::text LIKE '%${SMOKE_SLUG}%';" >/dev/null 2>&1 || true
     fi
     # Clean any posts matching this smoke run's ID
-    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_posts -c \
+    docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_posts -c \
         "DELETE FROM posts WHERE content::text LIKE '%${RANDOM_ID}%';" >/dev/null 2>&1 || true
 
-    # 2. Clean up Created Podcast Show, Episodes, and Syndications from alldare_podcasts
-    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_podcasts -c \
+    # 2. Clean up Created Podcast Show, Episodes, and Syndications from harborline_podcasts
+    docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_podcasts -c \
         "DELETE FROM podcast_shows WHERE slug LIKE 'e2e-show-%' OR slug = '${SMOKE_SLUG}' OR (id::text = '${CREATED_SHOW_ID:-}');" >/dev/null 2>&1 || true
 
-    # 3. Clean up Created Financial Subscriptions and Customers from alldare_financial
+    # 3. Clean up Created Financial Subscriptions and Customers from harborline_financial
     if [ -n "$SMOKE_SUB_ID" ]; then
-        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_financial -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_financial -c \
             "DELETE FROM financial_subscriptions WHERE stripe_subscription_id = '${SMOKE_SUB_ID}';" >/dev/null 2>&1 || true
     fi
     if [ -n "$SMOKE_CUS_ID" ]; then
-        docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_financial -c \
+        docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_financial -c \
             "DELETE FROM financial_customers WHERE stripe_customer_id = '${SMOKE_CUS_ID}';" >/dev/null 2>&1 || true
     fi
 
     # Firmly ensure Admin subscription and tiers are restored to CREATOR_PRO
-    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_financial -c \
+    docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_financial -c \
         "UPDATE financial_subscriptions SET tier = 'CREATOR_PRO', status = 'ACTIVE', cancel_at_period_end = false WHERE user_id = '${ADMIN_UUID}';" >/dev/null 2>&1 || true
-    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -c \
+    docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_auth -c \
         "UPDATE accounts SET subscription_tier = 'CREATOR_PRO' WHERE id = '${ADMIN_UUID}';" >/dev/null 2>&1 || true
-    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_profiles -c \
+    docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_profiles -c \
         "UPDATE profiles SET subscription_tier = 'CREATOR_PRO' WHERE id = '${ADMIN_UUID}';" >/dev/null 2>&1 || true
 
-    # 4. Clean up Registered Test User from alldare_profiles and alldare_auth
-    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_profiles -c \
+    # 4. Clean up Registered Test User from harborline_profiles and harborline_auth
+    docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_profiles -c \
         "DELETE FROM profiles WHERE username LIKE 'smoke_user_%' OR username = '${TEST_LOGIN}' OR (id::text = '${REG_USER_ID:-}');" >/dev/null 2>&1 || true
-    docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -c \
+    docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_auth -c \
         "DELETE FROM accounts WHERE login LIKE 'smoke_user_%' OR login = '${TEST_LOGIN}' OR (id::text = '${REG_USER_ID:-}');" >/dev/null 2>&1 || true
 
     # Verify cleanup completeness
     local remaining_smoke_users
-    remaining_smoke_users=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -t -A -c \
+    remaining_smoke_users=$(docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_auth -t -A -c \
         "SELECT count(*) FROM accounts WHERE login = '${TEST_LOGIN}' OR login LIKE 'smoke_user_%';" 2>/dev/null | tr -d '\r\n' || echo "0")
     local remaining_smoke_shows
-    remaining_smoke_shows=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_podcasts -t -A -c \
+    remaining_smoke_shows=$(docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_podcasts -t -A -c \
         "SELECT count(*) FROM podcast_shows WHERE slug = '${SMOKE_SLUG}' OR slug LIKE 'e2e-show-%';" 2>/dev/null | tr -d '\r\n' || echo "0")
     local remaining_smoke_posts
-    remaining_smoke_posts=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_posts -t -A -c \
+    remaining_smoke_posts=$(docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_posts -t -A -c \
         "SELECT count(*) FROM posts WHERE content::text LIKE '%${RANDOM_ID}%';" 2>/dev/null | tr -d '\r\n' || echo "0")
 
     if [ "$remaining_smoke_users" -eq 0 ] && [ "$remaining_smoke_shows" -eq 0 ] && [ "$remaining_smoke_posts" -eq 0 ]; then
@@ -260,7 +260,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo ""
-echo -e "${CLR_BLUE}${CLR_BOLD}🚀 Starting Alldare Phase 0.1 E2E Smoke Test Suite${CLR_RESET}"
+echo -e "${CLR_BLUE}${CLR_BOLD}🚀 Starting Harborline Phase 0.1 E2E Smoke Test Suite${CLR_RESET}"
 echo -e "${CLR_BLUE}Target Gateway:${CLR_RESET} $BASE_URL"
 echo -e "${CLR_BLUE}Timestamp:${CLR_RESET}      $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
@@ -354,14 +354,14 @@ fi
 RES=$(curl -s -k -w "\n%{http_code}" "$BASE_URL/" 2>/dev/null || echo -e "\n000")
 CODE=$(echo "$RES" | tail -n1)
 BODY=$(echo "$RES" | sed '$d')
-PUB_RES=$(curl -s -k -w "\n%{http_code}" -H "Host: publisher.alldare.local" "$BASE_URL/" 2>/dev/null || echo -e "\n000")
+PUB_RES=$(curl -s -k -w "\n%{http_code}" -H "Host: publisher.harborline.local" "$BASE_URL/" 2>/dev/null || echo -e "\n000")
 PUB_CODE=$(echo "$PUB_RES" | tail -n1)
 PUB_BODY=$(echo "$PUB_RES" | sed '$d')
 
-if [ "$PUB_CODE" = "200" ] && echo "$PUB_BODY" | grep -qi "Alldare Publisher"; then
-    record_pass "Web UI SPA Index Page (/)" "HTTP 200, Alldare Publisher HTML served"
-elif [ "$CODE" = "200" ] && echo "$BODY" | grep -qi "Alldare"; then
-    record_pass "Web UI SPA Index Page (/)" "HTTP 200, Alldare HTML served"
+if [ "$PUB_CODE" = "200" ] && echo "$PUB_BODY" | grep -qi "Harborline Publisher"; then
+    record_pass "Web UI SPA Index Page (/)" "HTTP 200, Harborline Publisher HTML served"
+elif [ "$CODE" = "200" ] && echo "$BODY" | grep -qi "Harborline"; then
+    record_pass "Web UI SPA Index Page (/)" "HTTP 200, Harborline HTML served"
 else
     record_fail "Web UI SPA Index Page (/)" "Expected HTTP 200 with HTML title, got $CODE (Publisher host code: $PUB_CODE)"
 fi
@@ -385,8 +385,8 @@ else
 fi
 
 # Test: Strict Ingress CORS Whitelisting & CSP Hardening
-CORS_PROD_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: https://alldare.online" 2>/dev/null || true)
-CORS_UNENC_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: http://alldare.online" 2>/dev/null || true)
+CORS_PROD_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: https://harborline.social" 2>/dev/null || true)
+CORS_UNENC_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: http://harborline.social" 2>/dev/null || true)
 CORS_EVIL_RES=$(curl -s -k -I -X OPTIONS "$BASE_URL/api/v1/posts" -H "Origin: https://evil.com" 2>/dev/null || true)
 PORT80_RES=$(curl -s -I -X OPTIONS "$HTTP_URL/" 2>/dev/null || true)
 INDEX_CSP_RES=$(curl -s -k -I "$BASE_URL/" 2>/dev/null || true)
@@ -394,12 +394,12 @@ INDEX_CSP_RES=$(curl -s -k -I "$BASE_URL/" 2>/dev/null || true)
 cors_pass=true
 cors_reason=""
 
-if ! echo "$CORS_PROD_RES" | grep -qi "Access-Control-Allow-Origin: https://alldare.online"; then
+if ! echo "$CORS_PROD_RES" | grep -qi "Access-Control-Allow-Origin: https://harborline.social"; then
     cors_pass=false
-    cors_reason="Production https://alldare.online not permitted in CORS"
+    cors_reason="Production https://harborline.social not permitted in CORS"
 elif echo "$CORS_UNENC_RES" | grep -qi "Access-Control-Allow-Origin"; then
     cors_pass=false
-    cors_reason="Unencrypted http://alldare.online was incorrectly permitted in CORS"
+    cors_reason="Unencrypted http://harborline.social was incorrectly permitted in CORS"
 elif echo "$CORS_EVIL_RES" | grep -qi "Access-Control-Allow-Origin"; then
     cors_pass=false
     cors_reason="Unauthorized origin https://evil.com was permitted in CORS"
@@ -422,14 +422,14 @@ fi
 # ==============================================================================
 print_header "3. Authentication & API BFF (gRPC) Verification"
 
-# Test: Verify Identity Providers endpoint via alldare-api gRPC Bridge (Social SSO)
+# Test: Verify Identity Providers endpoint via harborline-api gRPC Bridge (Social SSO)
 PROVIDERS_RES=$(docker exec "$GATEWAY_CONTAINER" curl -s -w "\n%{http_code}" \
     "$API_SERVICE_URL/api/v1/auth/providers" \
     -H "X-Gateway-Secret: $GATEWAY_SECRET" 2>/dev/null || echo -e "\n000")
 
 PROVIDERS_CODE=$(echo "$PROVIDERS_RES" | tail -n1)
 if [ "$PROVIDERS_CODE" = "200" ]; then
-    record_pass "BFF gRPC Identity Providers (alldare-api -> alldare-auth)" "HTTP 200 OK"
+    record_pass "BFF gRPC Identity Providers (harborline-api -> harborline-auth)" "HTTP 200 OK"
 else
     record_fail "BFF gRPC Identity Providers" "Expected HTTP 200, got HTTP $PROVIDERS_CODE"
 fi
@@ -508,7 +508,7 @@ CREATE_SHOW_PAYLOAD=$(cat <<EOF
   "description": "Automated smoke test validation podcast show",
   "category": "Technology",
   "authorName": "Antigravity Smoke Bot",
-  "email": "smokebot@alldare.online",
+  "email": "smokebot@harborline.social",
   "isPublic": true,
   "showType": "AUDIO"
 }
@@ -742,7 +742,7 @@ else
 fi
 
 # Test: Create Stripe Checkout Session (Mock Sandbox)
-CHECKOUT_PAYLOAD='{"tier":"CREATOR_GROWTH","successUrl":"https://alldare.local/success","cancelUrl":"https://alldare.local/cancel"}'
+CHECKOUT_PAYLOAD='{"tier":"CREATOR_GROWTH","successUrl":"https://harborline.local/success","cancelUrl":"https://harborline.local/cancel"}'
 CHECKOUT_RES=$(curl -s -k -w "\n%{http_code}" \
     -H "Authorization: Bearer $ACCESS_TOKEN" \
     -H "Content-Type: application/json" \
@@ -759,7 +759,7 @@ else
 fi
 
 # Test: Create Stripe Customer Portal Session
-PORTAL_PAYLOAD='{"returnUrl":"https://alldare.local/publisher"}'
+PORTAL_PAYLOAD='{"returnUrl":"https://harborline.local/publisher"}'
 PORTAL_RES=$(curl -s -k -w "\n%{http_code}" \
     -H "Authorization: Bearer $ACCESS_TOKEN" \
     -H "Content-Type: application/json" \
@@ -790,7 +790,7 @@ WEBHOOK_CHECKOUT_PAYLOAD=$(cat <<EOF
       "object": "checkout.session",
       "customer": "${SMOKE_CUS_ID}",
       "subscription": "${SMOKE_SUB_ID}",
-      "customer_email": "admin@alldare.online",
+      "customer_email": "admin@harborline.social",
       "metadata": {
         "user_id": "${ADMIN_UUID}",
         "tier": "CREATOR_PRO"
@@ -906,11 +906,11 @@ else
     record_fail "Stripe Webhook customer.subscription.deleted" "Expected FREE/CANCELED, got $DEL_TIER/$DEL_STATUS (Webhook HTTP $HOOK_DEL_CODE, Sub HTTP $SUB_DEL_CODE)"
 fi
 
-# Test: Redis Stream Event-Driven Tier Sync to alldare-auth
+# Test: Redis Stream Event-Driven Tier Sync to harborline-auth
 # Allow OutboxWorker (1s tick) and SubscriptionTierSyncEventListener to process stream:financial
 AUTH_SYNC_TIER=""
 for _ in $(seq 1 16); do
-    AUTH_SYNC_TIER=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -t -A -c "SELECT subscription_tier FROM accounts WHERE id = '${ADMIN_UUID}';" 2>/dev/null || echo "")
+    AUTH_SYNC_TIER=$(docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_auth -t -A -c "SELECT subscription_tier FROM accounts WHERE id = '${ADMIN_UUID}';" 2>/dev/null || echo "")
     if [ "$AUTH_SYNC_TIER" = "FREE" ]; then
         break
     fi
@@ -918,7 +918,7 @@ for _ in $(seq 1 16); do
 done
 
 if [ "$AUTH_SYNC_TIER" = "FREE" ]; then
-    record_pass "Event-Driven Auth Tier Sync (alldare-financial -> Redis -> alldare-auth)" "accounts.subscription_tier: $AUTH_SYNC_TIER"
+    record_pass "Event-Driven Auth Tier Sync (harborline-financial -> Redis -> harborline-auth)" "accounts.subscription_tier: $AUTH_SYNC_TIER"
 else
     record_fail "Event-Driven Auth Tier Sync" "Expected accounts.subscription_tier: FREE, got '$AUTH_SYNC_TIER'"
 fi
@@ -935,7 +935,7 @@ RESTORE_PAYLOAD=$(cat <<EOF
       "object": "checkout.session",
       "customer": "cus_stripe_admin",
       "subscription": "sub_stripe_admin_pro",
-      "customer_email": "admin@alldare.online",
+      "customer_email": "admin@harborline.social",
       "metadata": {
         "user_id": "${ADMIN_UUID}",
         "tier": "CREATOR_PRO"
@@ -974,7 +974,7 @@ if [ -n "$POSTS_CONTAINER" ]; then
   "postType": "TEXT",
   "content": {
     "text": "${POST_CONTENT_TEXT}",
-    "hashtags": ["alldare", "smoketest"],
+    "hashtags": ["harborline", "smoketest"],
     "mentions": []
   },
   "publishedAt": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
@@ -1026,7 +1026,7 @@ else
     record_pass "Like Post (/api/v1/posts/{id}/like)" "Skipped (Phase 0 standalone scope)"
 fi
 
-# Test: Presigned Upload URL Minting (alldare-media)
+# Test: Presigned Upload URL Minting (harborline-media)
 STORAGE_URL_RES=$(curl -s -k -w "\n%{http_code}" \
     -H "Authorization: Bearer $ACCESS_TOKEN" \
     "$BASE_URL/api/v1/storage/presigned-url?contentType=audio/mpeg" 2>/dev/null || echo -e "\n000")
@@ -1068,19 +1068,19 @@ else
     record_pass "Stream Event Propagation ($STREAM_POSTS & $STREAM_LIKES)" "Skipped (Phase 0 standalone scope)"
 fi
 
-# Test: OpenResty Virtual Host Routing (podcasts.alldare.local)
-PODCASTS_VHOST_RES=$(curl -s -k -w "\n%{http_code}" -H "Host: podcasts.alldare.local" "$BASE_URL/health" 2>/dev/null || echo -e "\n000")
+# Test: OpenResty Virtual Host Routing (podcasts.harborline.local)
+PODCASTS_VHOST_RES=$(curl -s -k -w "\n%{http_code}" -H "Host: podcasts.harborline.local" "$BASE_URL/health" 2>/dev/null || echo -e "\n000")
 PODCASTS_VHOST_CODE=$(echo "$PODCASTS_VHOST_RES" | tail -n1)
 
 if [ "$PODCASTS_VHOST_CODE" = "200" ]; then
-    record_pass "OpenResty Virtual Host Ingress (podcasts.alldare.local)" "HTTP 200 OK"
+    record_pass "OpenResty Virtual Host Ingress (podcasts.harborline.local)" "HTTP 200 OK"
 else
     record_fail "OpenResty Virtual Host Ingress" "Expected HTTP 200, got $PODCASTS_VHOST_CODE"
 fi
 
 # Test: Chronicle Queue L1 WAL Outbox & Legacy DB Outbox Table Retirement
-LEGACY_OUTBOX_EXISTS=$(docker exec "$POSTGRES_CONTAINER" psql -U alldare_admin -d alldare_auth -t -A -c "SELECT to_regclass('public.outbox');" 2>/dev/null | tr -d '\r\n' || echo "")
-CHRONICLE_WAL_EXISTS=$(docker exec "$AUTH_CONTAINER" test -f /var/log/alldare/outbox/alldare-auth/metadata.cq4t && echo "yes" || echo "no")
+LEGACY_OUTBOX_EXISTS=$(docker exec "$POSTGRES_CONTAINER" psql -U harborline_admin -d harborline_auth -t -A -c "SELECT to_regclass('public.outbox');" 2>/dev/null | tr -d '\r\n' || echo "")
+CHRONICLE_WAL_EXISTS=$(docker exec "$AUTH_CONTAINER" test -f /var/log/harborline/outbox/harborline-auth/metadata.cq4t && echo "yes" || echo "no")
 
 if [ -z "$LEGACY_OUTBOX_EXISTS" ] && [ "$CHRONICLE_WAL_EXISTS" = "yes" ]; then
     record_pass "Next-Gen Messaging Outbox (Chronicle L1 WAL Active & Legacy DB Table Dropped)" "Chronicle WAL: active, DB outbox: dropped"

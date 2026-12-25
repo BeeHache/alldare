@@ -1,24 +1,24 @@
-# Alldare Platform — Phase 0: Alldare Publisher Master Architecture & Technical Design Document
+# Harborline Platform — Phase 0: Harborline Publisher Master Architecture & Technical Design Document
 
 > **Document Status:** Authoritative Engineering Design & Implementation Specification  
-> **Product Identity:** Alldare Publisher (Standalone Creator Publishing & Open RSS Syndication Engine)  
+> **Product Identity:** Harborline Publisher (Standalone Creator Publishing & Open RSS Syndication Engine)  
 > **Master References:** [`docs/business/phased_rollout_plan.md`](../business/phased_rollout_plan.md), [`docs/features/podcast_design.md`](podcast_design.md), [`docs/business/monetization_design.md`](../business/monetization_design.md), [`docs/features/ads_design.md`](ads_design.md), [`docs/infrastructure/deployment_design.md`](../infrastructure/deployment_design.md)
 
 ---
 
-## 1. Executive Summary & Alldare Publisher Objectives
+## 1. Executive Summary & Harborline Publisher Objectives
 
-The **Phase 0 Release** of the Alldare Platform is branded and launched as **Alldare Publisher**, establishing a high-performance **Podcast & Vodcast Publishing Studio** and **Open RSS 2.0 / Atom 1.0 Syndication Engine** prior to the full Phase 1 social feed rollout. 
+The **Phase 0 Release** of the Harborline Platform is branded and launched as **Harborline Publisher**, establishing a high-performance **Podcast & Vodcast Publishing Studio** and **Open RSS 2.0 / Atom 1.0 Syndication Engine** prior to the full Phase 1 social feed rollout. 
 
-Phase 0 allows content creators to record and edit audio or video podcasts using their preferred editing suites (**CapCut, Descript, Audacity, Premiere Pro, GarageBand**), import raw `.mp3` or `.mp4` assets into the Alldare Media Library, configure rich iTunes XML metadata, and syndicate feeds to global podcast directories (**Apple Podcasts, Spotify, Podcast Index, Overcast, Pocket Casts**).
+Phase 0 allows content creators to record and edit audio or video podcasts using their preferred editing suites (**CapCut, Descript, Audacity, Premiere Pro, GarageBand**), import raw `.mp3` or `.mp4` assets into the Harborline Media Library, configure rich iTunes XML metadata, and syndicate feeds to global podcast directories (**Apple Podcasts, Spotify, Podcast Index, Overcast, Pocket Casts**).
 
 ```mermaid
 flowchart TD
-    Creator["Creator Desktop / Mobile App"] --> EdgeGateway["alldare-gateway<br/>(OpenResty Edge Ingress & Lua JWT)"]
+    Creator["Creator Desktop / Mobile App"] --> EdgeGateway["harborline-gateway<br/>(OpenResty Edge Ingress & Lua JWT)"]
     
-    EdgeGateway -->|UI & Studio SPA| WebUI["alldare-phase0-ui<br/>(Angular 19 Signal SPA @ Port 4200)"]
-    EdgeGateway -->|Protected API| PodService["alldare-podcasts<br/>(RSS 2.0 / Atom 1.0 Engine @ Port 8089)"]
-    EdgeGateway -->|Media Uploads| MediaService["alldare-media<br/>(GPU Transcoding & Media Library @ Port 8081)"]
+    EdgeGateway -->|UI & Studio SPA| WebUI["harborline-phase0-ui<br/>(Angular 19 Signal SPA @ Port 4200)"]
+    EdgeGateway -->|Protected API| PodService["harborline-podcasts<br/>(RSS 2.0 / Atom 1.0 Engine @ Port 8089)"]
+    EdgeGateway -->|Media Uploads| MediaService["harborline-media<br/>(GPU Transcoding & Media Library @ Port 8081)"]
     
     PodService -->|1. Generate RSS Feeds| RSSOut["Public RSS 2.0 & Atom XML"]
     PodService -->|2. Strategy B Stream Proxy| AudioStream["Monolithic MP3/MP4 Stream Pipe"]
@@ -31,12 +31,12 @@ flowchart TD
 - **Zero-Friction Creator Import:** Ingest finalized `.mp3` audio and `.mp4` video files into a dedicated Media Library with automated audio track extraction from video files.
 - **Full iTunes & Apple Podcasts XML Compliance:** Generate RSS 2.0 and Atom 1.0 feeds adhering strictly to Apple Podcasts iTunes XML namespaces (`<itunes:author>`, `<itunes:duration>`, `<itunes:image>`, `<itunes:explicit>`).
 - **Strategy B Zero-Transcode Binary Stream Proxy:** Deliver high-speed chunked MP3 streaming (`GET /podcasts/stream/{episode_id}.mp3`) with Dynamic Audio Injection (DAI) pre-roll sponsor ad piping.
-- **Alldare Creator Pro SaaS Monetization:** Included with `Alldare Creator Pro` ($14.99/mo), bundling S3 media storage, open RSS syndication, 95% store payout, and ClickHouse telemetry.
-- **Managed Publisher Network & Ownership Transfer:** Automatically syndicate shows under Alldare's Publisher Network with 1-click tokenized ownership claiming for Spotify for Podcasters and Apple Podcast Connect.
+- **Harborline Creator Pro SaaS Monetization:** Included with `Harborline Creator Pro` ($14.99/mo), bundling S3 media storage, open RSS syndication, 95% store payout, and ClickHouse telemetry.
+- **Managed Publisher Network & Ownership Transfer:** Automatically syndicate shows under Harborline's Publisher Network with 1-click tokenized ownership claiming for Spotify for Podcasters and Apple Podcast Connect.
 
 ### 1.1 Four Primary Public Interface Vectors & Known Local Hosts
 
-Public users, podcast applications, mobile clients, and external aggregators interface with Phase 0 through four distinct entry vectors mapped across **4 Known Local Domains** (`alldare.local`, `api.alldare.local`, `podcasts.alldare.local`, `cdn.alldare.local`):
+Public users, podcast applications, mobile clients, and external aggregators interface with Phase 0 through four distinct entry vectors mapped across **4 Known Local Domains** (`harborline.local`, `api.harborline.local`, `podcasts.harborline.local`, `cdn.harborline.local`):
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -44,24 +44,24 @@ Public users, podcast applications, mobile clients, and external aggregators int
 ├──────────────────┬───────────────────────────────┬──────────────────────┬───────────────────┤
 │ Interface Vector │ Consumer & Target Audience    │ Local Host (.local)  │ Prod Host (.online│
 ├──────────────────┼───────────────────────────────┼──────────────────────┼───────────────────┤
-│ 1. Web UI (SPA)  │ Creators, Publishers, Admins  │ alldare.local        │ alldare.online    │
+│ 1. Web UI (SPA)  │ Creators, Publishers, Admins  │ harborline.local        │ harborline.social    │
 │                  │ (Angular 19 Signal SPA)       │                      │                   │
 ├──────────────────┼───────────────────────────────┼──────────────────────┼───────────────────┤
-│ 2. REST API      │ Web SPA, Mobile Apps (KMP),   │ api.alldare.local    │ api.alldare.online│
+│ 2. REST API      │ Web SPA, Mobile Apps (KMP),   │ api.harborline.local    │ api.harborline.social│
 │    Gateway       │ Third-Party API Integrations  │                      │                   │
 ├──────────────────┼───────────────────────────────┼──────────────────────┼───────────────────┤
-│ 3. Feeds & Web   │ Apple Podcasts, Spotify,      │ podcasts.alldare.local podcasts.alldare.  │
+│ 3. Feeds & Web   │ Apple Podcasts, Spotify,      │ podcasts.harborline.local podcasts.harborline.  │
 │    Landing Pages │ Listeners, RSS Aggregators    │                      │ online            │
 ├──────────────────┼───────────────────────────────┼──────────────────────┼───────────────────┤
-│ 4. S3 Media CDN  │ Web Players, Mobile App CDN,  │ cdn.alldare.local    │ cdn.alldare.online│
+│ 4. S3 Media CDN  │ Web Players, Mobile App CDN,  │ cdn.harborline.local    │ cdn.harborline.social│
 │    Delivery      │ Global Edge Caching Network   │                      │                   │
 └──────────────────┴───────────────────────────────┴──────────────────────┴───────────────────┘
 ```
 
-1. **`alldare.local` — Web UI Portal (`alldare-phase0-ui`):** Single Page Application serving creator workflows (publishing episodes, Media Library file uploads, show metadata settings, slideshow vodcast creation, and channel settings).
-2. **`api.alldare.local` — REST API Gateway (`alldare-gateway`):** Authenticated JSON APIs providing OpenAPI contracts for shows, episodes, S3 media uploads, identity, and directory claim tokens.
-3. **`podcasts.alldare.local` — Public Syndication Feeds, Audio Streams & Landing Pages:** Unauthenticated public endpoints serving Open RSS 2.0 XML, Atom 1.0 XML, Strategy B chunked MP3 binary streams with DAI ad insertion, and public web show landing pages.
-4. **`cdn.alldare.local` — S3 Media CDN Delivery Network (DigitalOcean Spaces CDN):** Direct binary asset CDN delivering podcast artwork (`.jpg`/`.png`), raw audio tracks (`.mp3`), transcoded 1080p/4K vodcast videos (`.mp4`), and creator avatars edge-cached globally to minimize latency and server load.
+1. **`harborline.local` — Web UI Portal (`harborline-phase0-ui`):** Single Page Application serving creator workflows (publishing episodes, Media Library file uploads, show metadata settings, slideshow vodcast creation, and channel settings).
+2. **`api.harborline.local` — REST API Gateway (`harborline-gateway`):** Authenticated JSON APIs providing OpenAPI contracts for shows, episodes, S3 media uploads, identity, and directory claim tokens.
+3. **`podcasts.harborline.local` — Public Syndication Feeds, Audio Streams & Landing Pages:** Unauthenticated public endpoints serving Open RSS 2.0 XML, Atom 1.0 XML, Strategy B chunked MP3 binary streams with DAI ad insertion, and public web show landing pages.
+4. **`cdn.harborline.local` — S3 Media CDN Delivery Network (DigitalOcean Spaces CDN):** Direct binary asset CDN delivering podcast artwork (`.jpg`/`.png`), raw audio tracks (`.mp3`), transcoded 1080p/4K vodcast videos (`.mp4`), and creator avatars edge-cached globally to minimize latency and server load.
 
 ---
 
@@ -73,13 +73,13 @@ The Phase 0 architecture consists of decoupled microservices and client applicat
 
 | Component Directory | Service Name | Tech Stack | Responsibility |
 | :--- | :--- | :--- | :--- |
-| [`./alldare-gateway`](../../alldare-gateway) | `alldare-gateway` | OpenResty (Nginx + Lua) | Edge ingress proxy, SSL termination, dynamic CORS header filter, and Lua JWT verification (`verify_jwt.lua`). |
-| [`./alldare-phase0-ui`](../../alldare-phase0-ui) | `alldare-phase0-ui` | Angular 19 (Signals SPA) | Studio Creator Portal, Media Library picker, Episode Publisher, Show Settings, and Profile Management. |
-| [`./alldare-podcasts`](../../alldare-podcasts) | `alldare-podcasts` | Java 25 / Spring Boot 4.x | RSS 2.0 & Atom 1.0 XML generator, Strategy B binary streaming proxy, and directory claim token verification. |
-| [`./alldare-media`](../../alldare-media) | `alldare-media` | Java 25 / Spring Boot 4.x | Media asset ingestion, S3 storage provisioner, and background audio track extraction queues. |
-| [`./alldare-auth`](../../alldare-auth) | `alldare-auth` | Java 25 / Spring Boot 4.x | OAuth2 / OIDC authentication provider, token signing, and user identity lifecycle. |
-| [`./alldare-profiles`](../../alldare-profiles) | `alldare-profiles` | Java 25 / Spring Boot 4.x | Creator profiles, show ownership metadata, and social graph links. |
-| [`./alldare-ads`](../../alldare-ads) | `alldare-ads` | Java 25 / Spring Boot 4.x | Phase 1 zero-fill gRPC gateway (AdButler REST proxy planned for Phase 2 Growth; deterministic DAI test pre-roll in staging). |
+| [`./harborline-gateway`](../../harborline-gateway) | `harborline-gateway` | OpenResty (Nginx + Lua) | Edge ingress proxy, SSL termination, dynamic CORS header filter, and Lua JWT verification (`verify_jwt.lua`). |
+| [`./harborline-phase0-ui`](../../harborline-phase0-ui) | `harborline-phase0-ui` | Angular 19 (Signals SPA) | Studio Creator Portal, Media Library picker, Episode Publisher, Show Settings, and Profile Management. |
+| [`./harborline-podcasts`](../../harborline-podcasts) | `harborline-podcasts` | Java 25 / Spring Boot 4.x | RSS 2.0 & Atom 1.0 XML generator, Strategy B binary streaming proxy, and directory claim token verification. |
+| [`./harborline-media`](../../harborline-media) | `harborline-media` | Java 25 / Spring Boot 4.x | Media asset ingestion, S3 storage provisioner, and background audio track extraction queues. |
+| [`./harborline-auth`](../../harborline-auth) | `harborline-auth` | Java 25 / Spring Boot 4.x | OAuth2 / OIDC authentication provider, token signing, and user identity lifecycle. |
+| [`./harborline-profiles`](../../harborline-profiles) | `harborline-profiles` | Java 25 / Spring Boot 4.x | Creator profiles, show ownership metadata, and social graph links. |
+| [`./harborline-ads`](../../harborline-ads) | `harborline-ads` | Java 25 / Spring Boot 4.x | Phase 1 zero-fill gRPC gateway (AdButler REST proxy planned for Phase 2 Growth; deterministic DAI test pre-roll in staging). |
 
 ---
 
@@ -164,9 +164,9 @@ erDiagram
 
 ---
 
-## 4. Frontend Studio Workspace Architecture (`alldare-phase0-ui`)
+## 4. Frontend Studio Workspace Architecture (`harborline-phase0-ui`)
 
-The frontend application ([`alldare-phase0-ui`](../../alldare-phase0-ui)) is built as an Angular 19 Single Page Application using **Signal-based state management** and **Tailwind CSS**.
+The frontend application ([`harborline-phase0-ui`](../../harborline-phase0-ui)) is built as an Angular 19 Single Page Application using **Signal-based state management** and **Tailwind CSS**.
 
 ### 4.1 Layout Standards & Grid Alignment
 - **Centered Layout Grid:** The top navigation header, sub-header tab bar, and main content cards are strictly aligned inside a centered container grid column (`max-w-5xl mx-auto px-4 sm:px-6 py-8`).
@@ -226,9 +226,9 @@ flowchart TD
 
 ---
 
-## 5. Open RSS 2.0 & Atom 1.0 Syndication Engine (`alldare-podcasts`)
+## 5. Open RSS 2.0 & Atom 1.0 Syndication Engine (`harborline-podcasts`)
 
-The [`alldare-podcasts`](../../alldare-podcasts) microservice provides universal feed generation and streaming proxy capabilities.
+The [`harborline-podcasts`](../../harborline-podcasts) microservice provides universal feed generation and streaming proxy capabilities.
 
 ### 5.1 Endpoints & Routing
 
@@ -241,15 +241,15 @@ GET /podcast/{slug}/rss.xml             -> Ingress Rewritten Feed Endpoint
 
 ### 5.2 Strategy B Zero-Transcode Binary Stream Pipe
 
-To minimize CPU overhead and latency during massive podcast downloads, `alldare-podcasts` streams audio using **Strategy B**:
+To minimize CPU overhead and latency during massive podcast downloads, `harborline-podcasts` streams audio using **Strategy B**:
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Listener as Podcast App / Listener
-    participant Gateway as alldare-gateway
-    participant PodService as alldare-podcasts
-    participant AdsService as alldare-ads
+    participant Gateway as harborline-gateway
+    participant PodService as harborline-podcasts
+    participant AdsService as harborline-ads
     participant CDN as DO Spaces S3 CDN
 
     Listener->>Gateway: GET /podcasts/stream/ep123.mp3
@@ -284,18 +284,18 @@ To initialize and deploy the Phase 0 local environment:
 ./setup-workspace.sh
 
 # 2. Build Angular SPA bundle
-cd alldare-phase0-ui && npm run build
+cd harborline-phase0-ui && npm run build
 
 # 3. Build & launch Phase 0 Docker stack
 cd ../
-docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml build --no-cache web
-docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml up -d
+docker compose -f harborline-infrastructure/droplet-phase0/docker-compose.local.yml build --no-cache web
+docker compose -f harborline-infrastructure/droplet-phase0/docker-compose.local.yml up -d
 ```
 
 ---
 
 ## 7. Security, CORS & Verification Compliance
 
-1. **OpenResty CORS:** Whitelists `https://*.alldare.local` and `https://*.alldare.online` for cross-origin SPA requests.
+1. **OpenResty CORS:** Whitelists `https://*.harborline.local` and `https://*.harborline.social` for cross-origin SPA requests.
 2. **Lua JWT Verification:** Protected API endpoints (`/api/v1/podcasts`, `/api/v1/storage`) execute `/etc/nginx/lua/verify_jwt.lua` before forwarding requests to microservices.
 3. **PCI Compliance:** Payments for `Creator Pro` ($14.99/mo) are tokenized exclusively via Stripe Connect (`cus_xxx` / `pm_xxx`). No raw PII or credit card data is logged or stored.

@@ -120,7 +120,7 @@ export function handleSummary(data) {
     stdout: textSummary(data, { indent: ' ', enableColors: true }),
     'reports/k6-report.html': generateHtmlReport(
       data,
-      'Alldare Platform — Social Graph & Feed Mixed Load Test'
+      'Harborline Platform — Social Graph & Feed Mixed Load Test'
     ),
     'reports/k6-metrics.json': JSON.stringify(data, null, 2),
   };

@@ -58,7 +58,7 @@ if [ -d "$PARENT_DIR/.git" ]; then
     if ! git -C "$PARENT_DIR" diff --quiet || ! git -C "$PARENT_DIR" diff --cached --quiet; then
         echo ""
         echo "-----------------------------------------"
-        echo "📂 Repository: root (alldare)"
+        echo "📂 Repository: root (harborline)"
         echo "-----------------------------------------"
         git -C "$PARENT_DIR" commit -a -m "$COMMIT_MSG"
         echo "✓ Committed modified files."

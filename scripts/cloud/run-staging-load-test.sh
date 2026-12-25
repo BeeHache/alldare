@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Ephemeral Staging k6 Load Testing Orchestrator
+# Harborline Platform — Ephemeral Staging k6 Load Testing Orchestrator
 #
 # Generates high-volume load against the DigitalOcean Staging environment from
 # one ephemeral droplet (single-region VPC/direct or cloudflare) or multiple
@@ -45,10 +45,10 @@ GEN_SIZE="${LOAD_GEN_SIZE:-s-2vcpu-4gb}"
 GEN_IMAGE="${LOAD_GEN_IMAGE:-ubuntu-24-04-x64}"
 DO_REGION="${DO_REGION:-nyc3}"
 REGIONS_CSV=""
-DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
-STAGING_TAG="${STAGING_TAG:-alldare-staging}"
-STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.alldare.online}"
-STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.alldare.online}"
+DO_VPC_NAME="${DO_VPC_NAME:-harborline-vpc-nyc3}"
+STAGING_TAG="${STAGING_TAG:-harborline-staging}"
+STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.harborline.social}"
+STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.harborline.social}"
 SIMULATE_DISTINCT_LISTENERS=false
 VU_SCALE_OVERRIDE=""
 DRY_RUN=false
@@ -62,7 +62,7 @@ RESOURCE_SAMPLER_PID=""
 GEN_SAMPLER_PIDS=()
 
 show_help() {
-  echo -e "${CLR_BOLD}Alldare Platform — Ephemeral Staging k6 Load Testing Orchestrator${CLR_RESET}
+  echo -e "${CLR_BOLD}Harborline Platform — Ephemeral Staging k6 Load Testing Orchestrator${CLR_RESET}
 
 ${CLR_BOLD}Usage:${CLR_RESET}
   ./run-staging-load-test.sh [options]
@@ -246,9 +246,9 @@ if [[ "$TARGET_MODE" == "local" ]]; then
   for current_scenario in "${SCENARIOS_TO_RUN[@]}"; do
     log_info "Running k6 scenario '${current_scenario}' locally via Docker..."
     if [[ "$current_scenario" == "social-feed-mixed" ]]; then
-      LOCAL_HOST_HEADER="${TARGET_HOST_HEADER:-api.alldare.local}"
+      LOCAL_HOST_HEADER="${TARGET_HOST_HEADER:-api.harborline.local}"
     else
-      LOCAL_HOST_HEADER="${TARGET_HOST_HEADER:-podcasts.alldare.local}"
+      LOCAL_HOST_HEADER="${TARGET_HOST_HEADER:-podcasts.harborline.local}"
     fi
     docker run --rm -i \
       --network host \
@@ -257,7 +257,7 @@ if [[ "$TARGET_MODE" == "local" ]]; then
       -e TARGET_URL="${LOCAL_URL}" \
       -e TARGET_HOST_HEADER="${LOCAL_HOST_HEADER}" \
       -e API_URL="${LOCAL_API_URL}" \
-      -e API_HOST_HEADER="${API_HOST_HEADER:-api.alldare.local}" \
+      -e API_HOST_HEADER="${API_HOST_HEADER:-api.harborline.local}" \
       -e GENERATOR_REGION="local" \
       "${K6_ENV_ARGS[@]}" \
       grafana/k6:latest run "/tests/scenarios/${current_scenario}.js" || LOCAL_FAIL=true
@@ -286,7 +286,7 @@ fi
 log_info "Discovering active staging droplet..."
 STAGING_DROPLET_ROW=""
 if [[ "$DRY_RUN" == "false" ]]; then
-  for candidate_tag in "$STAGING_TAG" "alldare-staging-core" "alldare-staging-phase0"; do
+  for candidate_tag in "$STAGING_TAG" "harborline-staging-core" "harborline-staging-phase0"; do
     STAGING_DROPLET_ROW=$(doctl compute droplet list --tag-name "$candidate_tag" --format ID,Name,PublicIPv4,PrivateIPv4,Status --no-header 2>/dev/null | head -n 1 || true)
     if [[ -n "$STAGING_DROPLET_ROW" ]]; then
       break
@@ -294,7 +294,7 @@ if [[ "$DRY_RUN" == "false" ]]; then
   done
 
   if [[ -z "$STAGING_DROPLET_ROW" ]]; then
-    log_error "No active staging droplet found. Spin up staging first via: ./alldare staging up"
+    log_error "No active staging droplet found. Spin up staging first via: ./harborline staging up"
     exit 1
   fi
 fi
@@ -340,7 +340,7 @@ log_info "Target Mode '${TARGET_MODE}': ${TARGET_URL}${HOST_HEADER:+ (Host: ${HO
 VPC_UUID=""
 SSH_KEYS=""
 if [[ "$DRY_RUN" == "true" ]]; then
-  [[ "$TARGET_MODE" == "direct" ]] && VPC_UUID="mock-vpc-uuid-alldare-vpc-nyc3"
+  [[ "$TARGET_MODE" == "direct" ]] && VPC_UUID="mock-vpc-uuid-harborline-vpc-nyc3"
   SSH_KEYS="12345678"
 else
   if [[ "$TARGET_MODE" == "direct" ]]; then
@@ -363,7 +363,7 @@ fi
 TIMESTAMP=$(date +%s)
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare Platform — Ephemeral Staging k6 Load Test               ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}  Harborline Platform — Ephemeral Staging k6 Load Test               ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
 log_info "Generator Regions:  ${GEN_REGIONS[*]} (${NUM_REGIONS}x ${GEN_SIZE}, ${GEN_IMAGE})"
 log_info "VU Scale / Node:    ${VU_SCALE} (distinct listeners: ${SIMULATE_DISTINCT_LISTENERS})"
@@ -376,7 +376,7 @@ echo -e "${CLR_CYAN}------------------------------------------------------------
 
 if [[ "$DRY_RUN" == "true" ]]; then
   for region in "${GEN_REGIONS[@]}"; do
-    dname="alldare-load-gen-${region}-${TIMESTAMP}"
+    dname="harborline-load-gen-${region}-${TIMESTAMP}"
     if [[ -n "$VPC_UUID" ]]; then
       log_info "[DRY-RUN] Would provision '${dname}' (${GEN_SIZE}, ${region}) with --vpc-uuid '${VPC_UUID}' --ssh-keys '${SSH_KEYS}'"
     else
@@ -403,7 +403,7 @@ SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o Connect
 
 # Provision ephemeral generator droplet(s)
 for region in "${GEN_REGIONS[@]}"; do
-  dname="alldare-load-gen-${region}-${TIMESTAMP}"
+  dname="harborline-load-gen-${region}-${TIMESTAMP}"
   CREATE_ARGS=(
     "$dname"
     --region "$region"
@@ -411,7 +411,7 @@ for region in "${GEN_REGIONS[@]}"; do
     --image "$GEN_IMAGE"
     --enable-monitoring
     --ssh-keys "$SSH_KEYS"
-    --tag-names "alldare-load-generator,ephemeral"
+    --tag-names "harborline-load-generator,ephemeral"
     --wait
     --format ID,PublicIPv4,PrivateIPv4
     --no-header
@@ -772,7 +772,7 @@ if [[ -n "${CORE_PUBLIC_IP:-}" ]]; then
   STAGING_LOG_FILE="${LOAD_TESTS_DIR}/reports/staging-container-logs-${TIMESTAMP}.log"
   log_info "Capturing Droplet A container logs (${CORE_PUBLIC_IP}) to ${STAGING_LOG_FILE}..."
   if ssh "${SSH_OPTS[@]}" "root@${CORE_PUBLIC_IP}" \
-    "for c in alldare-gateway-staging alldare-podcasts-staging alldare-api-staging alldare-auth-staging alldare-ads-staging; do
+    "for c in harborline-gateway-staging harborline-podcasts-staging harborline-api-staging harborline-auth-staging harborline-ads-staging; do
        if docker ps -a --format '{{.Names}}' | grep -qx \"\$c\"; then
          echo \"===== \$c (last 15m, tail 400) =====\"
          docker logs --since 15m --tail 400 \"\$c\" 2>&1 || true
@@ -795,11 +795,11 @@ fi
 LOAD_END_TS=$(date +%s)
 PROM_OUT_FILE="${LOAD_TESTS_DIR}/reports/prometheus-metrics-${TIMESTAMP}.json"
 PROM_ERR_FILE="${LOAD_TESTS_DIR}/reports/prometheus-metrics-${TIMESTAMP}.err"
-ADMIN_SSH_HOST="${ADMIN_INTERNAL_HOST:-alldare-admin-staging-node}"
+ADMIN_SSH_HOST="${ADMIN_INTERNAL_HOST:-harborline-admin-staging-node}"
 ADMIN_TS_FALLBACK_NAME="${ADMIN_SSH_HOST}"
 if command -v tailscale >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
   DISCOVERED_ADMIN_TS_IP=$(tailscale status --json 2>/dev/null \
-    | jq -r '.Peer[]? | select((.HostName=="alldare-admin-staging-node" or .HostName=="alldare-admin-node") and .Online==true) | .TailscaleIPs[]? | select(test("^[0-9]+\\."))' 2>/dev/null \
+    | jq -r '.Peer[]? | select((.HostName=="harborline-admin-staging-node" or .HostName=="harborline-admin-node") and .Online==true) | .TailscaleIPs[]? | select(test("^[0-9]+\\."))' 2>/dev/null \
     | head -n 1 || true)
   if [[ -n "${DISCOVERED_ADMIN_TS_IP}" ]]; then
     ADMIN_SSH_HOST="${DISCOVERED_ADMIN_TS_IP}"
@@ -810,8 +810,8 @@ PROM_EXPORT_SCRIPT=$(cat <<'PROM_EOF'
 set -euo pipefail
 START_TS="$1"
 END_TS="$2"
-if ! docker ps --format '{{.Names}}' | grep -qx 'alldare-prometheus-staging'; then
-  echo "Container 'alldare-prometheus-staging' is not running on $(hostname)." >&2
+if ! docker ps --format '{{.Names}}' | grep -qx 'harborline-prometheus-staging'; then
+  echo "Container 'harborline-prometheus-staging' is not running on $(hostname)." >&2
   exit 1
 fi
 query_prom() {
@@ -820,7 +820,7 @@ query_prom() {
   local encoded
   encoded=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$expr")
   printf '"%s":' "$name"
-  docker exec alldare-prometheus-staging wget -qO- \
+  docker exec harborline-prometheus-staging wget -qO- \
     "http://localhost:9090/api/v1/query_range?query=${encoded}&start=${START_TS}&end=${END_TS}&step=15s" || echo 'null'
 }
 printf '{'
