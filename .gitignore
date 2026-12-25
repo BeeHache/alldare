@@ -3,46 +3,46 @@
 node_modules/
 
 # Microservices (nested git repositories)
-alldare-admin/
-alldare-admin-api/
-alldare-admin-gateway/
-alldare-admin-ui/
-alldare-ads/
-alldare-api/
-alldare-auth/
-alldare-comments/
-alldare-common/
-alldare-common-stateful/
-alldare-feeds/
-alldare-financial/
-alldare-gateway/
-alldare-infrastructure/
-alldare-media/
-alldare-mobile/
-alldare-notifications/
-alldare-parent/
-alldare-parent-stateless/
-alldare-podcasts/
-alldare-posts/
-alldare-profiles/
-alldare-statistics/
-alldare-web/
-alldare-publisher/
-alldare-phase0-ui/
+harborline-admin/
+harborline-admin-api/
+harborline-admin-gateway/
+harborline-admin-ui/
+harborline-ads/
+harborline-api/
+harborline-auth/
+harborline-comments/
+harborline-common/
+harborline-common-stateful/
+harborline-feeds/
+harborline-financial/
+harborline-gateway/
+harborline-infrastructure/
+harborline-media/
+harborline-mobile/
+harborline-notifications/
+harborline-parent/
+harborline-parent-stateful/
+harborline-podcasts/
+harborline-posts/
+harborline-profiles/
+harborline-statistics/
+harborline-web/
+harborline-publisher/
+harborline-phase0-ui/
 
 android-emulator/
-alldare-mock-ethicalads/
-alldare-sms-mock/
-alldare-design-system/
+harborline-mock-ethicalads/
+harborline-sms-mock/
+harborline-design-system/
 
 # Local environment variables
 .env
 *.env
 .env.*
 !.env.example
-alldare-infrastructure/docker/.env
+harborline-infrastructure/docker/.env
 .data/
-alldare-infrastructure/docker/.data/
+harborline-infrastructure/docker/.data/
 
 # Screenshots and captured media
 *.png
