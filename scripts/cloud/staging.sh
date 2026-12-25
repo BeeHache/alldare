@@ -897,9 +897,9 @@ up_core_droplet() {
   else
     deploy_cmd+=" && (cd harborline-infrastructure/droplet-phase0 && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
     deploy_cmd+=" && cd harborline-infrastructure/droplet-a-core"
-    deploy_cmd+=" && if [ -f .env ]; then sed -i \"s|^DROPLET_A_VPC_IP=.*|DROPLET_A_VPC_IP=${private_ip}|; s|^DROPLET_A_TAILSCALE_IP=.*|DROPLET_A_TAILSCALE_IP=\${DROPLET_A_TAILSCALE_IP}|\" .env; fi"
+    deploy_cmd+=" && if [ -f .env ]; then sed -i \"s|^DROPLET_A_VPC_IP=.*|DROPLET_A_VPC_IP=${private_ip}|; s|^DROPLET_A_TAILSCALE_IP=.*|DROPLET_A_TAILSCALE_IP=\${DROPLET_A_TAILSCALE_IP}|\" .env; for kv in \"DO_SPACES_BUCKET=${DO_SPACES_BUCKET}\" \"DO_SPACES_REGION=${DO_SPACES_REGION}\"; do k=\"\${kv%%=*}\"; if grep -q \"^\${k}=\" .env; then sed -i \"s|^\${k}=.*|\${kv}|\" .env; else echo \"\${kv}\" >> .env; fi; done; fi"
   fi
-  deploy_cmd+=" && if [ -f docker-compose.staging.yml ]; then (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d --remove-orphans; else (docker compose -f docker-compose.prod.yml pull || true) && docker compose -f docker-compose.prod.yml up -d --remove-orphans; fi"
+  deploy_cmd+=" && if [ -f docker-compose.staging.yml ]; then (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d --remove-orphans && (docker compose -f docker-compose.staging.yml restart api 2>/dev/null || true); else (docker compose -f docker-compose.prod.yml pull || true) && docker compose -f docker-compose.prod.yml up -d --remove-orphans; fi"
   if [[ "$DRY_RUN" == "true" ]]; then
     if [[ "$STACK_TYPE" != "phase0" ]]; then
       log_cmd "Inject POSTGRES_EXPORTER_DSN from DO Managed PostgreSQL private_connection.uri into droplet-a-core/.env"
