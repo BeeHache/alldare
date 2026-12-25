@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Unified CLI Dispatcher (./alldare)
+# Harborline Platform — Unified CLI Dispatcher (./harborline)
 # Central orchestrator for local development, staging, production, testing,
 # mobile workflows, and multi-repository management.
 # ==============================================================================
@@ -35,7 +35,7 @@ else
 fi
 
 log_header() {
-  echo -e "${CLR_BOLD}${CLR_CYAN}=== Alldare Platform CLI ===${CLR_RESET}"
+  echo -e "${CLR_BOLD}${CLR_CYAN}=== Harborline Platform CLI ===${CLR_RESET}"
 }
 
 log_info() {
@@ -58,10 +58,10 @@ log_error() {
 # Help Screen
 # ------------------------------------------------------------------------------
 show_help() {
-  echo -e "${CLR_BOLD}Alldare Platform — Unified CLI Dispatcher${CLR_RESET}
+  echo -e "${CLR_BOLD}Harborline Platform — Unified CLI Dispatcher${CLR_RESET}
 
 ${CLR_BOLD}Usage:${CLR_RESET}
-  ./alldare <domain> <action> [options]
+  ./harborline <domain> <action> [options]
 
 ${CLR_BOLD}Available Domains:${CLR_RESET}
   ${CLR_CYAN}setup${CLR_RESET}                     Bootstrap submodules, git hooks, and environment configs
@@ -77,54 +77,54 @@ ${CLR_BOLD}Available Domains:${CLR_RESET}
 ${CLR_BOLD}Domain Quick Reference:${CLR_RESET}
 
   ${CLR_BOLD}1. Local Environment (local):${CLR_RESET}
-     ./alldare local infra [start|stop|status]    Simulated cloud (Postgres, MinIO, Valkey)
-     ./alldare local droplet-b [start|stop|status] Staff admin enclave (Unleash, Admin UI/API)
-     ./alldare local phase0 [start|stop]          Phase 0 local podcast studio stack
-     ./alldare local build [phase0]               Build local Docker container images
-     ./alldare local status                       List active local platform containers
+     ./harborline local infra [start|stop|status]    Simulated cloud (Postgres, MinIO, Valkey)
+     ./harborline local droplet-b [start|stop|status] Staff admin enclave (Unleash, Admin UI/API)
+     ./harborline local phase0 [start|stop]          Phase 0 local podcast studio stack
+     ./harborline local build [phase0]               Build local Docker container images
+     ./harborline local status                       List active local platform containers
 
   ${CLR_BOLD}2. Cloud Environments (staging / prod):${CLR_RESET}
-     ./alldare staging status                     Display staging Droplets, IPs, and snapshots
-     ./alldare staging up [--all|--droplet core]  Spin up ephemeral staging from golden snapshot
-     ./alldare staging down [--save-snapshot] -y  Tear down staging to halt compute billing
-     ./alldare staging test                       Run 11-suite (45-test) staging verification suite
-     ./alldare staging load [options]             Run k6 load testing via ephemeral DO generator droplet
-     ./alldare staging reap [--max-age <hours>]   Trigger TTL reaper for orphaned staging droplets
-     ./alldare prod status                        Display production dashboard and container health
-     ./alldare prod deploy [--stack phase0]       Deploy latest images with pre-deploy backup
-     ./alldare prod rollback --service <svc>      Roll back individual service or commit SHA
-     ./alldare prod verify                        Execute edge SSL, UFW, and smoke verification
+     ./harborline staging status                     Display staging Droplets, IPs, and snapshots
+     ./harborline staging up [--all|--droplet core]  Spin up ephemeral staging from golden snapshot
+     ./harborline staging down [--save-snapshot] -y  Tear down staging to halt compute billing
+     ./harborline staging test                       Run 11-suite (45-test) staging verification suite
+     ./harborline staging load [options]             Run k6 load testing via ephemeral DO generator droplet
+     ./harborline staging reap [--max-age <hours>]   Trigger TTL reaper for orphaned staging droplets
+     ./harborline prod status                        Display production dashboard and container health
+     ./harborline prod deploy [--stack phase0]       Deploy latest images with pre-deploy backup
+     ./harborline prod rollback --service <svc>      Roll back individual service or commit SHA
+     ./harborline prod verify                        Execute edge SSL, UFW, and smoke verification
 
   ${CLR_BOLD}3. Edge & Storage (cloudflare / spaces):${CLR_RESET}
-     ./alldare cf status                          Verify Cloudflare API token and SSL mode
-     ./alldare cf list                            List DNS records for the primary zone
-     ./alldare cf set-record <subdomain> <target> Idempotently update or create DNS record
-     ./alldare cf purge-cache [--all] -y          Purge edge cache across Cloudflare
-     ./alldare cf sync-ufw                        Sync official Cloudflare IP ranges to UFW firewall
-     ./alldare spaces --action all                Verify Spaces S3 bucket, CORS, and CDN
+     ./harborline cf status                          Verify Cloudflare API token and SSL mode
+     ./harborline cf list                            List DNS records for the primary zone
+     ./harborline cf set-record <subdomain> <target> Idempotently update or create DNS record
+     ./harborline cf purge-cache [--all] -y          Purge edge cache across Cloudflare
+     ./harborline cf sync-ufw                        Sync official Cloudflare IP ranges to UFW firewall
+     ./harborline spaces --action all                Verify Spaces S3 bucket, CORS, and CDN
 
   ${CLR_BOLD}4. Testing & Audits (test):${CLR_RESET}
-     ./alldare test smoke                         Run 34-step Phase 0 smoke test suite
-     ./alldare test staging [options]             Run 11-suite (45-test) staging verification suite
-     ./alldare test e2e [options]                 Run Playwright browser automation test suite
-     ./alldare test load [options]                Run k6 load testing suite (alias for staging load)
-     ./alldare test security                      Run Phase 0 dependency and container security scan
-     ./alldare test parity                        Verify 1:1 route contract parity (Java vs TypeScript)
-     ./alldare test <audit-name>                  Run targeted test (cors, jwks, rate-limits, etc.)
-     ./alldare test list                          List all available targeted audit tests
+     ./harborline test smoke                         Run 34-step Phase 0 smoke test suite
+     ./harborline test staging [options]             Run 11-suite (45-test) staging verification suite
+     ./harborline test e2e [options]                 Run Playwright browser automation test suite
+     ./harborline test load [options]                Run k6 load testing suite (alias for staging load)
+     ./harborline test security                      Run Phase 0 dependency and container security scan
+     ./harborline test parity                        Verify 1:1 route contract parity (Java vs TypeScript)
+     ./harborline test <audit-name>                  Run targeted test (cors, jwks, rate-limits, etc.)
+     ./harborline test list                          List all available targeted audit tests
 
   ${CLR_BOLD}5. Mobile Development (mobile):${CLR_RESET}
-     ./alldare mobile emulator [avd_name]         Locate and boot Android Virtual Device
-     ./alldare mobile build [--clean]             Compile KMP Android application APK
-     ./alldare mobile deploy [--no-logcat]        Install APK onto running emulator or device
-     ./alldare mobile logs                        Tail filtered logcat for online.alldare.mobile
+     ./harborline mobile emulator [avd_name]         Locate and boot Android Virtual Device
+     ./harborline mobile build [--clean]             Compile KMP Android application APK
+     ./harborline mobile deploy [--no-logcat]        Install APK onto running emulator or device
+     ./harborline mobile logs                        Tail filtered logcat for social.harborline.mobile
 
   ${CLR_BOLD}6. Multi-Repository Management (repo):${CLR_RESET}
-     ./alldare repo pull [--stash]                Fast-forward pull 'master' across all 29 repos
-     ./alldare repo exec <command...>             Execute arbitrary command across all sub-repos
-     ./alldare repo hooks                         Install git pre-push protection hooks
-     ./alldare repo version [new_version]         Inspect or bump central POM platform revision
-     ./alldare repo list                          List all tracked platform repositories
+     ./harborline repo pull [--stash]                Fast-forward pull 'master' across all 29 repos
+     ./harborline repo exec <command...>             Execute arbitrary command across all sub-repos
+     ./harborline repo hooks                         Install git pre-push protection hooks
+     ./harborline repo version [new_version]         Inspect or bump central POM platform revision
+     ./harborline repo list                          List all tracked platform repositories
 
 ${CLR_BOLD}Options:${CLR_RESET}
   -h, --help                                      Show this help message
@@ -215,11 +215,11 @@ cmd_local() {
 
     status)
       echo -e "${CLR_BOLD}Active Local Platform Containers:${CLR_RESET}"
-      docker ps --filter "name=alldare" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+      docker ps --filter "name=harborline" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
       ;;
 
     -h|--help|help|"")
-      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./alldare local <target> [action] [options]
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./harborline local <target> [action] [options]
 
 ${CLR_BOLD}Targets:${CLR_RESET}
   infra [start|stop|status]      Simulated cloud services (Postgres 16, MinIO, Valkey)
@@ -231,7 +231,7 @@ ${CLR_BOLD}Targets:${CLR_RESET}
       ;;
 
     *)
-      log_error "Unknown local target '$target'. Run './alldare local --help' for options."
+      log_error "Unknown local target '$target'. Run './harborline local --help' for options."
       exit 1
       ;;
   esac
@@ -317,13 +317,13 @@ cmd_test() {
         if [[ -f "$t" ]]; then
           t_base="$(basename "$t" .sh)"
           t_short="${t_base#test-}"
-          printf "  ${CLR_CYAN}%-26s${CLR_RESET} (./alldare test %s)\n" "$t_short" "$t_short"
+          printf "  ${CLR_CYAN}%-26s${CLR_RESET} (./harborline test %s)\n" "$t_short" "$t_short"
         fi
       done
       ;;
 
     -h|--help|help|"")
-      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./alldare test <suite> [options]
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./harborline test <suite> [options]
 
 ${CLR_BOLD}Test Suites:${CLR_RESET}
   smoke                          34-step Phase 0 automated smoke test suite
@@ -332,7 +332,7 @@ ${CLR_BOLD}Test Suites:${CLR_RESET}
   load / k6                      k6 distributed load & capacity testing suite
   security                       Phase 0 container and dependency security audit
   parity                         API route contract parity check (Java vs TypeScript)
-  <target-name>                  Run targeted test (e.g. ./alldare test cors, ./alldare test jwks)
+  <target-name>                  Run targeted test (e.g. ./harborline test cors, ./harborline test jwks)
   list                           List all available targeted audit tests
 "
       ;;
@@ -348,7 +348,7 @@ ${CLR_BOLD}Test Suites:${CLR_RESET}
         exec "$test_script_direct" "$@"
       fi
       log_error "Unknown test suite or audit target '$suite'."
-      log_info "Run './alldare test list' to see all available tests."
+      log_info "Run './harborline test list' to see all available tests."
       exit 1
       ;;
   esac
@@ -379,13 +379,13 @@ cmd_mobile() {
       ;;
 
     -h|--help|help|"")
-      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./alldare mobile <action> [options]
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./harborline mobile <action> [options]
 
 ${CLR_BOLD}Actions:${CLR_RESET}
   emulator [avd_name]            Launch Android Virtual Device emulator
   build [--clean]                Compile KMP Android application APK
   deploy [--no-logcat]           Install APK onto active emulator/device
-  logs                           Tail logcat filtered for online.alldare.mobile
+  logs                           Tail logcat filtered for social.harborline.mobile
 "
       ;;
 
@@ -442,7 +442,7 @@ cmd_repo() {
       if [[ -f "${ROOT_DIR}/scripts/workspace/repos.sh" ]]; then
         # shellcheck source=/dev/null
         source "${ROOT_DIR}/scripts/workspace/repos.sh"
-        echo -e "${CLR_BOLD}Alldare Platform Repositories (${#REPOS[@]}):${CLR_RESET}"
+        echo -e "${CLR_BOLD}Harborline Platform Repositories (${#REPOS[@]}):${CLR_RESET}"
         for r in "${REPOS[@]}"; do
           if [[ -d "${ROOT_DIR}/$r" ]]; then
             echo -e "  ${CLR_GREEN}✓${CLR_RESET} $r"
@@ -454,7 +454,7 @@ cmd_repo() {
       ;;
 
     -h|--help|help|"")
-      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./alldare repo <action> [options]
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./harborline repo <action> [options]
 
 ${CLR_BOLD}Actions:${CLR_RESET}
   pull [--stash]                 Fast-forward pull 'master' across all sub-repositories
@@ -516,10 +516,10 @@ main() {
       ;;
     --version)
       local ver="0.1.0"
-      if [[ -f "${ROOT_DIR}/alldare-parent-stateless/pom.xml" ]]; then
-        ver="$(grep -E "<revision>[^<]+</revision>" "${ROOT_DIR}/alldare-parent-stateless/pom.xml" | head -n 1 | sed -E 's/.*<revision>([^<]+)<\/revision>.*/\1/')"
+      if [[ -f "${ROOT_DIR}/harborline-parent/pom.xml" ]]; then
+        ver="$(grep -E "<revision>[^<]+</revision>" "${ROOT_DIR}/harborline-parent/pom.xml" | head -n 1 | sed -E 's/.*<revision>([^<]+)<\/revision>.*/\1/')"
       fi
-      echo "Alldare CLI v${ver}"
+      echo "Harborline CLI v${ver}"
       ;;
     -h|--help|help)
       show_help
