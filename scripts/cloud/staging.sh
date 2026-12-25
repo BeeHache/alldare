@@ -1228,18 +1228,19 @@ up_mocks_droplet() {
       log_error "Missing ${certs_dir}/origin.{pem,key} and CLOUDFLARE_API_TOKEN is not set to provision a Cloudflare Origin CA cert."
       return 1
     fi
-    log_info "Provisioning Cloudflare Origin CA certificate for *.${PRIMARY_DOMAIN}..."
+    local root_domain="${STAGING_MOCK_OAUTH2_DOMAIN#*.}"
+    log_info "Provisioning Cloudflare Origin CA certificate for *.${root_domain}..."
     mkdir -p "$certs_dir"
     local csr_file="${certs_dir}/origin.csr"
     openssl req -new -newkey rsa:2048 -nodes \
       -keyout "${certs_dir}/origin.key" \
       -out "$csr_file" \
-      -subj "/CN=*.${PRIMARY_DOMAIN}" >/dev/null 2>&1
+      -subj "/CN=*.${root_domain}" >/dev/null 2>&1
     chmod 600 "${certs_dir}/origin.key"
     local csr_pem
     csr_pem=$(cat "$csr_file")
     local cf_payload cf_resp cf_ok
-    cf_payload=$(jq -n --arg csr "$csr_pem" --arg d1 "*.${PRIMARY_DOMAIN}" --arg d2 "${PRIMARY_DOMAIN}" \
+    cf_payload=$(jq -n --arg csr "$csr_pem" --arg d1 "*.${root_domain}" --arg d2 "${root_domain}" \
       '{hostnames: [$d1, $d2], requested_validity: 5475, request_type: "origin-rsa", csr: $csr}')
     cf_resp=$(curl -sS -X POST "https://api.cloudflare.com/client/v4/certificates" \
       -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
