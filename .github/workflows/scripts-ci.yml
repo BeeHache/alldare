@@ -7,7 +7,7 @@ on:
     paths:
       - 'scripts/**'
       - '*.sh'
-      - 'harborline'
+      - 'hl'
       - '.github/workflows/scripts-ci.yml'
   workflow_dispatch:
 
@@ -30,8 +30,8 @@ jobs:
           echo "Checking syntax across all shell scripts and CLI dispatchers..."
           find scripts/ -type f -name "*.sh" -exec bash -n {} +
           find . -maxdepth 1 -type f -name "*.sh" -exec bash -n {} +
-          if [ -f "harborline" ]; then
-            bash -n harborline
+          if [ -f "hl" ]; then
+            bash -n hl
           fi
           echo "✅ All shell scripts passed bash syntax verification."
 
@@ -48,17 +48,17 @@ jobs:
       - name: Validate CLI Help & Dry-Run Modes
         run: |
           echo "Testing CLI --help and --dry-run execution..."
-          chmod +x scripts/**/*.sh scripts/*.sh harborline
+          chmod +x scripts/**/*.sh scripts/*.sh hl
 
           # Harborline Unified CLI validation
-          ./harborline --help
-          ./harborline --version
-          ./harborline local --help
-          ./harborline test --help
-          ./harborline test list
-          ./harborline mobile --help
-          ./harborline repo --help
-          ./harborline repo list
+          ./hl --help
+          ./hl --version
+          ./hl local --help
+          ./hl test --help
+          ./hl test list
+          ./hl mobile --help
+          ./hl repo --help
+          ./hl repo list
 
           # Cloudflare CLI validation
           ./scripts/cloudflare.sh --help
@@ -99,7 +99,7 @@ jobs:
           ./scripts/sync-cloudflare-ufw.sh --dry-run
 
           # Phase A & Phase B Production Wiring & Hardening Audits
-          ./harborline test phase-a-wiring
-          ./harborline test phase-b-hardening
+          ./hl test phase-a-wiring
+          ./hl test phase-b-hardening
 
           echo "✅ All operational scripts successfully passed syntax, help, and dry-run validation!"
