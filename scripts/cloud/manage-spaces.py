@@ -254,7 +254,7 @@ class SpacesClient:
 
 def main():
     parser = argparse.ArgumentParser(description="Alldare DigitalOcean Spaces S3 Provisioning Utility")
-    parser.add_argument("--bucket", default=os.getenv("DO_SPACES_BUCKET", "alldare-media-staging"), help="Spaces bucket name")
+    parser.add_argument("--bucket", default=os.getenv("DO_SPACES_BUCKET", "harborline-media-staging"), help="Spaces bucket name")
     parser.add_argument("--region", default=os.getenv("DO_SPACES_REGION", "nyc3"), help="DigitalOcean Spaces region")
     parser.add_argument("--key", default=os.getenv("DO_SPACES_KEY", os.getenv("SPACES_KEY", "")), help="Spaces Access Key")
     parser.add_argument("--secret", default=os.getenv("DO_SPACES_SECRET", os.getenv("SPACES_SECRET", "")), help="Spaces Secret Key")
@@ -342,6 +342,16 @@ def main():
             seed_results.append({"key": obj_key, "success": ok, "message": msg})
             if not args.json:
                 print(f"{'✓' if ok else '✗'} DAI fixture: {msg}")
+        bench_key = "public/load-benchmark.mp3"
+        bench_mult = max(1, (2 * 1024 * 1024 + len(base_bytes) - 1) // len(base_bytes))
+        bench_expected = len(base_bytes) * bench_mult
+        if client.head_object_size(bench_key) == bench_expected:
+            bench_ok, bench_msg = True, f"Already present with exact size ({bench_expected} bytes); skipping upload."
+        else:
+            bench_ok, bench_msg = client.put_public_object(bench_key, base_bytes * bench_mult, "audio/mpeg")
+        seed_results.append({"key": bench_key, "success": bench_ok, "message": bench_msg})
+        if not args.json:
+            print(f"{'✓' if bench_ok else '✗'} Load benchmark fixture: {bench_msg}")
         results["seed-dai"] = seed_results
 
     if args.action == "seed-large-media":
