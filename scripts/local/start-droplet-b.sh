@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Start Droplet B (Staff Operations Node)
+# Harborline Platform — Start Droplet B (Staff Operations Node)
 # ==============================================================================
 # Boots the administrative back-office and operations stack locally:
-#   * alldare-admin-gateway (OpenResty unified edge ingress on port 3000)
-#   * alldare-admin-ui      (Angular 19 Staff Back-Office SPA on port 3001)
-#   * alldare-admin-api     (Staff REST BFF orchestrator on port 8097 / 8095)
-#   * alldare-admin         (Stateful moderation & audit engine, gRPC 9095, HTTP 8094)
+#   * harborline-admin-gateway (OpenResty unified edge ingress on port 3000)
+#   * harborline-admin-ui      (Angular 19 Staff Back-Office SPA on port 3001)
+#   * harborline-admin-api     (Staff REST BFF orchestrator on port 8097 / 8095)
+#   * harborline-admin         (Stateful moderation & audit engine, gRPC 9095, HTTP 8094)
 #   * unleash               (Feature flag control plane on port 4242)
 #   * dozzle                (Live container log stream viewer on port 8888)
 # ==============================================================================
@@ -37,11 +37,11 @@ else
 fi
 readonly SCRIPT_DIR
 readonly ROOT_DIR
-readonly DROPLET_B_DIR="$ROOT_DIR/alldare-infrastructure/droplet-b-admin"
+readonly DROPLET_B_DIR="$ROOT_DIR/harborline-infrastructure/droplet-b-admin"
 readonly COMPOSE_FILE="$DROPLET_B_DIR/docker-compose.local.yml"
 readonly ENV_FILE="$DROPLET_B_DIR/.env"
 readonly ENV_TEMPLATE="$DROPLET_B_DIR/.env.admin.local.template"
-readonly NETWORK_NAME="alldare-network"
+readonly NETWORK_NAME="harborline-network"
 
 # ------------------------------------------------------------------------------
 # Logging Functions
@@ -72,7 +72,7 @@ print_usage() {
   printf "%b" "${BOLD}Usage:${NC} ${script_name} [OPTIONS] [SERVICES...]
 
 ${BOLD}Description:${NC}
-  Starts the Droplet B Staff Operations stack locally for Alldare:
+  Starts the Droplet B Staff Operations stack locally for Harborline:
     * Staff Edge Gateway (OpenResty on port 3000)
     * Staff Back-Office UI (Angular 19 on port 3001)
     * Staff REST BFF API (on port 8097 / internal 8095)
@@ -132,17 +132,17 @@ ensure_network() {
 
 ensure_dependencies() {
   log_info "Checking prerequisite datastores (PostgreSQL 16)..."
-  if ! docker ps --format '{{.Names}}' | grep -q "alldare-postgres-local"; then
-    log_warn "alldare-postgres-local is not running (required by alldare-admin & unleash)."
+  if ! docker ps --format '{{.Names}}' | grep -q "harborline-postgres-local"; then
+    log_warn "harborline-postgres-local is not running (required by harborline-admin & unleash)."
     if [[ -f "$ROOT_DIR/scripts/local/start-local-infrastructure.sh" ]]; then
       log_info "Bootstrapping local infrastructure via start-local-infrastructure.sh..."
       "$ROOT_DIR/scripts/local/start-local-infrastructure.sh" postgres
     elif [[ -f "$ROOT_DIR/scripts/start-local-infrastructure.sh" ]]; then
       log_info "Bootstrapping local infrastructure via start-local-infrastructure.sh..."
       "$ROOT_DIR/scripts/start-local-infrastructure.sh" postgres
-    elif [[ -f "$ROOT_DIR/alldare-infrastructure/local-infrastructure/docker-compose.yml" ]]; then
+    elif [[ -f "$ROOT_DIR/harborline-infrastructure/local-infrastructure/docker-compose.yml" ]]; then
       log_info "Starting postgres container from local-infrastructure compose..."
-      docker compose -f "$ROOT_DIR/alldare-infrastructure/local-infrastructure/docker-compose.yml" up -d postgres
+      docker compose -f "$ROOT_DIR/harborline-infrastructure/local-infrastructure/docker-compose.yml" up -d postgres
     else
       log_error "Could not find local infrastructure configuration to start PostgreSQL."
       exit 1

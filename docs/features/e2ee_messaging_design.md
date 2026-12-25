@@ -8,7 +8,7 @@
 ## 1. Goals & Non‑Goals
 
 ### Goals
-- Add **1:1 and group direct messaging** to the Alldare platform
+- Add **1:1 and group direct messaging** to the Harborline platform
 - All message content is **end‑to‑end encrypted** — the server never sees plaintext
 - Support **both clients**: Angular web UI and Kotlin Multiplatform mobile app
 - Leverage **Valkey 8.0 & Apache Kvrocks** (and Redpanda at scale) as the backing data stores
@@ -100,7 +100,7 @@ flowchart LR
 
 ---
 
-## 3. New Service: `alldare-messaging`
+## 3. New Service: `harborline-messaging`
 
 ### Responsibilities
 
@@ -123,13 +123,13 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    Client["Client (Web / Mobile)"] -->|"TLS"| GW["API Gateway<br/>(alldare-web)"]
-    GW -->|"HTTP + WS"| MSG["alldare-messaging<br/>(NEW)"]
-    GW -->|"HTTP"| AUTH["alldare-auth"]
-    GW -->|"HTTP"| PROF["alldare-profiles"]
+    Client["Client (Web / Mobile)"] -->|"TLS"| GW["API Gateway<br/>(harborline-web)"]
+    GW -->|"HTTP + WS"| MSG["harborline-messaging<br/>(NEW)"]
+    GW -->|"HTTP"| AUTH["harborline-auth"]
+    GW -->|"HTTP"| PROF["harborline-profiles"]
 
     MSG -->|"RESP"| DFD["Valkey & Kvrocks"]
-    MSG -->|"Stream event"| STATS["alldare-statistics<br/>(message count metrics)"]
+    MSG -->|"Stream event"| STATS["harborline-statistics<br/>(message count metrics)"]
 
     subgraph "Backing Stores"
         DFD --- KB["Key Bundles<br/>(Valkey HASH)"]
@@ -245,7 +245,7 @@ flowchart TB
     subgraph "Main Thread"
         UI["Chat Components"] <-->|"Observables"| SVC["MessagingService"]
         SVC <-->|"postMessage"| WK["Crypto Web Worker"]
-        SVC <-->|"WebSocket"| WS["wss://api.alldare.online/ws"]
+        SVC <-->|"WebSocket"| WS["wss://api.harborline.social/ws"]
     end
 
     subgraph "Web Worker"
@@ -399,7 +399,7 @@ For **group messages** (Sender Keys), each device has the sender's Sender Key, s
 
 ```mermaid
 flowchart LR
-    A["Client encrypts<br/>media file with<br/>random AES key"] -->|"upload ciphertext"| M["alldare‑media<br/>(stores encrypted blob)"]
+    A["Client encrypts<br/>media file with<br/>random AES key"] -->|"upload ciphertext"| M["harborline‑media<br/>(stores encrypted blob)"]
     M -->|"returns media_url"| A
     A -->|"E2EE message contains:<br/>media_url + AES key + SHA‑256 hash"| B["Recipient"]
     B -->|"download ciphertext<br/>from media_url"| M

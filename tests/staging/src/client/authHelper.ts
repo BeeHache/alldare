@@ -11,8 +11,8 @@ export interface ResolvedAuth {
   tokenB: string;
 }
 
-const TOKEN_CACHE_FILE = path.join(os.tmpdir(), 'alldare-staging-tokens.json');
-const TOKEN_LOCK_FILE = path.join(os.tmpdir(), 'alldare-staging-tokens.lock');
+const TOKEN_CACHE_FILE = path.join(os.tmpdir(), 'harborline-staging-tokens.json');
+const TOKEN_LOCK_FILE = path.join(os.tmpdir(), 'harborline-staging-tokens.lock');
 
 let inFlightResolution: Promise<ResolvedAuth> | null = null;
 
@@ -107,7 +107,7 @@ function resolveRedirectUrl(baseUrl: string, location: string): string {
 async function loginWithMockOidc(baseUrl: string, username: string): Promise<string | null> {
   const normalizedBase = baseUrl.replace(/\/$/, '');
   const subject = username.includes('@') ? username.split('@')[0] : username;
-  const email = username.includes('@') ? username : `${username}@staging.alldare.online`;
+  const email = username.includes('@') ? username : `${username}@staging.harborline.social`;
   const cookies = new Map<string, string>();
 
   const startRes = await fetch(`${normalizedBase}/oauth2/authorization/google`, {
@@ -171,7 +171,7 @@ async function loginWithMockOidc(baseUrl: string, username: string): Promise<str
     }
   }
 
-  const cookieToken = cookies.get('alldare_auth_token');
+  const cookieToken = cookies.get('harborline_auth_token');
   if (cookieToken) {
     return cookieToken;
   }

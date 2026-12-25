@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Cloudflare UFW Perimeter Firewall Synchronizer
+# Harborline Platform — Cloudflare UFW Perimeter Firewall Synchronizer
 # ==============================================================================
 # Restricts public HTTP (80) and HTTPS (443) ingress on Droplet A exclusively
 # to Cloudflare Edge Proxy IP ranges (Full Strict TLS + Origin Shielding).

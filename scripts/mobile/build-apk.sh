@@ -10,7 +10,7 @@ if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
 else
   ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 fi
-MOBILE_DIR="${ROOT_DIR}/alldare-mobile"
+MOBILE_DIR="${ROOT_DIR}/harborline-mobile"
 
 CLEAN_BUILD=false
 if [ "$1" = "--clean" ]; then

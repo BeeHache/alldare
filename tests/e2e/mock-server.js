@@ -23,7 +23,7 @@ const server = http.createServer((req, res) => {
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Alldare Platform — Sign In</title>
+  <title>Harborline Platform — Sign In</title>
 </head>
 <body style="margin: 0; padding: 20px; font-family: sans-serif;">
   <h1>Sign In</h1>
@@ -43,14 +43,14 @@ const server = http.createServer((req, res) => {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Alldare Platform</title>
+  <title>Harborline Platform</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: sans-serif; overflow-x: hidden;">
   <header style="background: #111; color: #fff; padding: 16px;">
-    <h2>Alldare Platform</h2>
+    <h2>Harborline Platform</h2>
   </header>
   <main style="padding: 24px; max-width: 1200px; margin: 0 auto;">
-    <p>Welcome to Alldare Platform.</p>
+    <p>Welcome to Harborline Platform.</p>
   </main>
 </body>
 </html>`);

@@ -1,6 +1,6 @@
 # Operational Verification & Local Execution Runbook
 
-This runbook defines the operational verification commands, testing workflows, and local execution procedures for validating the Alldare Platform across both development environments and production rollouts.
+This runbook defines the operational verification commands, testing workflows, and local execution procedures for validating the Harborline Platform across both development environments and production rollouts.
 
 For production cloud provisioning instructions, refer to [`production_cloud_provisioning_runbook.md`](production_cloud_provisioning_runbook.md). For staging operations, refer to [`ephemeral_staging_runbook.md`](ephemeral_staging_runbook.md).
 
@@ -17,7 +17,7 @@ Initialize submodules, shared libraries, and local container networks:
 ### Start Container Mesh
 Launch the Phase 0 local container stack:
 ```bash
-docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml up -d
+docker compose -f harborline-infrastructure/droplet-phase0/docker-compose.local.yml up -d
 ```
 
 ### Automated End-to-End Smoke Test
@@ -30,10 +30,10 @@ Run the automated validation suite against the active stack:
 Inspect running container statuses and edge proxy ingress logs:
 ```bash
 # Check service health status
-docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml ps
+docker compose -f harborline-infrastructure/droplet-phase0/docker-compose.local.yml ps
 
 # Inspect gateway ingress logs
-docker logs alldare-gateway --tail 50
+docker logs harborline-gateway --tail 50
 ```
 
 ---

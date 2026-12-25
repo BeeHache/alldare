@@ -92,7 +92,7 @@ export default function (data) {
 export function handleSummary(data) {
   return {
     'stdout': textSummary(data, { indent: ' ', enableColors: true }),
-    'reports/k6-report.html': generateHtmlReport(data, 'Alldare Platform — Stepped Streaming Load Test'),
+    'reports/k6-report.html': generateHtmlReport(data, 'Harborline Platform — Stepped Streaming Load Test'),
     'reports/k6-metrics.json': JSON.stringify(data, null, 2),
   };
 }

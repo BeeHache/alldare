@@ -130,7 +130,7 @@ export function handleSummary(data) {
     stdout: textSummary(data, { indent: ' ', enableColors: true }),
     'reports/k6-report.html': generateHtmlReport(
       data,
-      'Alldare Platform — Large Media (~150 MiB) Load Test'
+      'Harborline Platform — Large Media (~150 MiB) Load Test'
     ),
     'reports/k6-metrics.json': JSON.stringify(data, null, 2),
   };

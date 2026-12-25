@@ -86,40 +86,40 @@ jobs:
             fi
           }
 
-          # 1. alldare-parent-stateless
-          if [ "$REPO_NAME" = "alldare-parent-stateless" ]; then
-            ln -s service alldare-parent-stateless
+          # 1. harborline-parent
+          if [ "$REPO_NAME" = "harborline-parent" ]; then
+            ln -s service harborline-parent
             mvn -f service/pom.xml install -N -DskipTests
           else
-            clone_repo "alldare-parent-stateless"
-            mvn -f alldare-parent-stateless/pom.xml install -N -DskipTests
+            clone_repo "harborline-parent"
+            mvn -f harborline-parent/pom.xml install -N -DskipTests
           fi
 
-          # 2. alldare-parent (only needed if NOT alldare-parent-stateless and NOT alldare-common)
-          if [ "$REPO_NAME" = "alldare-parent" ]; then
-            ln -s service alldare-parent
+          # 2. harborline-parent-stateful (only needed if NOT harborline-parent and NOT harborline-common)
+          if [ "$REPO_NAME" = "harborline-parent-stateful" ]; then
+            ln -s service harborline-parent-stateful
             mvn -f service/pom.xml install -N -DskipTests
-          elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-common" ]; then
-            clone_repo "alldare-parent"
-            mvn -f alldare-parent/pom.xml install -N -DskipTests
+          elif [ "$REPO_NAME" != "harborline-parent" ] && [ "$REPO_NAME" != "harborline-common" ]; then
+            clone_repo "harborline-parent-stateful"
+            mvn -f harborline-parent-stateful/pom.xml install -N -DskipTests
           fi
 
-          # 3. alldare-common (only needed if NOT alldare-parent-stateless and NOT alldare-parent)
-          if [ "$REPO_NAME" = "alldare-common" ]; then
-            ln -s service alldare-common
+          # 3. harborline-common (only needed if NOT harborline-parent and NOT harborline-parent-stateful)
+          if [ "$REPO_NAME" = "harborline-common" ]; then
+            ln -s service harborline-common
             mvn -f service/pom.xml install -DskipTests
-          elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-parent" ]; then
-            clone_repo "alldare-common"
-            mvn -f alldare-common/pom.xml install -DskipTests
+          elif [ "$REPO_NAME" != "harborline-parent" ] && [ "$REPO_NAME" != "harborline-parent-stateful" ]; then
+            clone_repo "harborline-common"
+            mvn -f harborline-common/pom.xml install -DskipTests
           fi
 
-          # 4. alldare-common-stateful (only needed if NOT parent-stateless, NOT parent, and NOT common)
-          if [ "$REPO_NAME" = "alldare-common-stateful" ]; then
-            ln -s service alldare-common-stateful
+          # 4. harborline-common-stateful (only needed if NOT parent-stateless, NOT parent, and NOT common)
+          if [ "$REPO_NAME" = "harborline-common-stateful" ]; then
+            ln -s service harborline-common-stateful
             mvn -f service/pom.xml install -DskipTests
-          elif [ "$REPO_NAME" != "alldare-parent-stateless" ] && [ "$REPO_NAME" != "alldare-parent" ] && [ "$REPO_NAME" != "alldare-common" ]; then
-            clone_repo "alldare-common-stateful"
-            mvn -f alldare-common-stateful/pom.xml install -DskipTests
+          elif [ "$REPO_NAME" != "harborline-parent" ] && [ "$REPO_NAME" != "harborline-parent-stateful" ] && [ "$REPO_NAME" != "harborline-common" ]; then
+            clone_repo "harborline-common-stateful"
+            mvn -f harborline-common-stateful/pom.xml install -DskipTests
           fi
 
       - name: Checkstyle Audit
@@ -200,12 +200,12 @@ jobs:
         if: inputs.service_type == 'docker'
         run: |
           REPO_NAME="${{ github.event.repository.name }}"
-          if [ "$REPO_NAME" = "alldare-admin-gateway" ] || [ "$REPO_NAME" = "alldare-gateway" ]; then
+          if [ "$REPO_NAME" = "harborline-admin-gateway" ] || [ "$REPO_NAME" = "harborline-gateway" ]; then
             mkdir -p service/certs
             openssl req -x509 -nodes -days 1 -newkey rsa:2048 -keyout service/certs/server.key -out service/certs/server.crt -subj "/CN=localhost"
           fi
           docker build -f "service/${{ inputs.dockerfile_path }}" -t "test-image:ci" service/
-          if [ "$REPO_NAME" = "alldare-admin-gateway" ] || [ "$REPO_NAME" = "alldare-gateway" ]; then
+          if [ "$REPO_NAME" = "harborline-admin-gateway" ] || [ "$REPO_NAME" = "harborline-gateway" ]; then
             docker run --rm test-image:ci /usr/local/openresty/bin/openresty -t
           fi
 
@@ -259,7 +259,7 @@ jobs:
               git clone "https://x-access-token:${GH_TOKEN}@github.com/BeeHache/${target}.git" "${target}"
             fi
           }
-          for f in alldare-parent-stateless alldare-parent alldare-common alldare-common-stateful; do
+          for f in harborline-parent harborline-parent-stateful harborline-common harborline-common-stateful; do
             if [ "${{ github.event.repository.name }}" != "$f" ]; then
               clone_repo "$f"
             fi
@@ -270,8 +270,8 @@ jobs:
         if: inputs.service_type == 'angular'
         run: |
           REPO_NAME="${{ github.event.repository.name }}"
-          if [ "$REPO_NAME" = "alldare-publisher" ]; then
-            cd alldare-publisher
+          if [ "$REPO_NAME" = "harborline-publisher" ]; then
+            cd harborline-publisher
             npm ci --ignore-scripts || npm install
             npm run build
             cd ..
@@ -282,7 +282,7 @@ jobs:
         if: inputs.service_type == 'docker'
         run: |
           REPO_NAME="${{ github.event.repository.name }}"
-          if [ "$REPO_NAME" = "alldare-admin-gateway" ] || [ "$REPO_NAME" = "alldare-gateway" ]; then
+          if [ "$REPO_NAME" = "harborline-admin-gateway" ] || [ "$REPO_NAME" = "harborline-gateway" ]; then
             mkdir -p "${REPO_NAME}/certs"
             openssl req -x509 -nodes -days 1 -newkey rsa:2048 -keyout "${REPO_NAME}/certs/server.key" -out "${REPO_NAME}/certs/server.crt" -subj "/CN=localhost"
           fi
@@ -299,21 +299,21 @@ jobs:
           if [ "${{ inputs.service_type }}" != "java" ]; then
             BUILD_CONTEXT="${REPO_NAME}"
             DOCKERFILE_PATH="${REPO_NAME}/${{ inputs.dockerfile_path }}"
-          elif ! grep -q "alldare-common-stateful" "${DOCKERFILE_PATH}" && grep -q "alldare-common-stateful" "${REPO_NAME}/pom.xml"; then
+          elif ! grep -q "harborline-common-stateful" "${DOCKERFILE_PATH}" && grep -q "harborline-common-stateful" "${REPO_NAME}/pom.xml"; then
             echo "Injecting missing shared foundation layers into ${DOCKERFILE_PATH}.ci..."
             NEED_PARENT="false"
-            if ! grep -q "alldare-parent/" "${DOCKERFILE_PATH}"; then
+            if ! grep -q "harborline-parent-stateful/" "${DOCKERFILE_PATH}"; then
               NEED_PARENT="true"
             fi
             awk -v need_parent="${NEED_PARENT}" '
               { print }
-              /mvn -f alldare-common\/pom\.xml install/ {
+              /mvn -f harborline-common\/pom\.xml install/ {
                 if (need_parent == "true") {
-                  print "COPY alldare-parent ./alldare-parent/"
-                  print "RUN --mount=type=cache,target=/root/.m2 mvn -f alldare-parent/pom.xml install -N"
+                  print "COPY harborline-parent-stateful ./harborline-parent-stateful/"
+                  print "RUN --mount=type=cache,target=/root/.m2 mvn -f harborline-parent-stateful/pom.xml install -N"
                 }
-                print "COPY alldare-common-stateful ./alldare-common-stateful/"
-                print "RUN --mount=type=cache,target=/root/.m2 mvn -f alldare-common-stateful/pom.xml install -DskipTests"
+                print "COPY harborline-common-stateful ./harborline-common-stateful/"
+                print "RUN --mount=type=cache,target=/root/.m2 mvn -f harborline-common-stateful/pom.xml install -DskipTests"
               }
             ' "${DOCKERFILE_PATH}" > "${DOCKERFILE_PATH}.ci"
             DOCKERFILE_PATH="${DOCKERFILE_PATH}.ci"
@@ -330,16 +330,16 @@ jobs:
           docker push "${IMAGE_URI}:${IMAGE_TAG}"
           docker push "${IMAGE_URI}:${SHA_TAG}"
 
-          if [ "${REPO_NAME}" = "alldare-media" ]; then
+          if [ "${REPO_NAME}" = "harborline-media" ]; then
             OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-            WORKER_URI="ghcr.io/${OWNER_LC}/alldare-media-worker"
+            WORKER_URI="ghcr.io/${OWNER_LC}/harborline-media-worker"
             echo "Building and pushing companion worker image ${WORKER_URI}:${IMAGE_TAG}..."
             printf '%s\n' \
               "FROM ${IMAGE_URI}:${IMAGE_TAG}" \
               "USER root" \
               "RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*" \
-              "USER alldare:alldare" \
-              'ENTRYPOINT ["java", "-cp", "app.jar", "-Dloader.main=online.alldare.media.worker.MediaWorkerApplication", "org.springframework.boot.loader.launch.PropertiesLauncher"]' \
+              "USER harborline:harborline" \
+              'ENTRYPOINT ["java", "-cp", "app.jar", "-Dloader.main=social.harborline.media.worker.MediaWorkerApplication", "org.springframework.boot.loader.launch.PropertiesLauncher"]' \
               > Dockerfile.worker.ci
             docker build \
               -f Dockerfile.worker.ci \

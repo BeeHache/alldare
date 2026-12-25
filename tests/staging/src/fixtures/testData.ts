@@ -20,7 +20,7 @@ export function buildEpisodePayload(showId: string, runId: string, isDraft = tru
     title: `Episode ${runId} (Draft: ${isDraft})`,
     description: `Automated staging isolation test episode ${runId}`,
     durationSeconds: 120,
-    mediaUrl: `https://media-staging.alldare.online/test-${runId}.mp3`,
+    mediaUrl: `https://media-staging.harborline.social/test-${runId}.mp3`,
     isDraft,
   };
 }

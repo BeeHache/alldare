@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Cloudflare DNS & Edge Automation CLI
+# Harborline Platform — Cloudflare DNS & Edge Automation CLI
 # ==============================================================================
 # Comprehensive management utility for Cloudflare DNS records (including 3rd-level
-# subdomains such as staging.alldare.online and api.alldare.online), edge cache,
+# subdomains such as staging.harborline.social and api.harborline.social), edge cache,
 # SSL/TLS encryption modes, and zone status.
 #
 # Commands:
@@ -22,7 +22,7 @@
 #   --no-proxied         Direct origin routing (DNS-only, bypass Cloudflare proxy).
 #   --ttl <seconds>      Time to live in seconds (default: 1 for Automatic).
 #   --comment <text>     Optional descriptive comment for the DNS record.
-#   --domain <domain>    Primary zone domain (default: alldare.online or $PRIMARY_DOMAIN).
+#   --domain <domain>    Primary zone domain (default: harborline.social or $PRIMARY_DOMAIN).
 #   --token <token>      Cloudflare API Bearer token (default: $CLOUDFLARE_API_TOKEN).
 #   --zone-id <id>       Cloudflare Zone ID (auto-discovered if token is provided).
 #   --urls <url1,url2>   Comma-separated list of URLs to purge for purge-cache.
@@ -44,10 +44,10 @@
 #   ./scripts/cloudflare.sh set-record staging 159.203.184.21
 #
 #   # Add or update an API subdomain with FQDN
-#   ./scripts/cloudflare.sh set-record api.alldare.online 159.203.184.21 --proxied
+#   ./scripts/cloudflare.sh set-record api.harborline.social 159.203.184.21 --proxied
 #
 #   # Add CNAME for Spaces CDN
-#   ./scripts/cloudflare.sh set-record cdn alldare-media-prod.nyc3.digitaloceanspaces.com --type CNAME
+#   ./scripts/cloudflare.sh set-record cdn harborline-media-prod.nyc3.digitaloceanspaces.com --type CNAME
 #
 #   # Delete a record by subdomain name
 #   ./scripts/cloudflare.sh delete-record staging -y
@@ -91,7 +91,7 @@ else
 fi
 
 # Configuration Defaults (overridable)
-PRIMARY_DOMAIN="${PRIMARY_DOMAIN:-alldare.online}"
+PRIMARY_DOMAIN="${PRIMARY_DOMAIN:-harborline.social}"
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
 CLOUDFLARE_ZONE_ID="${CLOUDFLARE_ZONE_ID:-}"
 CF_API_BASE="https://api.cloudflare.com/client/v4"
@@ -140,7 +140,7 @@ log_cmd() {
 
 show_help() {
   cat <<EOF
-${BOLD}Alldare Platform — Cloudflare DNS & Edge Automation CLI${NC}
+${BOLD}Harborline Platform — Cloudflare DNS & Edge Automation CLI${NC}
 Usage: ./scripts/cloudflare.sh <command> [arguments] [options]
 
 ${BOLD}Commands:${NC}
@@ -161,7 +161,7 @@ ${BOLD}Record Options (set-record / list):${NC}
   --comment <text>     Optional descriptive comment for the DNS record.
 
 ${BOLD}Global Options:${NC}
-  --domain <domain>    Primary zone domain (default: alldare.online or \$PRIMARY_DOMAIN).
+  --domain <domain>    Primary zone domain (default: harborline.social or \$PRIMARY_DOMAIN).
   --token <token>      Cloudflare API Bearer token (default: \$CLOUDFLARE_API_TOKEN).
   --zone-id <id>       Cloudflare Zone ID (auto-discovered if token is provided).
   --urls <url1,url2>   Comma-separated list of URLs to purge for purge-cache.
@@ -183,10 +183,10 @@ ${BOLD}Examples:${NC}
   ./scripts/cloudflare.sh set-record staging 159.203.184.21
 
   # Add or update an API subdomain with FQDN
-  ./scripts/cloudflare.sh set-record api.alldare.online 159.203.184.21 --proxied
+  ./scripts/cloudflare.sh set-record api.harborline.social 159.203.184.21 --proxied
 
   # Add CNAME for Spaces CDN
-  ./scripts/cloudflare.sh set-record cdn alldare-media-prod.nyc3.digitaloceanspaces.com --type CNAME
+  ./scripts/cloudflare.sh set-record cdn harborline-media-prod.nyc3.digitaloceanspaces.com --type CNAME
 
   # Delete a record by subdomain name
   ./scripts/cloudflare.sh delete-record staging -y
@@ -260,7 +260,7 @@ cf_api_request() {
     elif [[ "$endpoint" == "/zones/"*"/settings/tls_client_auth" ]]; then
       echo '{"success":true,"result":{"id":"tls_client_auth","value":"on","editable":true}}'
     elif [[ "$endpoint" == "/zones/"*"/dns_records"* ]]; then
-      local all_mock_records="[{\"id\":\"mock_rec_1\",\"type\":\"A\",\"name\":\"${PRIMARY_DOMAIN}\",\"content\":\"159.203.184.21\",\"proxied\":true,\"ttl\":1},{\"id\":\"mock_rec_2\",\"type\":\"A\",\"name\":\"api.${PRIMARY_DOMAIN}\",\"content\":\"159.203.184.21\",\"proxied\":true,\"ttl\":1},{\"id\":\"mock_rec_3\",\"type\":\"A\",\"name\":\"staging.${PRIMARY_DOMAIN}\",\"content\":\"159.203.184.22\",\"proxied\":true,\"ttl\":1},{\"id\":\"mock_rec_4\",\"type\":\"CNAME\",\"name\":\"cdn.${PRIMARY_DOMAIN}\",\"content\":\"alldare-media-prod.nyc3.digitaloceanspaces.com\",\"proxied\":true,\"ttl\":1}]"
+      local all_mock_records="[{\"id\":\"mock_rec_1\",\"type\":\"A\",\"name\":\"${PRIMARY_DOMAIN}\",\"content\":\"159.203.184.21\",\"proxied\":true,\"ttl\":1},{\"id\":\"mock_rec_2\",\"type\":\"A\",\"name\":\"api.${PRIMARY_DOMAIN}\",\"content\":\"159.203.184.21\",\"proxied\":true,\"ttl\":1},{\"id\":\"mock_rec_3\",\"type\":\"A\",\"name\":\"staging.${PRIMARY_DOMAIN}\",\"content\":\"159.203.184.22\",\"proxied\":true,\"ttl\":1},{\"id\":\"mock_rec_4\",\"type\":\"CNAME\",\"name\":\"cdn.${PRIMARY_DOMAIN}\",\"content\":\"harborline-media-prod.nyc3.digitaloceanspaces.com\",\"proxied\":true,\"ttl\":1}]"
       local mock_filtered="$all_mock_records"
       if [[ "$endpoint" =~ name=([^&]+) ]]; then
         local q_name="${BASH_REMATCH[1]}"
@@ -456,7 +456,7 @@ cmd_set_record() {
     log_error "Missing required arguments for set-record."
     log_info "Usage: ./scripts/cloudflare.sh set-record <subdomain_or_fqdn> <ip_or_target> [options]"
     log_info "Example: ./scripts/cloudflare.sh set-record staging 159.203.184.21"
-    log_info "Example: ./scripts/cloudflare.sh set-record cdn alldare-media-prod.nyc3.digitaloceanspaces.com --type CNAME"
+    log_info "Example: ./scripts/cloudflare.sh set-record cdn harborline-media-prod.nyc3.digitaloceanspaces.com --type CNAME"
     exit 1
   fi
 

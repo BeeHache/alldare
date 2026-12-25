@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Automated Staging Functional Test Suite Runner
+# Harborline Platform — Automated Staging Functional Test Suite Runner
 # ==============================================================================
 # Executes remote end-to-end functional and multi-tenant isolation tests
 # against the DigitalOcean ephemeral staging environment.
@@ -9,8 +9,8 @@
 #   ./scripts/run-staging-tests.sh [options] [vitest-args]
 #
 # Environment Variables:
-#   STAGING_API_URL          Base URL of staging API (default: https://api-staging.alldare.online)
-#   STAGING_ADMIN_URL        Base URL of staging Admin Gateway on Tailscale (e.g. http://alldare-admin-staging-node)
+#   STAGING_API_URL          Base URL of staging API (default: https://api-staging.harborline.social)
+#   STAGING_ADMIN_URL        Base URL of staging Admin Gateway on Tailscale (e.g. http://harborline-admin-staging-node)
 #   STAGING_AUTH_TOKEN_A     Pre-minted JWT bearer token for Creator A
 #   STAGING_AUTH_TOKEN_B     Pre-minted JWT bearer token for Creator B
 #   STAGING_USER_A_EMAIL     User A subject/email for mock-oauth2 Social OIDC (optional)
@@ -74,18 +74,18 @@ log_error() {
 
 cmd_help() {
   cat <<EOF
-${BOLD}Alldare Platform — Staging Functional Test Suite${NC}
+${BOLD}Harborline Platform — Staging Functional Test Suite${NC}
 Usage: ./scripts/run-staging-tests.sh [options] [vitest-filter]
 
 ${BOLD}Options:${NC}
-  --url <url>              Target API gateway URL (default: \${STAGING_API_URL:-https://api-staging.alldare.online})
-  --admin-url <url>        Target Droplet B Admin gateway URL (e.g. http://alldare-admin-staging-node)
+  --url <url>              Target API gateway URL (default: \${STAGING_API_URL:-https://api-staging.harborline.social})
+  --admin-url <url>        Target Droplet B Admin gateway URL (e.g. http://harborline-admin-staging-node)
   --watch                  Run Vitest in watch mode
   --help, -h               Show this help message
 
 ${BOLD}Environment Variables:${NC}
-  STAGING_API_URL          Target API base URL (e.g. https://api-staging.alldare.online or https://api.alldare.local:8443)
-  STAGING_ADMIN_URL        Target Admin API base URL (e.g. http://alldare-admin-staging-node)
+  STAGING_API_URL          Target API base URL (e.g. https://api-staging.harborline.social or https://api.harborline.local:8443)
+  STAGING_ADMIN_URL        Target Admin API base URL (e.g. http://harborline-admin-staging-node)
   STAGING_AUTH_TOKEN_A     Bearer token for Tenant A
   STAGING_AUTH_TOKEN_B     Bearer token for Tenant B
   STAGING_USER_A_EMAIL     Tenant A subject/email for mock-oauth2 Social OIDC (optional)
@@ -93,8 +93,8 @@ ${BOLD}Environment Variables:${NC}
 
 ${BOLD}Examples:${NC}
   ./scripts/run-staging-tests.sh
-  ./scripts/run-staging-tests.sh --url https://api-staging.alldare.online
-  ./scripts/run-staging-tests.sh --admin-url http://alldare-admin-staging-node
+  ./scripts/run-staging-tests.sh --url https://api-staging.harborline.social
+  ./scripts/run-staging-tests.sh --admin-url http://harborline-admin-staging-node
   ./scripts/run-staging-tests.sh isolation
 EOF
 }
@@ -128,12 +128,12 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-export STAGING_API_URL="${STAGING_API_URL:-https://api-staging.alldare.online}"
+export STAGING_API_URL="${STAGING_API_URL:-https://api-staging.harborline.social}"
 
 # If STAGING_ADMIN_URL not explicitly passed, attempt automatic Tailscale discovery
 if [[ -z "${STAGING_ADMIN_URL:-}" ]] && command -v tailscale >/dev/null 2>&1; then
   # Look for active staging or prod admin node on the local tailnet
-  ADMIN_PEER_IP=$(tailscale status --json 2>/dev/null | jq -r '.Peer[] | select(.HostName=="alldare-admin-staging-node" or .HostName=="alldare-admin-node") | .TailscaleIPs[0]' 2>/dev/null | head -n 1 || true)
+  ADMIN_PEER_IP=$(tailscale status --json 2>/dev/null | jq -r '.Peer[] | select(.HostName=="harborline-admin-staging-node" or .HostName=="harborline-admin-node") | .TailscaleIPs[0]' 2>/dev/null | head -n 1 || true)
   if [[ -n "$ADMIN_PEER_IP" ]]; then
     export STAGING_ADMIN_URL="http://${ADMIN_PEER_IP}"
     log_info "Auto-discovered Droplet B Admin Gateway on Tailnet: ${BOLD}${STAGING_ADMIN_URL}${NC}"
@@ -141,7 +141,7 @@ if [[ -z "${STAGING_ADMIN_URL:-}" ]] && command -v tailscale >/dev/null 2>&1; th
 fi
 
 echo "=============================================================================="
-printf "${BOLD}🚀 Running Alldare Staging Remote Functional Tests${NC}\n"
+printf "${BOLD}🚀 Running Harborline Staging Remote Functional Tests${NC}\n"
 echo "=============================================================================="
 log_info "Target Host: ${BOLD}${STAGING_API_URL}${NC}"
 if [[ -n "${STAGING_ADMIN_URL:-}" ]]; then

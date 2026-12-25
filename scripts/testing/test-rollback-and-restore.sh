@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Automated Rollback & Database Restore Verification Suite
+# Harborline Platform — Automated Rollback & Database Restore Verification Suite
 # ==============================================================================
 # Tests:
 #   1. PostgreSQL container liveness.
@@ -28,11 +28,11 @@ if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
 else
   ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 fi
-INFRA_DIR="${ROOT_DIR}/alldare-infrastructure"
+INFRA_DIR="${ROOT_DIR}/harborline-infrastructure"
 BACKUP_SCRIPT="${INFRA_DIR}/scripts/backup-db.sh"
 RESTORE_SCRIPT="${INFRA_DIR}/scripts/restore-db.sh"
-DB_USER=${POSTGRES_USER:-alldare_admin}
-DRILL_DB="alldare_rollback_drill_$$"
+DB_USER=${POSTGRES_USER:-harborline_admin}
+DRILL_DB="harborline_rollback_drill_$$"
 
 log_info() {
     echo -e "${CYAN}[INFO]${NC} $1"
@@ -56,13 +56,13 @@ fail() {
 }
 
 echo -e "${BOLD}====================================================================${NC}"
-echo -e "${BOLD}     Alldare Platform: Rollback & Disaster Recovery Drill           ${NC}"
+echo -e "${BOLD}     Harborline Platform: Rollback & Disaster Recovery Drill           ${NC}"
 echo -e "${BOLD}====================================================================${NC}"
 
 # Locate active PostgreSQL container
-CONTAINER_NAME="${POSTGRES_CONTAINER:-alldare-postgres}"
-if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null)" != "true" ] && [ "$(docker inspect -f '{{.State.Running}}' alldare-postgres-local 2>/dev/null)" = "true" ]; then
-    CONTAINER_NAME="alldare-postgres-local"
+CONTAINER_NAME="${POSTGRES_CONTAINER:-harborline-postgres}"
+if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null)" != "true" ] && [ "$(docker inspect -f '{{.State.Running}}' harborline-postgres-local 2>/dev/null)" = "true" ]; then
+    CONTAINER_NAME="harborline-postgres-local"
 fi
 
 if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null)" != "true" ]; then

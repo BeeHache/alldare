@@ -20,14 +20,14 @@ function resolvePublisherUrl(baseUrl: string): string {
   if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
     return baseUrl;
   }
-  if (url.hostname.includes('staging.alldare.online')) {
-    url.hostname = 'publisher-staging.alldare.online';
+  if (url.hostname.includes('staging.harborline.social')) {
+    url.hostname = 'publisher-staging.harborline.social';
   } else if (url.hostname.startsWith('api.')) {
     url.hostname = url.hostname.replace(/^api\./, 'publisher.');
   } else if (url.hostname.includes('.local')) {
-    url.hostname = 'publisher.alldare.local';
+    url.hostname = 'publisher.harborline.local';
   } else if (url.hostname.includes('.online')) {
-    url.hostname = 'publisher.alldare.online';
+    url.hostname = 'publisher.harborline.social';
   }
   return url.origin;
 }
@@ -44,7 +44,7 @@ describe('Suite 07: Public Web UIs, SPAs & Edge Security Headers', () => {
     });
     expect(res.status).toBe(200);
     expect(res.rawText).toContain('<!doctype html>');
-    expect(res.rawText).toContain('Alldare');
+    expect(res.rawText).toContain('Harborline');
     expect(res.rawText).toContain('data-theme="dark"');
   });
 
@@ -64,7 +64,7 @@ describe('Suite 07: Public Web UIs, SPAs & Edge Security Headers', () => {
     expect(res.status).toBe(200);
     expect(res.rawText).toContain('<!doctype html>');
     expect(
-      res.rawText.includes('<app-root>') || res.rawText.includes('Alldare Publisher')
+      res.rawText.includes('<app-root>') || res.rawText.includes('Harborline Publisher')
     ).toBe(true);
   });
 

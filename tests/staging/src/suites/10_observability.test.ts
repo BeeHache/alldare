@@ -47,9 +47,9 @@ function resolveStagingDroplet(tagName: string): DropletInfo | null {
 }
 
 const config = loadConfig();
-const isCloudStagingTarget = config.baseUrl.includes('staging.alldare.online');
-const coreDroplet = isCloudStagingTarget ? resolveStagingDroplet('alldare-staging') : null;
-const adminDroplet = isCloudStagingTarget ? resolveStagingDroplet('alldare-admin-staging') : null;
+const isCloudStagingTarget = config.baseUrl.includes('staging.harborline.social');
+const coreDroplet = isCloudStagingTarget ? resolveStagingDroplet('harborline-staging') : null;
+const adminDroplet = isCloudStagingTarget ? resolveStagingDroplet('harborline-admin-staging') : null;
 
 const CORE_METRICS_ENDPOINTS = [
   'gateway',
@@ -79,17 +79,17 @@ describe.skipIf(!coreDroplet)(
       // Execute all host/VPC observability checks in a single SSH connection so UFW SSH rate-limiting is never triggered
       const metricsChecks = CORE_METRICS_ENDPOINTS.map(
         (svc) =>
-          `code=$(docker exec alldare-gateway-staging curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9100/metrics/${svc}); echo "METRIC_${svc}=$code"`
+          `code=$(docker exec harborline-gateway-staging curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9100/metrics/${svc}); echo "METRIC_${svc}=$code"`
       ).join('; ');
 
       const adminChecks = adminDroplet
         ? [
             `ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 root@${adminDroplet.privateIp} '`,
             `agent_state="inactive"; targets="{}";`,
-            // Wait up to 90s for do-agent and slower Spring Boot targets (e.g. alldare-admin ~62s boot) after fresh spin-up
+            // Wait up to 90s for do-agent and slower Spring Boot targets (e.g. harborline-admin ~62s boot) after fresh spin-up
             `for attempt in $(seq 1 18); do`,
             `agent_state=$(systemctl is-active do-agent || true);`,
-            `targets=$(docker exec alldare-prometheus-staging wget -qO- http://127.0.0.1:9090/api/v1/targets || echo "{}");`,
+            `targets=$(docker exec harborline-prometheus-staging wget -qO- http://127.0.0.1:9090/api/v1/targets || echo "{}");`,
             `if [ "$agent_state" = "active" ] && printf "%s" "$targets" | grep -q "\"activeTargets\"" && ! printf "%s" "$targets" | grep -q "\"health\":\"down\""; then break; fi;`,
             `[ "$attempt" -lt 18 ] && sleep 5;`,
             `done;`,

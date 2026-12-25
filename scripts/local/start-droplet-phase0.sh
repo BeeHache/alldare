@@ -7,7 +7,7 @@ if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
 else
   ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
 fi
-PHASE0_DIR="$ROOT_DIR/alldare-infrastructure/droplet-phase0"
+PHASE0_DIR="$ROOT_DIR/harborline-infrastructure/droplet-phase0"
 
 echo "=========================================================="
 echo "🚀 Starting Droplet Phase 0 (Publisher & Open RSS)"
@@ -19,10 +19,10 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-# 2. Ensure shared alldare-network exists
-if ! docker network inspect alldare-network >/dev/null 2>&1; then
-  echo "🌐 Creating shared network: alldare-network..."
-  docker network create alldare-network
+# 2. Ensure shared harborline-network exists
+if ! docker network inspect harborline-network >/dev/null 2>&1; then
+  echo "🌐 Creating shared network: harborline-network..."
+  docker network create harborline-network
 fi
 
 # 3. Ensure local .env file exists
@@ -33,10 +33,10 @@ fi
 
 # 4. Check if core local datastores are online (Postgres & MinIO)
 echo "🔍 Checking dependency datastores..."
-if ! docker ps --format '{{.Names}}' | grep -q "alldare-postgres-local"; then
-  echo "⚠️ Warning: alldare-postgres-local is not running."
+if ! docker ps --format '{{.Names}}' | grep -q "harborline-postgres-local"; then
+  echo "⚠️ Warning: harborline-postgres-local is not running."
   echo "  Starting local-infrastructure (postgres & minio)..."
-  docker compose -f "$ROOT_DIR/alldare-infrastructure/local-infrastructure/docker-compose.yml" up -d postgres minio
+  docker compose -f "$ROOT_DIR/harborline-infrastructure/local-infrastructure/docker-compose.yml" up -d postgres minio
 fi
 
 # 5. Boot the Phase 0 stack
@@ -57,9 +57,9 @@ done
 if [ "$RETRY_COUNT" -lt "$MAX_RETRIES" ]; then
   echo "✅ Droplet Phase 0 is online and healthy!"
   echo ""
-  echo "  * Publisher Studio UI: http://alldare.local:${GATEWAY_PORT} (or http://localhost:4200)"
-  echo "  * Open Podcasts & RSS:  http://podcasts.alldare.local:${GATEWAY_PORT} (or port 8089)"
-  echo "  * Public REST API:      http://api.alldare.local:${GATEWAY_PORT} (or port 8083)"
+  echo "  * Publisher Studio UI: http://harborline.local:${GATEWAY_PORT} (or http://localhost:4200)"
+  echo "  * Open Podcasts & RSS:  http://podcasts.harborline.local:${GATEWAY_PORT} (or port 8089)"
+  echo "  * Public REST API:      http://api.harborline.local:${GATEWAY_PORT} (or port 8083)"
   echo "  * Edge Gateway Health:  http://localhost:${GATEWAY_PORT}/health"
 else
   echo "⚠️ Stack started, but gateway health check timed out. Inspect logs via:"

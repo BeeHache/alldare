@@ -1,16 +1,16 @@
-# Alldare Platform — Phase 0 Competitor Landscape & Strategic Positioning
+# Harborline Platform — Phase 0 Competitor Landscape & Strategic Positioning
 
 > **Document Status:** Authoritative Competitive Intelligence & Market Strategy  
-> **Product Target:** **Alldare Publisher** (Phase 0 Pre-Launch Creator Studio & Syndication Engine)  
+> **Product Target:** **Harborline Publisher** (Phase 0 Pre-Launch Creator Studio & Syndication Engine)  
 > **Master References:** [`docs/business/business_plan.md`](business_plan.md), [`docs/business/phased_rollout_plan.md`](phased_rollout_plan.md), [`docs/features/phase0_design_document.md`](../features/phase0_design_document.md), [`docs/features/podcast_design.md`](../features/podcast_design.md)
 
 ---
 
 ## 1. Executive Summary & Market Positioning
 
-At **Phase 0**, the platform is launched as **Alldare Publisher**—a standalone B2B creator studio, media hosting service, and syndication tool. There is **no internal social feed** in Phase 0; the consumer feed launches in Phase 1. 
+At **Phase 0**, the platform is launched as **Harborline Publisher**—a standalone B2B creator studio, media hosting service, and syndication tool. There is **no internal social feed** in Phase 0; the consumer feed launches in Phase 1. 
 
-Independent creators, podcasters, and video producers currently navigate a **fragmented, expensive toolchain** to record, host, syndicate, and distribute their shows. Alldare Publisher converges this multi-app stack into a single, high-performance platform at **$14.99 / month** (`Alldare Creator Pro`).
+Independent creators, podcasters, and video producers currently navigate a **fragmented, expensive toolchain** to record, host, syndicate, and distribute their shows. Harborline Publisher converges this multi-app stack into a single, high-performance platform at **$14.99 / month** (`Harborline Creator Pro`).
 
 ```mermaid
 flowchart LR
@@ -20,8 +20,8 @@ flowchart LR
         A["Analytics Suite (Chartable / Podsights)<br/>$20+/mo"]
     end
 
-    subgraph ConvergedSolution["The Alldare Publisher Solution"]
-        AP["Alldare Publisher ($14.99/mo)<br/>• Unlimited 4K Video & Audio Media Hosting<br/>• Open Apple/Spotify RSS 2.0 Syndication<br/>• Multi-Platform Publishing (YouTube, TikTok, Meta)<br/>• Real-Time ClickHouse Analytics & Geo-Telemetry"]
+    subgraph ConvergedSolution["The Harborline Publisher Solution"]
+        AP["Harborline Publisher ($14.99/mo)<br/>• Unlimited 4K Video & Audio Media Hosting<br/>• Open Apple/Spotify RSS 2.0 Syndication<br/>• Multi-Platform Publishing (YouTube, TikTok, Meta)<br/>• Real-Time ClickHouse Analytics & Geo-Telemetry"]
     end
 
     FragmentedStack -->|Replaced By| ConvergedSolution
@@ -38,7 +38,7 @@ flowchart LR
   1. **Walled-Garden Lock-In:** Spotify restricts video podcasts (vodcasts) exclusively to the Spotify mobile and desktop apps. They do not generate open `.mp4` enclosures in their RSS feeds for Apple Podcasts, Pocket Casts, or Overcast.
   2. **High Platform Margins:** Creators are pushed into Spotify’s closed ad marketplace (SPX / Megaphone) where Spotify extracts heavy revenue cuts.
   3. **Platform Risk:** Changes to Spotify's terms of service or distribution algorithms directly jeopardize a creator’s entire business.
-* **Alldare Publisher Advantage:** **True open syndication.** Full 4K video (`.mp4`) and audio (`.mp3`) episodes with standards-compliant RSS 2.0 and iTunes XML enclosures that work across every global directory and aggregator.
+* **Harborline Publisher Advantage:** **True open syndication.** Full 4K video (`.mp4`) and audio (`.mp3`) episodes with standards-compliant RSS 2.0 and iTunes XML enclosures that work across every global directory and aggregator.
 
 ---
 
@@ -49,7 +49,7 @@ flowchart LR
   1. **Strict Upload Hour Caps:** Buzzsprout restricts creators to **3 to 6 hours of audio per month** on standard tiers. Exceeding this incurs recurring overage charges.
   2. **Poor Video Support:** Video podcasting is either unsupported or locked behind prohibitively expensive enterprise tiers with strict bandwidth surcharges.
   3. **No Social Cross-Posting:** Neither platform offers automated multi-platform distribution to YouTube Shorts, TikTok, or Instagram Reels.
-* **Alldare Publisher Advantage:** High-speed cloud object storage (DigitalOcean Spaces CDN) without restrictive hourly upload caps, supporting modern high-bitrate audio and 4K video.
+* **Harborline Publisher Advantage:** High-speed cloud object storage (DigitalOcean Spaces CDN) without restrictive hourly upload caps, supporting modern high-bitrate audio and 4K video.
 
 ---
 
@@ -60,7 +60,7 @@ flowchart LR
   1. **Audio-Only Blindspot:** Purely focused on audio feeds; neither platform natively encodes, transcodes, or hosts video vodcasts.
   2. **Zero Video Social Distribution:** Creators must manually export, reformat, and upload their episodes to YouTube, Meta, and TikTok.
   3. **High Price Scaling:** Pricing tiers scale aggressively based on monthly download volume ($19/mo for 20k downloads, scaling to $49/mo and $99/mo).
-* **Alldare Publisher Advantage:** Unified video + audio workflow with built-in social API publishing to YouTube, Meta, and TikTok.
+* **Harborline Publisher Advantage:** Unified video + audio workflow with built-in social API publishing to YouTube, Meta, and TikTok.
 
 ---
 
@@ -70,13 +70,13 @@ flowchart LR
 * **Competitor Vulnerabilities:**
   1. **Not a Host or Syndicator:** Repurpose.io **does not host podcasts, does not provide RSS 2.0 feeds, and does not provide public show landing pages**. Creators must pay for a podcast host *in addition* to Repurpose.io.
   2. **Expensive Add-On:** At $25–$125/mo, it represents a substantial recurring expense for small creators.
-* **Alldare Publisher Advantage:** Bundles multi-platform social distribution directly inside the podcast hosting suite, saving creators $25–$50+/month.
+* **Harborline Publisher Advantage:** Bundles multi-platform social distribution directly inside the podcast hosting suite, saving creators $25–$50+/month.
 
 ---
 
 ## 3. Comprehensive Phase 0 Feature & Value Comparison Matrix
 
-| Feature / Capability | Alldare Publisher | Spotify for Podcasters | Buzzsprout | Transistor.fm | Repurpose.io |
+| Feature / Capability | Harborline Publisher | Spotify for Podcasters | Buzzsprout | Transistor.fm | Repurpose.io |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Pricing** | **$14.99 / mo** | Free | $12–$24 / mo | $19–$99 / mo | $25–$125 / mo |
 | **Open RSS 2.0 (Apple & Spotify)** | **✓ Full Support** | ⚠️ Audio Only | **✓ Full Support** | **✓ Full Support** | ❌ None |
@@ -89,7 +89,7 @@ flowchart LR
 
 ---
 
-## 4. The Fragmented Creator Toolchain vs. Alldare Publisher
+## 4. The Fragmented Creator Toolchain vs. Harborline Publisher
 
 > [!NOTE]
 > Today, an independent podcaster or vodcaster must stitch together 3 to 4 distinct software subscriptions just to produce, host, and distribute a show.
@@ -104,8 +104,8 @@ flowchart TD
         OW2 --> OW6["6. Pay for Separate Analytics Tracker ($15/mo)"]
     end
 
-    subgraph AlldareWorkflow["Alldare Publisher Unified Workflow ($14.99/mo)"]
-        AW1["1. Record & Edit Media in Favorite Tools"] --> AW2["2. One-Click Upload to Alldare Publisher"]
+    subgraph HarborlineWorkflow["Harborline Publisher Unified Workflow ($14.99/mo)"]
+        AW1["1. Record & Edit Media in Favorite Tools"] --> AW2["2. One-Click Upload to Harborline Publisher"]
         AW2 --> AW3["Auto-Generate RSS 2.0 / iTunes XML Feeds"]
         AW2 --> AW4["Auto-Publish to YouTube, Meta (FB/IG/Threads) & TikTok"]
         AW2 --> AW5["Live ClickHouse Analytics & Geo-Metrics"]
@@ -118,8 +118,8 @@ flowchart TD
 
 ### 5.1 The Utility Wedge (Trojan Horse GTM)
 * **The Problem with New Social Networks:** Social networks fail at launch due to the "empty room" cold-start problem. If consumers open an app and find no content, they churn within minutes.
-* **The Alldare Solution:** Phase 0 launches exclusively as a **B2B creator publishing utility**. Creators sign up because it solves real workflow problems (cheap 4K video hosting, RSS syndication, and social cross-posting).
-* **The Phase 1 Bridge:** By the time the internal consumer social feed launches in Phase 1, Alldare has already acquired hundreds of active creators and pre-seeded an extensive catalog of podcasts, shows, and video episodes.
+* **The Harborline Solution:** Phase 0 launches exclusively as a **B2B creator publishing utility**. Creators sign up because it solves real workflow problems (cheap 4K video hosting, RSS syndication, and social cross-posting).
+* **The Phase 1 Bridge:** By the time the internal consumer social feed launches in Phase 1, Harborline has already acquired hundreds of active creators and pre-seeded an extensive catalog of podcasts, shows, and video episodes.
 
 ### 5.2 Capital Efficiency & Zero-Burn Architecture
 * **Minimal Infrastructure Footprint:** Phase 0 operates on a single DigitalOcean 8GB Droplet + Managed Postgres 16 + Spaces CDN (~$79.48/month).
@@ -130,7 +130,7 @@ flowchart TD
 
 ## 6. Tier 2: Phase 1+ Macro Competitive Horizon
 
-When Alldare activates the consumer discovery feed, the competitive field shifts to mainstream social networks and creator economy platforms:
+When Harborline activates the consumer discovery feed, the competitive field shifts to mainstream social networks and creator economy platforms:
 
 ```mermaid
 flowchart LR
@@ -141,14 +141,14 @@ flowchart LR
         PT["Patreon / Substack<br/>• Direct fan subs<br/>• Zero organic discovery"]
     end
 
-    subgraph AlldareDiff["Alldare's Long-Term Competitive Differentiation"]
+    subgraph HarborlineDiff["Harborline's Long-Term Competitive Differentiation"]
         AD1["55% Guaranteed Direct Ad Share"]
         AD2["20% Original Audio Reuse Royalties"]
-        AD3["Alldare+ ($4.99/mo) Clean Ad-Free Feeds"]
+        AD3["Harborline+ ($4.99/mo) Clean Ad-Free Feeds"]
         AD4["Human-in-the-Loop SLA Support (<1h Pro)"]
     end
 
-    BigTech -.->|Creator Exodus| AlldareDiff
+    BigTech -.->|Creator Exodus| HarborlineDiff
 ```
 
 1. **YouTube:** The gold standard for monetization (55% ad share), but creators suffer from opaque demonetization, sudden copyright strikes, and saturated algorithms.
@@ -156,7 +156,7 @@ flowchart LR
 3. **Instagram (Reels/Threads):** Excellent for brand sponsorship discovery, but Meta shares almost no direct programmatic ad revenue with creators.
 4. **Patreon / Substack:** Strong direct-to-fan subscription tools, but provide **zero native algorithmic discovery**; creators are forced to market themselves externally.
 
-### Alldare's Long-Term Unfair Advantages:
+### Harborline's Long-Term Unfair Advantages:
 * **The 55% Revenue Contract:** Transparent, automated weekly payouts via Stripe Connect Express (55% ad revenue, 55% subscription pool, 95% e-commerce storefronts).
 * **Audio Royalty Split:** Independent musicians earn a **20% royalty** every time another creator uses their original sound in a video.
 * **Guaranteed Human Support:** Real customer support SLAs (<4 hours for subscribers, <1 hour for `Creator Pro`) directly contrasting the automated AI bot support loops of Meta and Google.

@@ -1,31 +1,31 @@
 # Documentation Guidelines for AI Agents (`docs/AGENTS.md`)
 
-This directory contains the master strategic, architectural, business, and financial manifests for the Alldare Platform. Follow these rules and constraints strictly when analyzing, creating, or updating documentation in `docs/`.
+This directory contains the master strategic, architectural, business, and financial manifests for the Harborline Platform. Follow these rules and constraints strictly when analyzing, creating, or updating documentation in `docs/`.
 
 ---
 
 ## 1. Documentation Index & Core Manifests
 
-The Alldare documentation suite is organized into six specialized domain folders:
+The Harborline documentation suite is organized into six specialized domain folders:
 
 ### Business & Strategy (`docs/business/`)
 | Document File | Purpose & Domain Scope |
 | :--- | :--- |
 | **`[business_plan.md](business/business_plan.md)`** | **Master Strategic Business Plan.** Contains executive summary, 2B MAU hyper-scale model, 315-user break-even, Benjamin King founder profile, 18-month use of funds, alternative non-VC funding models, and formal Section 17 citations. |
-| **`[monetization_design.md](business/monetization_design.md)`** | **Master Creator Revenue Framework.** Defines `Alldare+` ($4.99/mo) and `Creator Pro` ($14.99/mo) SaaS tiers, 55%/20%/95% revenue splits, post earnings formulas, creator pool size equations, `alldare-statistics` view rules, Stripe Connect cadences, 18-day cash float, and automated ACH reconciliation. |
+| **`[monetization_design.md](business/monetization_design.md)`** | **Master Creator Revenue Framework.** Defines `Harborline+` ($4.99/mo) and `Creator Pro` ($14.99/mo) SaaS tiers, 55%/20%/95% revenue splits, post earnings formulas, creator pool size equations, `harborline-statistics` view rules, Stripe Connect cadences, 18-day cash float, and automated ACH reconciliation. |
 | **`[investor_pitch_evaluation.md](business/investor_pitch_evaluation.md)`** | **Investor Pitch Evaluation & Checklist.** Grade A- VC pitch evaluation memo, pushback countermeasures, CAC/LTV ratios, and pitch deck readiness checklist. |
 | **`[phased_rollout_plan.md](business/phased_rollout_plan.md)`** | **Master Operational Phased Rollout Plan.** 4-Phase platform execution roadmap across microservices, infrastructure costs ($79.48/mo launch), monetization milestones, creator tools, and hyper-scale native ad engine. |
-| **`[phase0_competitor_landscape.md](business/phase0_competitor_landscape.md)`** | **Phase 0 Competitor Landscape & Strategy.** In-depth competitive analysis of Alldare Publisher vs. Spotify for Podcasters, Buzzsprout, Transistor, and Repurpose.io; toolchain convergence; defensible moats. |
+| **`[phase0_competitor_landscape.md](business/phase0_competitor_landscape.md)`** | **Phase 0 Competitor Landscape & Strategy.** In-depth competitive analysis of Harborline Publisher vs. Spotify for Podcasters, Buzzsprout, Transistor, and Repurpose.io; toolchain convergence; defensible moats. |
 
 ### Domain Feature Architectures (`docs/features/`)
 | Document File | Purpose & Domain Scope |
 | :--- | :--- |
-| **`[podcast_design.md](features/podcast_design.md)`** | **Podcast & Vodcast Syndication Architecture (`alldare-podcasts`).** Phase 1 open RSS 2.0 / Atom 1.0 feed generation, iTunes/Apple XML extensions, Strategy B live chunked MP3 streaming proxy, and DAI audio monetization. |
-| **`[phase0_design_document.md](features/phase0_design_document.md)`** | **Alldare Publisher Architecture Spec.** Phase 0 technical design document, local domains, Docker Compose topology, and component specs. |
-| **`[commerce_design.md](features/commerce_design.md)`** | **Dedicated E-Commerce Architecture (`alldare-commerce`).** Dual model (Model A Shopify/WooCommerce sync + Model B MedusaJS / Shopizer headless storefronts), `stream:commerce:orders` Redis Stream payload, in-content product tags, and datastore schemas. |
-| **`[ads_design.md](features/ads_design.md)`** | **Privacy Ad Network & Auction Architecture (`alldare-ads`).** 3-Phase Roadmap (Phase 1 zero-fill ad-free gateway, Phase 2 AdButler growth SaaS + advertiser portal, Phase 3 native Valkey 8.0 in-memory second-price auction), contextual signals, and ad filter policy rules. |
+| **`[podcast_design.md](features/podcast_design.md)`** | **Podcast & Vodcast Syndication Architecture (`harborline-podcasts`).** Phase 1 open RSS 2.0 / Atom 1.0 feed generation, iTunes/Apple XML extensions, Strategy B live chunked MP3 streaming proxy, and DAI audio monetization. |
+| **`[phase0_design_document.md](features/phase0_design_document.md)`** | **Harborline Publisher Architecture Spec.** Phase 0 technical design document, local domains, Docker Compose topology, and component specs. |
+| **`[commerce_design.md](features/commerce_design.md)`** | **Dedicated E-Commerce Architecture (`harborline-commerce`).** Dual model (Model A Shopify/WooCommerce sync + Model B MedusaJS / Shopizer headless storefronts), `stream:commerce:orders` Redis Stream payload, in-content product tags, and datastore schemas. |
+| **`[ads_design.md](features/ads_design.md)`** | **Privacy Ad Network & Auction Architecture (`harborline-ads`).** 3-Phase Roadmap (Phase 1 zero-fill ad-free gateway, Phase 2 AdButler growth SaaS + advertiser portal, Phase 3 native Valkey 8.0 in-memory second-price auction), contextual signals, and ad filter policy rules. |
 | **`[e2ee_messaging_design.md](features/e2ee_messaging_design.md)`** | **Signal Protocol E2EE Architecture.** Zero-knowledge encrypted relay model, X3DH key exchange, Double Ratchet algorithm, and client-side encrypted vault backups. |
-| **`[group_management_design.md](features/group_management_design.md)`** | **Group Management Design.** Group identity ownership in `alldare-profiles`, role hierarchy, visibility controls, and Unix-style media permission integration. |
+| **`[group_management_design.md](features/group_management_design.md)`** | **Group Management Design.** Group identity ownership in `harborline-profiles`, role hierarchy, visibility controls, and Unix-style media permission integration. |
 | **`[mobile_number_registration_design.md](features/mobile_number_registration_design.md)`** | **Mobile Phone Registration Architecture.** SMS OTP verification, anti-fraud rate limits, and secure account binding. |
 
 ### Infrastructure & Platform Topology (`docs/infrastructure/`)
@@ -38,7 +38,7 @@ The Alldare documentation suite is organized into six specialized domain folders
 
 ### Core Architecture & Performance (`docs/architecture/`)
 | Document File | Purpose & Domain Scope |
-| **`[feature_flag_experimentation_design.md](architecture/feature_flag_experimentation_design.md)`** | **Unleash Feature Flag & Experimentation Engine.** Droplet B control plane (`unleash-server`), Unleash Java SDK in `alldare-common`, SubscriptionTierStrategy, BFF pre-evaluation (`GET /api/v1/flags`), Angular route guards/templates, SSE kill switches, and ClickHouse A/B funnel analytics. |
+| **`[feature_flag_experimentation_design.md](architecture/feature_flag_experimentation_design.md)`** | **Unleash Feature Flag & Experimentation Engine.** Droplet B control plane (`unleash-server`), Unleash Java SDK in `harborline-common`, SubscriptionTierStrategy, BFF pre-evaluation (`GET /api/v1/flags`), Angular route guards/templates, SSE kill switches, and ClickHouse A/B funnel analytics. |
 | **`[valkey_chronicle_glide_messaging_architecture.md](architecture/valkey_chronicle_glide_messaging_architecture.md)`** | **Tiered Hybrid Messaging Architecture.** Chronicle Queue L1 WAL, Valkey 8.x Streams, and Valkey GLIDE Rust FFI driver for ultra-low latency event streaming. |
 | **`[request_id_distributed_tracing_plan.md](architecture/request_id_distributed_tracing_plan.md)`** | **End-to-End Distributed Tracing Plan.** Request ID lifecycle across OpenResty, BFF, gRPC metadata interceptors, Outbox worker, and Grafana Loki. |
 | **`[graalvm_native_migration_plan.md](architecture/graalvm_native_migration_plan.md)`** | **GraalVM 25 Native Image Migration Plan.** Phased AOT compilation strategy across stateless and stateful microservices with GraalVM 25 JIT fallback where incompatible libraries block AOT. |
@@ -98,8 +98,8 @@ The Alldare documentation suite is organized into six specialized domain folders
 When modifying any document in `docs/`, enforce strict consistency across these core platform constants:
 
 * **Break-Even Threshold:** Exactly **315 active users** (95% free / 5% sub) on the **$69.00–$85.00/mo** launch DigitalOcean cloud footprint.
-* **Direct Ad & Subscription Revenue Share:** **55% to Creator**, **45% to Alldare Platform**.
-* **Derivative Original Audio Royalty Split:** **35% Visual Video Creator**, **20% Original Audio Author**, **45% Alldare Platform**.
+* **Direct Ad & Subscription Revenue Share:** **55% to Creator**, **45% to Harborline Platform**.
+* **Derivative Original Audio Royalty Split:** **35% Visual Video Creator**, **20% Original Audio Author**, **45% Harborline Platform**.
 * **Creator E-Commerce Payout Split:** **95% to Creator**, **5% Platform Transaction Fee**.
 * **Retroactive Viral Escrow Window:** **60-Day Escrow Ledger** for non-monetized viral posts.
 * **Payout Disbursement Terms:** Weekly Net-12 payouts every Friday via **Stripe Connect Express** ($25 minimum payout threshold).
@@ -111,12 +111,12 @@ When modifying any document in `docs/`, enforce strict consistency across these 
 ## 4. Operational Guardrails
 
 - **Automated Git Operations Permitted:** Autonomous git staging, commits, and pushes are permitted. When pushing changes, agents must push to dedicated topic or feature branches to comply with Trunk-Based Development and the pre-push hook (which blocks direct pushes to `master`).
-- **Trunk-Based Development (TBD):** All platform repositories are developed using Trunk-Based Development. The `master` branch is the authoritative, continually releasable trunk. Long-lived feature branches (`develop`, `staging`, `release/*`) are strictly prohibited. In-progress or incomplete features must merge directly to trunk dark/inactive behind feature flags (via `online.alldare.common.featureflag.FeatureFlagEvaluator` or client `@if (flags.isEnabled(...))`). Feature branches, when used, must be short-lived (< 24–48 hours) and integrated frequently. If the trunk breaks, repairing the trunk takes absolute priority over new feature development.
+- **Trunk-Based Development (TBD):** All platform repositories are developed using Trunk-Based Development. The `master` branch is the authoritative, continually releasable trunk. Long-lived feature branches (`develop`, `staging`, `release/*`) are strictly prohibited. In-progress or incomplete features must merge directly to trunk dark/inactive behind feature flags (via `social.harborline.common.featureflag.FeatureFlagEvaluator` or client `@if (flags.isEnabled(...))`). Feature branches, when used, must be short-lived (< 24–48 hours) and integrated frequently. If the trunk breaks, repairing the trunk takes absolute priority over new feature development.
 - **No Direct Commits to Master (Enforced via Pre-Push Hook & GitHub):** Direct commits and direct pushes to `master` are strictly prohibited across all platform repositories. Changes must arrive on `master` exclusively via pull requests merged or rebased (linear history) after clearing all automated CI status checks. This is enforced locally across all workspace repositories via the Git pre-push hook (`.githooks/pre-push`, installed via `./scripts/install-git-hooks.sh` or `./setup-workspace.sh`) and on the remote via GitHub Branch Protection / Rulesets.
 - **Preserve Existing Comments & History:** Maintain all structural sections, tables, and mermaid diagrams unless explicitly instructed to refactor.
 
 - **No Magic Values & Prohibition of Hardcoded Literals:** Never use magic strings or magic numbers across UI components, ViewModels, backend services, or repositories. In Java (Spring Boot), represent types, roles, and states using rich Enums, and use `@Value` or `@ConfigurationProperties` for external configurations rather than hardcoded environment strings. In TypeScript (Angular), use strict `readonly` Enums or string literal union types, and store application constants in environment configurations. User-facing strings must be localized via `strings.xml` / `Localizable.strings`, and route keys/stream keys must use centralized constants (e.g. `StreamKeys`, `SecurityConstants`, or `ApiRoutes`).
 - **Clean Imports & Scope:** In Java, use only single-class imports (never wildcard imports like `import java.util.*;`) and avoid Fully Qualified Names (FQN) unless required to resolve naming collisions. In TypeScript, use named imports, avoid wildcard namespace imports (`import * as X`), and use explicit `import type` for type-only imports.
-- **Shared Dependencies & Multi-Repo Strategy (DRY Principle):** Do not duplicate code, logic, or constants across components. Any configuration values, shared constants, or shared DTO types referenced across more than one repository must be extracted into a common shared dependency (`alldare-common`, `alldare-common-stateful`, or shared npm package). Do NOT duplicate code or constants locally to bypass this rule.
+- **Shared Dependencies & Multi-Repo Strategy (DRY Principle):** Do not duplicate code, logic, or constants across components. Any configuration values, shared constants, or shared DTO types referenced across more than one repository must be extracted into a common shared dependency (`harborline-common`, `harborline-common-stateful`, or shared npm package). Do NOT duplicate code or constants locally to bypass this rule.
 - **Control Flow (Fail-Fast Coding Style):** Strictly follow the fail-fast coding style using guard clauses at the top of methods/functions. Minimize code nesting, complex loops, and deep conditional `if/else` blocks.
 - **Object-Oriented Design & Architecture (SOLID Principles in Spring & Angular):** Enforce SRP (restrict stereotypes to a single domain responsibility, never leak DB or HTTP logic into core business services), OCP (prefer polymorphism over rigid switch/case or if/else), LSP (honor parent contracts), ISP (keep interfaces small and client-specific), and DIP (leverage framework native DI via constructor injection / Angular `inject()`; never field-inject with `@Autowired` or manually instantiate services via `new`).

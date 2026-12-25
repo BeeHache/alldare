@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Helper script to tail Android logcat logs for the Alldare mobile application.
+# Helper script to tail Android logcat logs for the Harborline mobile application.
 
 # Find the first active adb device
 DEVICE=$(adb devices | grep -E "(device|emulator-[0-9]+)\s+device" | head -n 1 | awk '{print $1}')
@@ -11,12 +11,12 @@ if [ -z "$DEVICE" ]; then
 fi
 
 echo "========================================================================="
-echo " Tailing logcat for: online.alldare.mobile"
+echo " Tailing logcat for: social.harborline.mobile"
 echo " Target Device:      $DEVICE"
 echo "========================================================================="
 
 # Try to find current process ID
-PID=$(adb -s "$DEVICE" shell pidof online.alldare.mobile 2>/dev/null)
+PID=$(adb -s "$DEVICE" shell pidof social.harborline.mobile 2>/dev/null)
 if [ -n "$PID" ]; then
     echo "Current Process ID:  $PID"
 else
@@ -27,4 +27,4 @@ echo "Press Ctrl+C to exit."
 echo ""
 
 # Run adb logcat filtering by package name (available on Android 7.0 / API 24+)
-exec adb -s "$DEVICE" logcat --package=online.alldare.mobile 
+exec adb -s "$DEVICE" logcat --package=social.harborline.mobile 

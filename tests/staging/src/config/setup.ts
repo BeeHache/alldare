@@ -12,7 +12,7 @@ dns.lookup = (hostname: string, options: any, callback: any) => {
     options = {};
   }
 
-  if (hostname && (hostname.endsWith('alldare.online') || hostname.endsWith('digitaloceanspaces.com'))) {
+  if (hostname && (hostname.endsWith('harborline.social') || hostname.endsWith('digitaloceanspaces.com'))) {
     dns.resolve4(hostname, (err, addresses) => {
       if (err) {
         return originalLookup(hostname, options, callback);

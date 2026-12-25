@@ -6,9 +6,9 @@ on:
       - master
     paths:
       - 'tests/e2e/**'
-      - 'alldare-publisher/**'
-      - 'alldare-web/**'
-      - 'alldare-admin-ui/**'
+      - 'harborline-publisher/**'
+      - 'harborline-web/**'
+      - 'harborline-admin-ui/**'
       - 'scripts/testing/test-e2e.sh'
       - '.github/workflows/e2e.yml'
   workflow_dispatch:
@@ -59,8 +59,8 @@ jobs:
 
       - name: Execute Playwright E2E Suite
         run: |
-          chmod +x scripts/testing/test-e2e.sh alldare
-          ./alldare test e2e
+          chmod +x scripts/testing/test-e2e.sh harborline
+          ./harborline test e2e
 
       - name: Upload Playwright Test Report
         uses: actions/upload-artifact@v4

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Stop Local Infrastructure (Simulated Cloud Layer)
+# Harborline Platform — Stop Local Infrastructure (Simulated Cloud Layer)
 # ==============================================================================
 
 set -Eeuo pipefail
@@ -12,7 +12,7 @@ if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
 else
   ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
 fi
-readonly INFRA_DIR="$ROOT_DIR/alldare-infrastructure/local-infrastructure"
+readonly INFRA_DIR="$ROOT_DIR/harborline-infrastructure/local-infrastructure"
 readonly COMPOSE_FILE="$INFRA_DIR/docker-compose.yml"
 
 # ------------------------------------------------------------------------------

@@ -49,10 +49,10 @@ flowchart TD
 ### Tier 1: Feature Flag Kill-Switch (RTO < 1 min)
 *When to use:* A newly enabled feature causes client errors or backend strain.
 * **Procedure:**
-  1. Access the Unleash Admin Control Plane (`http://alldare-unleash:4242` or via Tailscale admin proxy).
+  1. Access the Unleash Admin Control Plane (`http://harborline-unleash:4242` or via Tailscale admin proxy).
   2. Locate the active toggle (e.g., `feature.new_checkout_flow` or `feature.creator_analytics_v2`).
   3. Toggle the switch to **Disabled** in the Production environment.
-  4. Backend instances (`alldare-api` and microservices) pick up the toggle change within 5–10 seconds via SSE / polling.
+  4. Backend instances (`harborline-api` and microservices) pick up the toggle change within 5–10 seconds via SSE / polling.
   5. Angular clients adapt instantly via `@if (flags.isEnabled(...))`.
 * **Zero Downtime:** No container restarts, rebuilds, or redeployments needed.
 
@@ -67,16 +67,16 @@ flowchart TD
      ```
   2. Execute the rollback helper with the previous known-good commit SHA or image tag:
      ```bash
-     cd /opt/alldare/alldare-infrastructure/scripts
+     cd /opt/harborline/harborline-infrastructure/scripts
      ./rollback-service.sh <service_name> <previous_image_tag>
      ```
-     *Example (rolling back alldare-auth):*
+     *Example (rolling back harborline-auth):*
      ```bash
      ./rollback-service.sh auth sha-9864867
      ```
   3. Verify service health:
      ```bash
-     docker compose -f /opt/alldare/alldare-infrastructure/droplet-a-core/docker-compose.prod.yml ps <service_name>
+     docker compose -f /opt/harborline/harborline-infrastructure/droplet-a-core/docker-compose.prod.yml ps <service_name>
      curl -f http://127.0.0.1:80/health
      ```
 
@@ -104,21 +104,21 @@ flowchart TD
 *When to use:* Data corruption, accidental table deletion, or a destructive Flyway schema migration.
 
 #### Option A: DigitalOcean Managed PostgreSQL PITR (Recommended for Cloud)
-1. In the DigitalOcean Cloud Console, navigate to **Databases** $\rightarrow$ `alldare-postgres-prod`.
+1. In the DigitalOcean Cloud Console, navigate to **Databases** $\rightarrow$ `harborline-postgres-prod`.
 2. Click **Actions** $\rightarrow$ **Restore from backup**.
 3. Select **Point in Time** and specify the timestamp immediately preceding the incident (e.g. `14:32:00 UTC`).
-4. Enter the temporary restored cluster name (`alldare-postgres-pitr`).
+4. Enter the temporary restored cluster name (`harborline-postgres-pitr`).
 5. Once provisioned, point Droplet A's `.env.prod` connection string to the restored VPC endpoint.
 
 #### Option B: Fast Snapshot Restore via `restore-db.sh` (Staging / Local Drills)
-1. Locate the pre-migration snapshot created by [`backup-db.sh`](../../alldare-infrastructure/scripts/backup-db.sh):
+1. Locate the pre-migration snapshot created by [`backup-db.sh`](../../harborline-infrastructure/scripts/backup-db.sh):
    ```bash
-   ls -la /opt/alldare/alldare-infrastructure/backups/
+   ls -la /opt/harborline/harborline-infrastructure/backups/
    ```
 2. Execute the restore script:
    ```bash
-   cd /opt/alldare/alldare-infrastructure/scripts
-   ./restore-db.sh ../backups/backup_alldare_auth_20261018_120000.sql alldare_auth
+   cd /opt/harborline/harborline-infrastructure/scripts
+   ./restore-db.sh ../backups/backup_harborline_auth_20261018_120000.sql harborline_auth
    ```
    *The script automatically terminates client connections, recreates schemas, and verifies row counts.*
 
@@ -128,11 +128,11 @@ flowchart TD
 *When to use:* Catastrophic Droplet A hardware failure, hypervisor destruction, or host compromise.
 * **Procedure:**
   1. Refer to the [Master Production Cloud Provisioning Runbook](production_cloud_provisioning_runbook.md).
-  2. Spin up a replacement Droplet A (`s-4vcpu-8gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
+  2. Spin up a replacement Droplet A (`s-4vcpu-8gb`) in `nyc3` attached to `harborline-vpc-nyc3`.
   3. Run `sync-cloudflare-ufw.sh` to enforce edge shielding.
   4. Mount existing secrets, keys, and DigitalOcean Managed Postgres connection strings.
   5. Launch the compose stack (`docker compose -f docker-compose.prod.yml up -d`).
-  6. Update Cloudflare DNS `A` record to point `alldare.online` to the new Droplet IP.
+  6. Update Cloudflare DNS `A` record to point `harborline.social` to the new Droplet IP.
   7. Run [`scripts/smoke-test-phase0.sh`](../../scripts/smoke-test-phase0.sh) to certify operational recovery.
 
 ---
@@ -164,7 +164,7 @@ Therefore, **raw `DROP TABLE` or `DROP COLUMN` statements are strictly prohibite
 ### Automated Pre-Migration Deployment Snapshots
 Before any deployment that contains pending Flyway migrations is booted, an automated snapshot must be taken:
 ```bash
-/opt/alldare/alldare-infrastructure/scripts/backup-db.sh cluster
+/opt/harborline/harborline-infrastructure/scripts/backup-db.sh cluster
 ```
 If container health checks fail post-deployment, the database can be immediately recovered to the pre-deployment state.
 
@@ -172,7 +172,7 @@ If container health checks fail post-deployment, the database can be immediately
 If a catastrophic migration destroys or corrupts a specific table, performing a full database restore wipes out all concurrent live user activity (posts, payments, comments) across other tables.
 Instead, execute a **Selective Table Restore**:
 ```bash
-cd /opt/alldare/alldare-infrastructure/scripts
+cd /opt/harborline/harborline-infrastructure/scripts
 ./restore-table.sh ../backups/backup_cluster_20261018_120000.sql <table_name> <target_database>
 ```
 *The script provisions an isolated temporary recovery database, extracts only the specified table via `pg_dump`, streams it into the target database, validates row counts, and drops the temporary database.*

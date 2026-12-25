@@ -46,7 +46,7 @@ export default function (data) {
 export function handleSummary(data) {
   return {
     'stdout': textSummary(data, { indent: ' ', enableColors: true }),
-    'reports/k6-report.html': generateHtmlReport(data, 'Alldare Platform — RSS Syndication Load Test'),
+    'reports/k6-report.html': generateHtmlReport(data, 'Harborline Platform — RSS Syndication Load Test'),
     'reports/k6-metrics.json': JSON.stringify(data, null, 2),
   };
 }

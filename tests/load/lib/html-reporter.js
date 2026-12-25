@@ -3,7 +3,7 @@
  * Produces an air-gapped, zero-CDN HTML dashboard with metric charts and threshold tables.
  */
 
-export function generateHtmlReport(data, title = 'Alldare Platform — k6 Load Test Report') {
+export function generateHtmlReport(data, title = 'Harborline Platform — k6 Load Test Report') {
   const metrics = data.metrics;
   const timestamp = new Date().toISOString();
 
@@ -129,7 +129,7 @@ export function generateHtmlReport(data, title = 'Alldare Platform — k6 Load T
     </div>` : ''}
 
     <div class="footer">
-      Alldare Platform Performance Testing • Powered by Grafana k6 • Ephemeral DigitalOcean Staging
+      Harborline Platform Performance Testing • Powered by Grafana k6 • Ephemeral DigitalOcean Staging
     </div>
   </div>
 </body>

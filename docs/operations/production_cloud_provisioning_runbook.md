@@ -1,6 +1,6 @@
 # Master Production Cloud Provisioning & Deployment Runbook (Phase 0)
 
-This runbook provides the terminal execution instructions for deploying the Alldare Platform to **DigitalOcean** under the **Option C (Containerized Droplet + Managed DB + Spaces CDN)** architecture defined in the architectural plan [`production_cloud_provisioning_and_deployment_plan.md`](../infrastructure/production_cloud_provisioning_and_deployment_plan.md) and [`master_infrastructure_plan.md`](../infrastructure/master_infrastructure_plan.md).
+This runbook provides the terminal execution instructions for deploying the Harborline Platform to **DigitalOcean** under the **Option C (Containerized Droplet + Managed DB + Spaces CDN)** architecture defined in the architectural plan [`production_cloud_provisioning_and_deployment_plan.md`](../infrastructure/production_cloud_provisioning_and_deployment_plan.md) and [`master_infrastructure_plan.md`](../infrastructure/master_infrastructure_plan.md).
 
 For ephemeral staging operations, refer to the [`ephemeral_staging_runbook.md`](ephemeral_staging_runbook.md). For operational smoke testing and verification, refer to [`operational_verification_runbook.md`](operational_verification_runbook.md). For rollback and disaster recovery, refer to [`rollback_and_disaster_recovery_runbook.md`](rollback_and_disaster_recovery_runbook.md).
 
@@ -58,31 +58,31 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](../
 
 2. **Create Private VPC Network:**
    ```bash
-   doctl vpcs create --name alldare-vpc-nyc3 --region nyc3 --ip-range 10.106.0.0/16
+   doctl vpcs create --name harborline-vpc-nyc3 --region nyc3 --ip-range 10.106.0.0/16
    ```
 
 3. **Provision Managed PostgreSQL 16 Cluster:**
    - Version: PostgreSQL 16
-   - Size: `db-s-1vcpu-1gb` (or `db-s-1vcpu-2gb`) in `nyc3` attached to `alldare-vpc-nyc3`.
-   - Create logical databases: `alldare_auth`, `alldare_posts`, `alldare_profiles`, `alldare_comments`, `alldare_media`, `alldare_financial`, `alldare_podcasts`, `alldare_statistics`, `unleash`.
+   - Size: `db-s-1vcpu-1gb` (or `db-s-1vcpu-2gb`) in `nyc3` attached to `harborline-vpc-nyc3`.
+   - Create logical databases: `harborline_auth`, `harborline_posts`, `harborline_profiles`, `harborline_comments`, `harborline_media`, `harborline_financial`, `harborline_podcasts`, `harborline_statistics`, `unleash`.
    - Download the cluster CA certificate (`ca-certificate.crt`).
 
-4. **Provision Spaces Object Storage (`alldare-media-prod`):**
+4. **Provision Spaces Object Storage (`harborline-media-prod`):**
    - Create bucket in `nyc3` with Spaces CDN enabled.
-   - Execute [`alldare-infrastructure/scripts/configure-do-spaces.sh`](../../alldare-infrastructure/scripts/configure-do-spaces.sh) to apply default-private permissions, public `/public/*` access, and 1-day `temp/` lifecycle purging.
+   - Execute [`harborline-infrastructure/scripts/configure-do-spaces.sh`](../../harborline-infrastructure/scripts/configure-do-spaces.sh) to apply default-private permissions, public `/public/*` access, and 1-day `temp/` lifecycle purging.
 
 5. **Create Droplet A (Core Services):**
    - Image: Ubuntu 24.04 LTS x64
    - Size: `s-4vcpu-8gb` ($48/mo)
-   - Region: `nyc3` (attached to `alldare-vpc-nyc3`)
-   - Tags: `alldare-core`, `production`
+   - Region: `nyc3` (attached to `harborline-vpc-nyc3`)
+   - Tags: `harborline-core`, `production`
    - SSH Keys: Authorized administrator keys only.
 
 6. **Create Droplet B (Staff Operations Node):**
    - Image: Ubuntu 24.04 LTS x64
    - Size: `s-1vcpu-2gb` ($12/mo)
-   - Region: `nyc3` (attached to `alldare-vpc-nyc3`)
-   - Tags: `alldare-admin`, `production`, `admin`
+   - Region: `nyc3` (attached to `harborline-vpc-nyc3`)
+   - Tags: `harborline-admin`, `production`, `admin`
 
 ---
 
@@ -96,9 +96,9 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](../
 # Or manage individual records and SSL settings via dedicated Cloudflare CLI
 ./scripts/cloudflare.sh status
 ./scripts/cloudflare.sh set-record @ <DROPLET_A_IP>
-./scripts/cloudflare.sh set-record publisher alldare.online --type CNAME
-./scripts/cloudflare.sh set-record api alldare.online --type CNAME
-./scripts/cloudflare.sh set-record podcasts alldare.online --type CNAME
+./scripts/cloudflare.sh set-record publisher harborline.social --type CNAME
+./scripts/cloudflare.sh set-record api harborline.social --type CNAME
+./scripts/cloudflare.sh set-record podcasts harborline.social --type CNAME
 ./scripts/cloudflare.sh set-record cdn <SPACES_ENDPOINT> --type CNAME
 ./scripts/cloudflare.sh ssl strict
 ./scripts/cloudflare.sh ssl origin-pull on
@@ -106,16 +106,16 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](../
 
 #### Manual Execution Steps
 1. **Cloudflare DNS Configuration:**
-   - `A` record: `alldare.online` $\rightarrow$ Droplet A Public IP (Proxied ☁️) — *Serves "Coming Soon" landing page*.
-   - `CNAME`: `www.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *HTTP 301 Redirect to alldare.online*.
-   - `CNAME`: `publisher.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *Serves Creator Publishing Studio SPA*.
-   - `CNAME`: `api.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *Serves REST API Gateway / BFF*.
-   - `CNAME`: `podcasts.alldare.online` $\rightarrow$ `alldare.online` (Proxied ☁️) — *Serves Open RSS/Atom & Streaming Proxy*.
-   - `CNAME`: `cdn.alldare.online` $\rightarrow$ DO Spaces CDN endpoint (Proxied ☁️) — *Direct S3 Media Delivery*.
-   - `CNAME`: `media.alldare.online` $\rightarrow$ `cdn.alldare.online` (Proxied ☁️) — *Media CDN Alias*.
+   - `A` record: `harborline.social` $\rightarrow$ Droplet A Public IP (Proxied ☁️) — *Serves "Coming Soon" landing page*.
+   - `CNAME`: `www.harborline.social` $\rightarrow$ `harborline.social` (Proxied ☁️) — *HTTP 301 Redirect to harborline.social*.
+   - `CNAME`: `publisher.harborline.social` $\rightarrow$ `harborline.social` (Proxied ☁️) — *Serves Creator Publishing Studio SPA*.
+   - `CNAME`: `api.harborline.social` $\rightarrow$ `harborline.social` (Proxied ☁️) — *Serves REST API Gateway / BFF*.
+   - `CNAME`: `podcasts.harborline.social` $\rightarrow$ `harborline.social` (Proxied ☁️) — *Serves Open RSS/Atom & Streaming Proxy*.
+   - `CNAME`: `cdn.harborline.social` $\rightarrow$ DO Spaces CDN endpoint (Proxied ☁️) — *Direct S3 Media Delivery*.
+   - `CNAME`: `media.harborline.social` $\rightarrow$ `cdn.harborline.social` (Proxied ☁️) — *Media CDN Alias*.
 
 2. **Origin CA Certificate Generation:**
-   - Generate a 15-year Cloudflare Origin Certificate for `*.alldare.online` and `alldare.online`.
+   - Generate a 15-year Cloudflare Origin Certificate for `*.harborline.social` and `harborline.social`.
    - Save to `/app/certs/origin.crt` and `/app/certs/origin.key` on Droplet A.
 
 3. **SSL/TLS Mode:**
@@ -151,7 +151,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](../
      ```
 
 4. **Install Host Logrotate Policy:**
-   - Copy [`alldare-infrastructure/monitoring/logrotate/alldare-audit.conf`](../../alldare-infrastructure/monitoring/logrotate/alldare-audit.conf) to `/etc/logrotate.d/alldare-audit`.
+   - Copy [`harborline-infrastructure/monitoring/logrotate/harborline-audit.conf`](../../harborline-infrastructure/monitoring/logrotate/harborline-audit.conf) to `/etc/logrotate.d/harborline-audit`.
    - Verify 90-day archive retention is active.
 
 ---
@@ -165,14 +165,14 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](../
 
 #### Manual Execution Steps
 1. **Generate Production RSA JWT Signing Key Pair:**
-   - Run [`alldare-infrastructure/scripts/generate-prod-keys.sh`](../../alldare-infrastructure/scripts/generate-prod-keys.sh) to generate 4096-bit RSA keys (`private.pem`, `public.pem`).
+   - Run [`harborline-infrastructure/scripts/generate-prod-keys.sh`](../../harborline-infrastructure/scripts/generate-prod-keys.sh) to generate 4096-bit RSA keys (`private.pem`, `public.pem`).
    - Restrict file permissions: `chmod 400 private.pem`.
 
 2. **Prepare Production Environment File (`.env.production`):**
    - Populate database connection strings using Managed Postgres VPC private hostnames (`private-db-...`).
    - Configure live Stripe webhook secrets (`STRIPE_WEBHOOK_SECRET`) and API keys.
    - Configure live Twilio production credentials (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`) with spending limits.
-   - Configure internal secrets: `GATEWAY_INTERNAL_SECRET`, `ALLDARE_VAULT_SECRET`, `REDIS_PASSWORD`.
+   - Configure internal secrets: `GATEWAY_INTERNAL_SECRET`, `HARBORLINE_VAULT_SECRET`, `REDIS_PASSWORD`.
    - For Droplet B, prepare `.env.admin.production` with staff configuration.
 
 ---
@@ -192,24 +192,24 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](../
 1. **Execute Pre-Migration Cluster Snapshot:**
    - Before launching or updating containers that execute Flyway database migrations:
      ```bash
-     cd /opt/alldare/alldare-infrastructure/scripts
+     cd /opt/harborline/harborline-infrastructure/scripts
      ./backup-db.sh cluster
      ```
 
 2. **Deploy Production Compose Stack:**
    - For Phase 0 (Publisher Studio & Open RSS):
      ```bash
-     cd /opt/alldare/alldare-infrastructure/droplet-phase0
+     cd /opt/harborline/harborline-infrastructure/droplet-phase0
      docker compose -f docker-compose.prod.yml up -d
      ```
    - For Core Platform (Full timelines & fanout):
      ```bash
-     cd /opt/alldare/alldare-infrastructure/droplet-a-core
+     cd /opt/harborline/harborline-infrastructure/droplet-a-core
      docker compose -f docker-compose.prod.yml up -d
      ```
    - For Droplet B (Staff Operations Node):
      ```bash
-     cd /opt/alldare/alldare-infrastructure/droplet-b-admin
+     cd /opt/harborline/harborline-infrastructure/droplet-b-admin
      docker compose -f docker-compose.prod.yml up -d
      ```
 
@@ -231,7 +231,7 @@ The platform provides a unified CLI helper script, [`scripts/production.sh`](../
 
 #### Manual Execution Steps
 1. **Verify Ingress & SSL:**
-   - `curl -I https://alldare.online/health` $\rightarrow$ `HTTP/2 200`.
+   - `curl -I https://harborline.social/health` $\rightarrow$ `HTTP/2 200`.
    - Test non-Cloudflare direct IP bypass: `curl -I http://<DROPLET_IP>:80/` $\rightarrow$ Connection timeout / UFW dropped.
 
 2. **Execute Full Smoke Test Suite:**

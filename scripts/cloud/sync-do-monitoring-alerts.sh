@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — DigitalOcean Host Monitoring Alert Policy Synchronizer
+# Harborline Platform — DigitalOcean Host Monitoring Alert Policy Synchronizer
 # ==============================================================================
 # Idempotently ensures out-of-band DigitalOcean Cloud Alert Policies (powered by
-# do-agent / --enable-monitoring) exist for tagged Alldare Droplets so Host RAM,
+# do-agent / --enable-monitoring) exist for tagged Harborline Droplets so Host RAM,
 # Disk, and CPU paging continues even if Docker or Droplet B is unreachable.
 #
 # Usage:
@@ -69,7 +69,7 @@ ensure_policy() {
   local window="$4"
 
   if [[ "$DRY_RUN" == "true" ]]; then
-    echo "[DRY-RUN] doctl monitoring alert create --description \"${description}\" --type \"${metric_type}\" --compare GreaterThan --value ${threshold} --window ${window} --tags \"${TARGET_TAG}\" --emails \"${ALERT_EMAIL:-ops@alldare.online}\" --enabled"
+    echo "[DRY-RUN] doctl monitoring alert create --description \"${description}\" --type \"${metric_type}\" --compare GreaterThan --value ${threshold} --window ${window} --tags \"${TARGET_TAG}\" --emails \"${ALERT_EMAIL:-ops@harborline.social}\" --enabled"
     return 0
   fi
 
@@ -103,6 +103,6 @@ ensure_policy() {
   echo "[CREATED] Alert policy provisioned: ${description} (${metric_type} > ${threshold}% for ${window}, tag=${TARGET_TAG})"
 }
 
-ensure_policy "Alldare [${TARGET_TAG}] Host Memory > 85%" "v1/insights/droplet/memory_utilization_percent" 85 "5m"
-ensure_policy "Alldare [${TARGET_TAG}] Host Disk > 85%" "v1/insights/droplet/disk_utilization_percent" 85 "10m"
-ensure_policy "Alldare [${TARGET_TAG}] Host CPU > 90%" "v1/insights/droplet/cpu" 90 "5m"
+ensure_policy "Harborline [${TARGET_TAG}] Host Memory > 85%" "v1/insights/droplet/memory_utilization_percent" 85 "5m"
+ensure_policy "Harborline [${TARGET_TAG}] Host Disk > 85%" "v1/insights/droplet/disk_utilization_percent" 85 "10m"
+ensure_policy "Harborline [${TARGET_TAG}] Host CPU > 90%" "v1/insights/droplet/cpu" 90 "5m"

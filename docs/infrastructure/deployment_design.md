@@ -1,13 +1,13 @@
 # Master Deployment & CI/CD Strategy — Design Document
 
 > [!NOTE]
-> This is the **unified master deployment and CI/CD architectural design document** for the Alldare Platform. It captures the backend cloud infrastructure strategy on DigitalOcean, containerized backing stores (PostgreSQL, Apache Kvrocks, Valkey 8.0, ClickHouse, Spaces CDN), environment security, and the GitHub Actions automated build, signing, and release pipelines for both Android and iOS mobile applications.
+> This is the **unified master deployment and CI/CD architectural design document** for the Harborline Platform. It captures the backend cloud infrastructure strategy on DigitalOcean, containerized backing stores (PostgreSQL, Apache Kvrocks, Valkey 8.0, ClickHouse, Spaces CDN), environment security, and the GitHub Actions automated build, signing, and release pipelines for both Android and iOS mobile applications.
 
 ---
 
 ## 1. Executive Summary & End-to-End System Topology
 
-The Alldare platform is decoupled into specialized microservices, web gateway, and multiplatform mobile clients:
+The Harborline platform is decoupled into specialized microservices, web gateway, and multiplatform mobile clients:
 
 ```mermaid
 flowchart TB
@@ -24,14 +24,14 @@ flowchart TB
     end
 
     subgraph "Backend Microservices Mesh (DigitalOcean Droplet / DOKS)"
-        ING --> AUTH["alldare-auth (9000)"]
-        ING --> POSTS["alldare-posts (8090)"]
-        ING --> FEEDS["alldare-feeds (8082)"]
-        ING --> PROF["alldare-profiles (8083)"]
-        ING --> COMM["alldare-comments (8086)"]
-        ING --> MEDIA["alldare-media (8081)"]
-        ING --> NOTIF["alldare-notifications (8088)"]
-        ING --> STATS["alldare-statistics (8084)"]
+        ING --> AUTH["harborline-auth (9000)"]
+        ING --> POSTS["harborline-posts (8090)"]
+        ING --> FEEDS["harborline-feeds (8082)"]
+        ING --> PROF["harborline-profiles (8083)"]
+        ING --> COMM["harborline-comments (8086)"]
+        ING --> MEDIA["harborline-media (8081)"]
+        ING --> NOTIF["harborline-notifications (8088)"]
+        ING --> STATS["harborline-statistics (8084)"]
     end
 
     subgraph "Data & Analytics Backing Stores"
@@ -62,20 +62,20 @@ flowchart TB
 ### 2.1.1 Evolutionary Scaling Path: Compose $\rightarrow$ Docker Swarm $\rightarrow$ Kubernetes
 To prevent premature orchestration complexity while ensuring a seamless, uninterrupted growth trajectory:
 1. **Phase 1 (Active Launch): Single-Node Docker Compose (Option C):** Delivers the fastest path to production, lowest operating cost ($68–$80/mo), and 1:1 parity with local development environments.
-2. **Phase 2 (Growth & High Availability): Multi-Node Docker Swarm (Option D):** Unlocks zero-downtime rolling deployments (`order: start-first`), node failover, and routing mesh load balancing across 2–3 Droplets in `alldare-vpc-nyc3` without rewriting Dockerfiles or paying the 2GB/node Kubernetes memory tax.
+2. **Phase 2 (Growth & High Availability): Multi-Node Docker Swarm (Option D):** Unlocks zero-downtime rolling deployments (`order: start-first`), node failover, and routing mesh load balancing across 2–3 Droplets in `harborline-vpc-nyc3` without rewriting Dockerfiles or paying the 2GB/node Kubernetes memory tax.
 3. **Phase 3+ (Hyper-Scale): DigitalOcean Kubernetes (Option B):** Adopted when traffic and organizational scale warrant dynamic Horizontal Pod Autoscaling (HPA) and multi-region clusters.
 
 > [!TIP]
-> **Ephemeral Staging Environment (Snapshot & Destroy):** Staging runs on an on-demand Droplet provisioned from an immutable golden snapshot (`alldare-staging-golden-vX`) and destroyed immediately after pre-release verification. This preserves 1:1 production parity while dropping staging compute costs from $48.00/mo to **~$0.60–$1.20/mo** in snapshot storage. See the [Ephemeral Staging Environment Runbook](../operations/ephemeral_staging_runbook.md).
+> **Ephemeral Staging Environment (Snapshot & Destroy):** Staging runs on an on-demand Droplet provisioned from an immutable golden snapshot (`harborline-staging-golden-vX`) and destroyed immediately after pre-release verification. This preserves 1:1 production parity while dropping staging compute costs from $48.00/mo to **~$0.60–$1.20/mo** in snapshot storage. See the [Ephemeral Staging Environment Runbook](../operations/ephemeral_staging_runbook.md).
 
 ---
 
 ### 2.2 Backing Store Architecture
 
 #### 1. PostgreSQL 16 (Transactional Relational Data)
-- **Target Services:** `alldare-auth`, `alldare-posts`, `alldare-profiles`, `alldare-feeds`, `alldare-comments`.
-- **Hosting:** DigitalOcean Managed Database for PostgreSQL 16 (`alldare-db`).
-- **Initialization:** Automated schema provisioning script (`docker/configs/postgres-init.sql`) runs at database cluster creation to set up isolated tenant databases (`alldare_auth`, `alldare_posts`, etc.).
+- **Target Services:** `harborline-auth`, `harborline-posts`, `harborline-profiles`, `harborline-feeds`, `harborline-comments`.
+- **Hosting:** DigitalOcean Managed Database for PostgreSQL 16 (`harborline-db`).
+- **Initialization:** Automated schema provisioning script (`docker/configs/postgres-init.sql`) runs at database cluster creation to set up isolated tenant databases (`harborline_auth`, `harborline_posts`, etc.).
 - **Security:** Requires TLS (`?sslmode=require` appended to Java JDBC connection strings).
 
 #### 2. Apache Kvrocks & Valkey 8.0 (Event Stream Broker & Cache)
@@ -84,14 +84,14 @@ To prevent premature orchestration complexity while ensuring a seamless, uninter
 - **Policy:** Memory caching enforced via `allkeys-lru` in Valkey; persistent RocksDB storage in Kvrocks prevents event loss without RAM blowup.
 
 #### 3. ClickHouse v24+ (Analytical Ingestion Engine)
-- **Target Services:** `alldare-statistics`.
+- **Target Services:** `harborline-statistics`.
 - **Hosting:** Containerized ClickHouse Server (`clickhouse/clickhouse-server:latest-alpine`) attached to DO Block Storage volume (`/var/lib/clickhouse`).
 - **Network Configuration:** Configured with `CLICKHOUSE_LISTEN_HOST: "0.0.0.0"` and healthcheck `http://127.0.0.1:8123/ping` to prevent IPv6 binding issues on host Linux kernels.
 
 #### 4. DigitalOcean Spaces (S3) & CDN Asset Delivery
-- **Target Service:** `alldare-media`.
+- **Target Service:** `harborline-media`.
 - **Storage Policy:**
-  - `public/{authorId}/{uuid}{ext}` → Accessible publicly via DigitalOcean CDN URL (`https://alldare-media.nyc3.cdn.digitaloceanspaces.com/...`).
+  - `public/{authorId}/{uuid}{ext}` → Accessible publicly via DigitalOcean CDN URL (`https://harborline-media.nyc3.cdn.digitaloceanspaces.com/...`).
   - `private/{authorId}/{uuid}{ext}` → CDN public access blocked; accessible strictly via S3 Pre-signed URLs generated dynamically by `StorageService`.
 
 ---
@@ -102,28 +102,28 @@ Secrets are injected dynamically into container runtime environments via GitHub 
 
 ```env
 # Database Credentials
-POSTGRES_HOST=alldare-db-do-user-12345.b.db.ondigitalocean.com
+POSTGRES_HOST=harborline-db-do-user-12345.b.db.ondigitalocean.com
 POSTGRES_PORT=25060
-POSTGRES_USER=alldare_admin
+POSTGRES_USER=harborline_admin
 POSTGRES_PASSWORD=SECURE_POSTGRES_PASSWORD
 POSTGRES_SSL_MODE=require
 
 # Messaging & Cache (Kvrocks / Valkey)
-VALKEY_MESSAGING_HOST=alldare-messaging
+VALKEY_MESSAGING_HOST=harborline-messaging
 VALKEY_MESSAGING_PORT=6379
-VALKEY_CACHE_HOST=alldare-cache
+VALKEY_CACHE_HOST=harborline-cache
 VALKEY_CACHE_PORT=6379
 
 # ClickHouse
-CLICKHOUSE_HOST=alldare-clickhouse
+CLICKHOUSE_HOST=harborline-clickhouse
 CLICKHOUSE_PORT=8123
-CLICKHOUSE_USER=alldare_admin
+CLICKHOUSE_USER=harborline_admin
 CLICKHOUSE_PASSWORD=SECURE_CLICKHOUSE_PASSWORD
 
 # Object Storage & CDN
 DO_SPACES_ACCESS_KEY=DO00EXAMPLEKEY
 DO_SPACES_SECRET_KEY=SECURE_DO_SPACES_SECRET
-DO_SPACES_BUCKET=alldare-media
+DO_SPACES_BUCKET=harborline-media
 DO_SPACES_REGION=nyc3
 
 # Auth RSA Keys
@@ -133,11 +133,11 @@ JWT_PUBLIC_KEY_PATH=/app/keys/public.pem
 
 ---
 
-## 3. Mobile CI/CD & Release Strategy (`alldare-mobile`)
+## 3. Mobile CI/CD & Release Strategy (`harborline-mobile`)
 
 ### 3.1 Dual Platform Runner Strategy
 
-The `alldare-mobile` workspace is a Kotlin Multiplatform (KMP) project consisting of a shared logic core (`:shared`) and two native UI clients (`:androidApp` and `iosApp`).
+The `harborline-mobile` workspace is a Kotlin Multiplatform (KMP) project consisting of a shared logic core (`:shared`) and two native UI clients (`:androidApp` and `iosApp`).
 
 | Target Platform | GitHub Runner OS | Required Environment | Build Output | Primary Distribution Target |
 | :--- | :--- | :--- | :--- | :--- |
@@ -222,7 +222,7 @@ flowchart TD
 
 ### 4.1 Branching Strategy: Trunk-Based Development (TBD)
 
-All Alldare repositories (backend microservices, frontend SPAs, mobile applications, and infrastructure configurations) are developed strictly under **Trunk-Based Development (TBD)**:
+All Harborline repositories (backend microservices, frontend SPAs, mobile applications, and infrastructure configurations) are developed strictly under **Trunk-Based Development (TBD)**:
 
 1. **Single Authoritative Trunk (`master`):**
    * The `master` branch is the continuous source of truth and is maintained in an always-releasable state.
@@ -253,15 +253,15 @@ Under Trunk-Based Development, code is deployed continuously to staging and prod
 
 * **Dark Merges:** Incomplete, canary, or experimental features are merged into `master` and deployed to Droplets behind feature flags.
 * **Control Plane Integration:** Using the [Unleash Feature Flag & Experimentation Engine](../architecture/feature_flag_experimentation_design.md), platform engineers toggle features, adjust percentage rollout sliders (0–100%), and restrict subscription tiers without cutting release branches or executing emergency redeployments.
-* **Emergency Kill Switches:** Any regression or incident can be neutralized immediately by flipping the toggle in Unleash, propagating to microservices via in-memory polling and SSE events from `alldare-notifications`.
+* **Emergency Kill Switches:** Any regression or incident can be neutralized immediately by flipping the toggle in Unleash, propagating to microservices via in-memory polling and SSE events from `harborline-notifications`.
 
 ### 4.3 Automated Quality & Verification Gates
 
 To ensure `master` remains stable and releasable at all times, every commit and pull request must clear automated quality gates prior to merge or deployment:
 
-1. **Coverage Threshold ($\ge 80\%$ JaCoCo):** `mvn verify` in `alldare-parent-stateless` verifies code coverage across all active backend services (e.g. `alldare-podcasts` at 87%, `alldare-statistics` at 95%).
+1. **Coverage Threshold ($\ge 80\%$ JaCoCo):** `mvn verify` in `harborline-parent` verifies code coverage across all active backend services (e.g. `harborline-podcasts` at 87%, `harborline-statistics` at 95%).
 2. **Datastore Integration Testing:** Testcontainers spinning up real PostgreSQL and Valkey instances validate transactional flows and transactional outbox claims (`SELECT FOR UPDATE SKIP LOCKED`).
-3. **Contract Verification:** OpenAPI specifications ([`alldare-mobile/api-contract.yaml`](../../alldare-mobile/api-contract.yaml)) validate API backward compatibility.
+3. **Contract Verification:** OpenAPI specifications ([`harborline-mobile/api-contract.yaml`](../../harborline-mobile/api-contract.yaml)) validate API backward compatibility.
 4. **Environment Manifest Validation:** Docker Compose profiles (`local`, `staging`, `prod`) are verified via `docker compose config` across `droplet-a-core` and `droplet-b-admin`.
 
 ### 4.4 Automated DAST Security Gate with OWASP ZAP (Active CI/CD Gate)
@@ -270,14 +270,14 @@ To ensure continuous security posture and enforce zero-trust network boundaries 
 
 #### Objectives & Security Audit Scope
 1. **OpenResty Ingress & TLS Verification:** Audit edge proxy TLS configurations, CORS preflight boundaries, security response headers (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`), and cookie flags (`Secure`, `HttpOnly`, `SameSite`).
-2. **Contract-Driven API Fuzzing:** Ingest the OpenAPI contract ([`alldare-mobile/api-contract.yaml`](../../alldare-mobile/api-contract.yaml)) into ZAP's API scanner (`zap-api-scan.py`) to systematically test route security with and without Bearer JWT tokens.
+2. **Contract-Driven API Fuzzing:** Ingest the OpenAPI contract ([`harborline-mobile/api-contract.yaml`](../../harborline-mobile/api-contract.yaml)) into ZAP's API scanner (`zap-api-scan.py`) to systematically test route security with and without Bearer JWT tokens.
 3. **Broken Access Control & IDOR Detection:** Verify that creator-scoped routes (e.g. `/api/v1/statistics/podcasts/{showId}/overview`, `/api/v1/podcasts/shows`) strictly reject unauthorized access attempts or IDOR parameter tampering.
 4. **Information Disclosure Prevention:** Validate that backend 500 exceptions, bad SQL queries, or internal gRPC failures never leak raw Java stack traces, database schema details, or connection strings to clients.
 5. **Automated CI/CD Quality Gate:** Automatically block builds and pull requests if **High** or **Medium** severity alerts (e.g. SQLi, auth bypass, IDOR, SSRF) are discovered.
 
 #### Execution Architecture & Test Sequence
 ```
-1. Boot Local / CI Stack       → docker compose -f alldare-infrastructure/droplet-phase0/docker-compose.local.yml up -d
+1. Boot Local / CI Stack       → docker compose -f harborline-infrastructure/droplet-phase0/docker-compose.local.yml up -d
 2. Warmup & Seed State          → ./scripts/smoke-test-phase0.sh (verifies 57 smoke checks)
 3. Acquire Test JWT Token       → OIDC Authorization Code flow via /oauth2/authorization/google (legacy /api/v1/auth/login removed in Option B)
 4. Execute ZAP DAST Container   → docker run ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py
@@ -295,7 +295,7 @@ To ensure continuous security posture and enforce zero-trust network boundaries 
 
 | Phase | Milestone | Scope & Deliverables | Est. Cost |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | **Cloud Provisioning** | Create DO Account, provision DO Spaces bucket (`alldare-media`) + CDN, provision DO Managed Postgres 16 cluster. | ~$20 / mo |
+| **Phase 1** | **Cloud Provisioning** | Create DO Account, provision DO Spaces bucket (`harborline-media`) + CDN, provision DO Managed Postgres 16 cluster. | ~$20 / mo |
 | **Phase 2** | **Backend Staging (Option C)** | Provision initial 8 GB Droplet, deploy Docker Compose stack (Apache Kvrocks, Valkey 8.0, ClickHouse, microservices, Nginx Ingress). | ~$68 / mo |
 | **Phase 3** | **Mobile Signing Setup** | Register Apple Developer ($99/yr) & Google Play ($25 one-time) accounts; generate keystores, `.p12` certs, and populate GitHub Secrets. | — |
 | **Phase 4** | **CI/CD & Security Automation** | Commit `.github/workflows/backend-deploy.yml`, `android-build.yml`, `ios-build.yml`, and `security-scan.yml` (OWASP ZAP DAST scan). Verify automated TestFlight, Play Store, Droplet deploys, and security gating. | — |
@@ -303,7 +303,7 @@ To ensure continuous security posture and enforce zero-trust network boundaries 
 
 ---
 
-## 6. Financial Estimation: Operating Costs for Alldare
+## 6. Financial Estimation: Operating Costs for Harborline
 
 ### 6.1 True One-Time Setup Costs (Paid Once Ever)
 
@@ -323,7 +323,7 @@ These are required administrative and developer program fees paid once per year:
 | Item | Description | Frequency | Cost |
 | :--- | :--- | :--- | :--- |
 | **Apple Developer Program** | iOS App Store distribution, TestFlight, & signing certificates. | Annual | **$99.00 / year** |
-| **Domain Name Registration (`alldare.online` / `.com`)** | Core domain registration and DNS record management. | Annual | **~$12.00 / year** |
+| **Domain Name Registration (`harborline.social` / `.com`)** | Core domain registration and DNS record management. | Annual | **~$12.00 / year** |
 | **TLS / SSL Edge Certificates** | Automated Let's Encrypt / Cert-Manager TLS certificates. | Automated | **$0.00** (Free) |
 | **Total Yearly Non-Infra Recurring Fees** | — | Annual | **~$111.00 / year** |
 
@@ -388,7 +388,7 @@ Below are the total calculated operating budgets for a complete 12-month operati
 These costs scale directly with user growth and active engagement:
 
 - **SMS OTP Registrations (Twilio / TeleSign):** ~$0.0079 per SMS verification (~$7.90 per 1,000 mobile number registrations).
-- **Payment Processing (Stripe for Alldare+ Subscriptions):** 2.9% + $0.30 per transaction (deducted automatically from subscription revenue).
+- **Payment Processing (Stripe for Harborline+ Subscriptions):** 2.9% + $0.30 per transaction (deducted automatically from subscription revenue).
 - **Ad Platform Infrastructure (AdButler / Ad Server SaaS):** Usage-based platform fee offset directly by ad revenue generated from free tier users.
 
 ---

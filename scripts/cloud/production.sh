@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Production Cloud Lifecycle Manager
+# Harborline Platform — Production Cloud Lifecycle Manager
 # ==============================================================================
 # Automates the Production Cloud Provisioning, Deployment, and Operations
 # defined in:
@@ -73,20 +73,20 @@ fi
 
 # Environment Defaults (overridable)
 DO_REGION="${DO_REGION:-nyc3}"
-DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
+DO_VPC_NAME="${DO_VPC_NAME:-harborline-vpc-nyc3}"
 DO_VPC_IP_RANGE="${DO_VPC_IP_RANGE:-10.106.0.0/16}"
-DROPLET_A_NAME="${DROPLET_A_NAME:-alldare-core-prod}"
-DROPLET_A_TAG="${DROPLET_A_TAG:-alldare-core}"
+DROPLET_A_NAME="${DROPLET_A_NAME:-harborline-core-prod}"
+DROPLET_A_TAG="${DROPLET_A_TAG:-harborline-core}"
 DROPLET_A_SIZE="${DROPLET_A_SIZE:-s-4vcpu-8gb}"
-DROPLET_B_NAME="${DROPLET_B_NAME:-alldare-admin-prod}"
-DROPLET_B_TAG="${DROPLET_B_TAG:-alldare-admin}"
+DROPLET_B_NAME="${DROPLET_B_NAME:-harborline-admin-prod}"
+DROPLET_B_TAG="${DROPLET_B_TAG:-harborline-admin}"
 DROPLET_B_SIZE="${DROPLET_B_SIZE:-s-2vcpu-4gb}"
-SPACES_BUCKET="${SPACES_BUCKET:-alldare-media-prod}"
-PRIMARY_DOMAIN="${PRIMARY_DOMAIN:-alldare.online}"
-API_DOMAIN="${API_DOMAIN:-api.alldare.online}"
-PUBLISHER_DOMAIN="${PUBLISHER_DOMAIN:-publisher.alldare.online}"
-PODCASTS_DOMAIN="${PODCASTS_DOMAIN:-podcasts.alldare.online}"
-CDN_DOMAIN="${CDN_DOMAIN:-cdn.alldare.online}"
+SPACES_BUCKET="${SPACES_BUCKET:-harborline-media-prod}"
+PRIMARY_DOMAIN="${PRIMARY_DOMAIN:-harborline.social}"
+API_DOMAIN="${API_DOMAIN:-api.harborline.social}"
+PUBLISHER_DOMAIN="${PUBLISHER_DOMAIN:-publisher.harborline.social}"
+PODCASTS_DOMAIN="${PODCASTS_DOMAIN:-podcasts.harborline.social}"
+CDN_DOMAIN="${CDN_DOMAIN:-cdn.harborline.social}"
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
 CLOUDFLARE_ZONE_ID="${CLOUDFLARE_ZONE_ID:-}"
 SSH_USER="${SSH_USER:-root}"
@@ -206,7 +206,7 @@ get_droplet_info() {
 
 get_vpc_uuid() {
   if [[ "$DRY_RUN" == "true" ]]; then
-    echo "mock-vpc-uuid-alldare-vpc-nyc3"
+    echo "mock-vpc-uuid-harborline-vpc-nyc3"
     return 0
   fi
   doctl vpcs list --format ID,Name --no-header 2>/dev/null | awk -v vpc="$DO_VPC_NAME" '$2 == vpc {print $1}' | head -n 1 || true
@@ -221,15 +221,15 @@ get_ssh_key_ids() {
 }
 
 readonly PGBOUNCER_POOL_SPECS=(
-  "auth-pool:alldare_auth:3"
-  "posts-pool:alldare_posts:3"
-  "feeds-pool:alldare_feeds:3"
-  "podcasts-pool:alldare_podcasts:3"
-  "profiles-pool:alldare_profiles:1"
-  "comments-pool:alldare_comments:1"
-  "media-pool:alldare_media:1"
-  "financial-pool:alldare_financial:1"
-  "admin-pool:alldare_admin:1"
+  "auth-pool:harborline_auth:3"
+  "posts-pool:harborline_posts:3"
+  "feeds-pool:harborline_feeds:3"
+  "podcasts-pool:harborline_podcasts:3"
+  "profiles-pool:harborline_profiles:1"
+  "comments-pool:harborline_comments:1"
+  "media-pool:harborline_media:1"
+  "financial-pool:harborline_financial:1"
+  "admin-pool:harborline_admin:1"
   "unleash-pool:unleash:1"
 )
 
@@ -280,7 +280,7 @@ provision_phase_1() {
     log_info "Creating Private VPC '${DO_VPC_NAME}' (${DO_VPC_IP_RANGE}) in ${DO_REGION}..."
     if [[ "$DRY_RUN" == "true" ]]; then
       log_cmd "doctl vpcs create --name ${DO_VPC_NAME} --region ${DO_REGION} --ip-range ${DO_VPC_IP_RANGE}"
-      vpc_id="mock-vpc-uuid-alldare-vpc-nyc3"
+      vpc_id="mock-vpc-uuid-harborline-vpc-nyc3"
     else
       vpc_id=$(doctl vpcs create --name "$DO_VPC_NAME" --region "$DO_REGION" --ip-range "$DO_VPC_IP_RANGE" --format ID --no-header)
       log_success "VPC created with ID: ${vpc_id}"
@@ -292,15 +292,15 @@ provision_phase_1() {
   # 2. Managed PostgreSQL 16 + Weighted PgBouncer Transaction Pools
   log_info "Checking Managed PostgreSQL 16 Cluster..."
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl databases create alldare-postgres-prod --engine pg --version 16 --region ${DO_REGION} --size db-s-1vcpu-1gb"
-    log_cmd "doctl databases db create <cluster_id> alldare_auth alldare_posts alldare_feeds alldare_profiles alldare_comments alldare_media alldare_financial alldare_podcasts alldare_admin unleash"
+    log_cmd "doctl databases create harborline-postgres-prod --engine pg --version 16 --region ${DO_REGION} --size db-s-1vcpu-1gb"
+    log_cmd "doctl databases db create <cluster_id> harborline_auth harborline_posts harborline_feeds harborline_profiles harborline_comments harborline_media harborline_financial harborline_podcasts harborline_admin unleash"
     ensure_pgbouncer_pools "<cluster_id>"
   else
     local db_id
-    db_id=$(doctl databases list --format ID,Name --no-header 2>/dev/null | awk '$2 ~ /alldare-postgres/ {print $1}' | head -n 1 || true)
+    db_id=$(doctl databases list --format ID,Name --no-header 2>/dev/null | awk '$2 ~ /harborline-postgres/ {print $1}' | head -n 1 || true)
     if [[ -z "$db_id" ]]; then
       log_info "Creating Managed PostgreSQL 16 cluster in ${DO_REGION} attached to VPC..."
-      db_id=$(doctl databases create alldare-postgres-prod --engine pg --version 16 --region "$DO_REGION" --size db-s-1vcpu-1gb --num-nodes 1 --format ID --no-header)
+      db_id=$(doctl databases create harborline-postgres-prod --engine pg --version 16 --region "$DO_REGION" --size db-s-1vcpu-1gb --num-nodes 1 --format ID --no-header)
       log_success "Database cluster created (ID: ${db_id}). Waiting for provisioning..."
     else
       log_info "Managed PostgreSQL 16 cluster already exists (ID: ${db_id})."
@@ -310,12 +310,12 @@ provision_phase_1() {
 
   # 3. DO Spaces Bucket
   log_info "Checking DO Spaces S3 Bucket '${SPACES_BUCKET}'..."
-  if [[ -x "${ROOT_DIR}/alldare-infrastructure/scripts/configure-do-spaces.sh" ]]; then
+  if [[ -x "${ROOT_DIR}/harborline-infrastructure/scripts/configure-do-spaces.sh" ]]; then
     log_info "Applying Spaces bucket policy, CORS, and lifecycle rules..."
     if [[ "$DRY_RUN" == "true" ]]; then
-      log_cmd "${ROOT_DIR}/alldare-infrastructure/scripts/configure-do-spaces.sh --dry-run"
+      log_cmd "${ROOT_DIR}/harborline-infrastructure/scripts/configure-do-spaces.sh --dry-run"
     else
-      "${ROOT_DIR}/alldare-infrastructure/scripts/configure-do-spaces.sh" || log_warn "Spaces script completed with warnings."
+      "${ROOT_DIR}/harborline-infrastructure/scripts/configure-do-spaces.sh" || log_warn "Spaces script completed with warnings."
     fi
   fi
 
@@ -329,9 +329,9 @@ provision_phase_1() {
   if [[ -z "$droplet_a_ip" ]]; then
     log_info "Creating Droplet A (${DROPLET_A_NAME}, ${DROPLET_A_SIZE})..."
     if [[ "$DRY_RUN" == "true" ]]; then
-      log_cmd "doctl compute droplet create ${DROPLET_A_NAME} --image ubuntu-24-04-x64 --size ${DROPLET_A_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${DROPLET_A_TAG},alldare,production --wait"
+      log_cmd "doctl compute droplet create ${DROPLET_A_NAME} --image ubuntu-24-04-x64 --size ${DROPLET_A_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${DROPLET_A_TAG},harborline,production --wait"
     else
-      local args=(compute droplet create "$DROPLET_A_NAME" --image ubuntu-24-04-x64 --size "$DROPLET_A_SIZE" --region "$DO_REGION" --vpc-uuid "$vpc_id" --enable-monitoring --tag-names "${DROPLET_A_TAG},alldare,production" --wait --format PublicIPv4 --no-header)
+      local args=(compute droplet create "$DROPLET_A_NAME" --image ubuntu-24-04-x64 --size "$DROPLET_A_SIZE" --region "$DO_REGION" --vpc-uuid "$vpc_id" --enable-monitoring --tag-names "${DROPLET_A_TAG},harborline,production" --wait --format PublicIPv4 --no-header)
       [[ -n "$ssh_keys" ]] && args+=(--ssh-keys "$ssh_keys")
       droplet_a_ip=$(doctl "${args[@]}")
       log_success "Droplet A provisioned with IP: ${droplet_a_ip}"
@@ -346,9 +346,9 @@ provision_phase_1() {
   if [[ -z "$droplet_b_ip" ]]; then
     log_info "Creating Droplet B (${DROPLET_B_NAME}, ${DROPLET_B_SIZE})..."
     if [[ "$DRY_RUN" == "true" ]]; then
-      log_cmd "doctl compute droplet create ${DROPLET_B_NAME} --image ubuntu-24-04-x64 --size ${DROPLET_B_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${DROPLET_B_TAG},alldare,production,admin --wait"
+      log_cmd "doctl compute droplet create ${DROPLET_B_NAME} --image ubuntu-24-04-x64 --size ${DROPLET_B_SIZE} --region ${DO_REGION} --vpc-uuid ${vpc_id} --enable-monitoring --tag-names ${DROPLET_B_TAG},harborline,production,admin --wait"
     else
-      local args_b=(compute droplet create "$DROPLET_B_NAME" --image ubuntu-24-04-x64 --size "$DROPLET_B_SIZE" --region "$DO_REGION" --vpc-uuid "$vpc_id" --enable-monitoring --tag-names "${DROPLET_B_TAG},alldare,production,admin" --wait --format PublicIPv4 --no-header)
+      local args_b=(compute droplet create "$DROPLET_B_NAME" --image ubuntu-24-04-x64 --size "$DROPLET_B_SIZE" --region "$DO_REGION" --vpc-uuid "$vpc_id" --enable-monitoring --tag-names "${DROPLET_B_TAG},harborline,production,admin" --wait --format PublicIPv4 --no-header)
       [[ -n "$ssh_keys" ]] && args_b+=(--ssh-keys "$ssh_keys")
       droplet_b_ip=$(doctl "${args_b[@]}")
       log_success "Droplet B provisioned with IP: ${droplet_b_ip}"
@@ -431,7 +431,7 @@ provision_phase_3() {
 
   log_info "2. Enforcing DO Cloud Firewall on Droplet B (${droplet_b_ip}) [DROP 0.0.0.0/0]..."
   if [[ "$DRY_RUN" == "true" ]]; then
-    log_cmd "doctl compute firewall create --name alldare-admin-fw --inbound-rules '' --outbound-rules 'protocol:tcp,ports:all,address:0.0.0.0/0 protocol:udp,ports:all,address:0.0.0.0/0' --droplet-ids <droplet_b_id>"
+    log_cmd "doctl compute firewall create --name harborline-admin-fw --inbound-rules '' --outbound-rules 'protocol:tcp,ports:all,address:0.0.0.0/0 protocol:udp,ports:all,address:0.0.0.0/0' --droplet-ids <droplet_b_id>"
   else
     local droplet_b_id fw_id
     droplet_b_id=$(doctl compute droplet list --tag-name "$DROPLET_B_TAG" --format ID --no-header 2>/dev/null | head -n 1 || true)
@@ -441,17 +441,17 @@ provision_phase_3() {
     if [[ -z "$droplet_b_id" ]]; then
       log_warn "Could not resolve Droplet B ID for IP ${droplet_b_ip}; skipping DO Cloud Firewall attachment."
     else
-      fw_id=$(doctl compute firewall list --format ID,Name --no-header 2>/dev/null | awk '$2 == "alldare-admin-fw" {print $1}' | head -n 1 || true)
+      fw_id=$(doctl compute firewall list --format ID,Name --no-header 2>/dev/null | awk '$2 == "harborline-admin-fw" {print $1}' | head -n 1 || true)
       if [[ -z "$fw_id" ]]; then
         doctl compute firewall create \
-          --name alldare-admin-fw \
+          --name harborline-admin-fw \
           --inbound-rules "" \
           --outbound-rules "protocol:tcp,ports:all,address:0.0.0.0/0 protocol:udp,ports:all,address:0.0.0.0/0" \
           --droplet-ids "$droplet_b_id" >/dev/null
-        log_success "Created DO Cloud Firewall 'alldare-admin-fw' on Droplet B (ID: ${droplet_b_id})."
+        log_success "Created DO Cloud Firewall 'harborline-admin-fw' on Droplet B (ID: ${droplet_b_id})."
       else
         doctl compute firewall add-droplets "$fw_id" --droplet-ids "$droplet_b_id" >/dev/null 2>&1 || true
-        log_success "Attached DO Cloud Firewall 'alldare-admin-fw' (${fw_id}) to Droplet B (ID: ${droplet_b_id})."
+        log_success "Attached DO Cloud Firewall 'harborline-admin-fw' (${fw_id}) to Droplet B (ID: ${droplet_b_id})."
       fi
     fi
   fi
@@ -460,11 +460,11 @@ provision_phase_3() {
   local ts_a_cmd="(command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
   local ts_b_cmd="(command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
   if [[ -n "${TS_AUTHKEY:-}" ]]; then
-    ts_a_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-core-node' --accept-routes || true)"
-    ts_b_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-node' --ssh --accept-routes || true)"
+    ts_a_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='harborline-core-node' --accept-routes || true)"
+    ts_b_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='harborline-admin-node' --ssh --accept-routes || true)"
   else
-    ts_a_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --hostname='alldare-core-node' --accept-routes || true)"
-    ts_b_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --hostname='alldare-admin-node' --ssh --accept-routes || true)"
+    ts_a_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --hostname='harborline-core-node' --accept-routes || true)"
+    ts_b_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --hostname='harborline-admin-node' --ssh --accept-routes || true)"
   fi
 
   if [[ "$DRY_RUN" == "true" ]]; then
@@ -498,19 +498,19 @@ provision_phase_4() {
   droplet_a_ip=$(get_droplet_ip "$DROPLET_A_TAG" "$DROPLET_A_HOST")
 
   log_info "1. Generating Production RSA JWT Signing Key Pair..."
-  if [[ -x "${ROOT_DIR}/alldare-infrastructure/scripts/generate-prod-keys.sh" ]]; then
+  if [[ -x "${ROOT_DIR}/harborline-infrastructure/scripts/generate-prod-keys.sh" ]]; then
     if [[ "$DRY_RUN" == "true" ]]; then
-      log_cmd "${ROOT_DIR}/alldare-infrastructure/scripts/generate-prod-keys.sh"
+      log_cmd "${ROOT_DIR}/harborline-infrastructure/scripts/generate-prod-keys.sh"
     else
-      "${ROOT_DIR}/alldare-infrastructure/scripts/generate-prod-keys.sh"
+      "${ROOT_DIR}/harborline-infrastructure/scripts/generate-prod-keys.sh"
     fi
   fi
 
   log_info "2. Mounting production environment file (.env.production)..."
   if [[ "$STACK_TYPE" == "phase0" ]]; then
-    log_info "Targeting Phase 0 template: alldare-infrastructure/droplet-phase0/.env.production.template"
+    log_info "Targeting Phase 0 template: harborline-infrastructure/droplet-phase0/.env.production.template"
   else
-    log_info "Targeting Core template: alldare-infrastructure/droplet-a-core/.env.production.template"
+    log_info "Targeting Core template: harborline-infrastructure/droplet-a-core/.env.production.template"
   fi
   log_success "Phase 4 completed!"
 }
@@ -556,7 +556,7 @@ cmd_provision() {
 cmd_deploy() {
   check_prerequisites
   log_info "=================================================================="
-  log_info "🚀 Deploying Alldare Production Stack: ${BOLD}${STACK_TYPE}${NC} (Target: ${BOLD}${TARGET_NODE}${NC})"
+  log_info "🚀 Deploying Harborline Production Stack: ${BOLD}${STACK_TYPE}${NC} (Target: ${BOLD}${TARGET_NODE}${NC})"
   log_info "=================================================================="
 
   local droplet_a_ip droplet_b_ip
@@ -576,12 +576,12 @@ cmd_deploy() {
     log_info "Deploying to Droplet A (${droplet_a_ip})..."
     local compose_rel_path
     if [[ "$STACK_TYPE" == "phase0" ]]; then
-      compose_rel_path="alldare-infrastructure/droplet-phase0/docker-compose.prod.yml"
+      compose_rel_path="harborline-infrastructure/droplet-phase0/docker-compose.prod.yml"
     else
-      compose_rel_path="alldare-infrastructure/droplet-a-core/docker-compose.prod.yml"
+      compose_rel_path="harborline-infrastructure/droplet-a-core/docker-compose.prod.yml"
     fi
 
-    local deploy_cmd="cd /opt/alldare && git pull origin master && docker compose -f ${compose_rel_path} pull && docker compose -f ${compose_rel_path} up -d"
+    local deploy_cmd="cd /opt/harborline && git pull origin master && docker compose -f ${compose_rel_path} pull && docker compose -f ${compose_rel_path} up -d"
     if [[ "$DRY_RUN" == "true" ]]; then
       if [[ "$STACK_TYPE" != "phase0" ]]; then
         log_cmd "Inject POSTGRES_EXPORTER_DSN from DO Managed PostgreSQL private_connection.uri into droplet-a-core/.env"
@@ -599,8 +599,8 @@ cmd_deploy() {
   # 3. Deploy Droplet B (Admin Staff Node)
   if [[ "$TARGET_NODE" == "b" || "$TARGET_NODE" == "all" ]]; then
     log_info "Deploying to Droplet B (${droplet_b_ip})..."
-    local compose_b_path="alldare-infrastructure/droplet-b-admin/docker-compose.prod.yml"
-    local deploy_b_cmd="export TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null || echo '127.0.0.1') && cd /opt/alldare && git pull origin master && docker compose -f ${compose_b_path} pull && docker compose -f ${compose_b_path} up -d"
+    local compose_b_path="harborline-infrastructure/droplet-b-admin/docker-compose.prod.yml"
+    local deploy_b_cmd="export TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null || echo '127.0.0.1') && cd /opt/harborline && git pull origin master && docker compose -f ${compose_b_path} pull && docker compose -f ${compose_b_path} up -d"
     if [[ "$DRY_RUN" == "true" ]]; then
       log_cmd "ssh ${SSH_USER}@${droplet_b_ip} \"${deploy_b_cmd}\""
     else
@@ -643,7 +643,7 @@ cmd_deploy() {
 # SUBCOMMAND: status
 # ==============================================================================
 cmd_status() {
-  log_info "Alldare Production Infrastructure Status"
+  log_info "Harborline Production Infrastructure Status"
   echo "======================================================================"
 
   local droplet_a_ip droplet_b_ip
@@ -692,12 +692,12 @@ cmd_backup() {
   local droplet_a_ip
   droplet_a_ip=$(get_droplet_ip "$DROPLET_A_TAG" "$DROPLET_A_HOST")
 
-  local backup_script="/opt/alldare/alldare-infrastructure/scripts/backup-db.sh"
+  local backup_script="/opt/harborline/harborline-infrastructure/scripts/backup-db.sh"
   local backup_cmd="${backup_script} ${BACKUP_DB_TARGET}"
 
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh ${SSH_USER}@${droplet_a_ip} \"${backup_cmd}\""
-    log_success "Backup completed: /opt/alldare/alldare-infrastructure/backups/backup_cluster_$(date +%Y%m%d_%H%M%S).sql (Dry-Run simulated)"
+    log_success "Backup completed: /opt/harborline/harborline-infrastructure/backups/backup_cluster_$(date +%Y%m%d_%H%M%S).sql (Dry-Run simulated)"
   else
     ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${droplet_a_ip}" "$backup_cmd"
     log_success "Production database backup completed successfully."
@@ -719,7 +719,7 @@ cmd_rollback() {
     log_info "Rolling back single service: ${BOLD}${ROLLBACK_SERVICE}${NC} to tag: ${BOLD}${ROLLBACK_TAG}${NC}..."
     prompt_confirm "Confirm rollback of service '${ROLLBACK_SERVICE}' to '${ROLLBACK_TAG}'?"
 
-    local rollback_cmd="/opt/alldare/alldare-infrastructure/scripts/rollback-service.sh ${ROLLBACK_SERVICE} ${ROLLBACK_TAG}"
+    local rollback_cmd="/opt/harborline/harborline-infrastructure/scripts/rollback-service.sh ${ROLLBACK_SERVICE} ${ROLLBACK_TAG}"
     if [[ "$DRY_RUN" == "true" ]]; then
       log_cmd "ssh ${SSH_USER}@${droplet_a_ip} \"${rollback_cmd}\""
     else
@@ -731,9 +731,9 @@ cmd_rollback() {
     prompt_confirm "Confirm full-stack rollback to commit '${ROLLBACK_COMMIT}'?"
 
     local compose_rel_path
-    [[ "$STACK_TYPE" == "phase0" ]] && compose_rel_path="alldare-infrastructure/droplet-phase0/docker-compose.prod.yml" || compose_rel_path="alldare-infrastructure/droplet-a-core/docker-compose.prod.yml"
+    [[ "$STACK_TYPE" == "phase0" ]] && compose_rel_path="harborline-infrastructure/droplet-phase0/docker-compose.prod.yml" || compose_rel_path="harborline-infrastructure/droplet-a-core/docker-compose.prod.yml"
 
-    local full_rollback_cmd="cd /opt/alldare && git checkout ${ROLLBACK_COMMIT} && docker compose -f ${compose_rel_path} pull && docker compose -f ${compose_rel_path} up -d"
+    local full_rollback_cmd="cd /opt/harborline && git checkout ${ROLLBACK_COMMIT} && docker compose -f ${compose_rel_path} pull && docker compose -f ${compose_rel_path} up -d"
     if [[ "$DRY_RUN" == "true" ]]; then
       log_cmd "ssh ${SSH_USER}@${droplet_a_ip} \"${full_rollback_cmd}\""
     else
@@ -745,9 +745,9 @@ cmd_rollback() {
     prompt_confirm "Confirm full-stack rollback to HEAD~1?"
 
     local compose_rel_path
-    [[ "$STACK_TYPE" == "phase0" ]] && compose_rel_path="alldare-infrastructure/droplet-phase0/docker-compose.prod.yml" || compose_rel_path="alldare-infrastructure/droplet-a-core/docker-compose.prod.yml"
+    [[ "$STACK_TYPE" == "phase0" ]] && compose_rel_path="harborline-infrastructure/droplet-phase0/docker-compose.prod.yml" || compose_rel_path="harborline-infrastructure/droplet-a-core/docker-compose.prod.yml"
 
-    local default_rollback_cmd="cd /opt/alldare && git checkout HEAD~1 && docker compose -f ${compose_rel_path} up -d"
+    local default_rollback_cmd="cd /opt/harborline && git checkout HEAD~1 && docker compose -f ${compose_rel_path} up -d"
     if [[ "$DRY_RUN" == "true" ]]; then
       log_cmd "ssh ${SSH_USER}@${droplet_a_ip} \"${default_rollback_cmd}\""
     else
@@ -975,7 +975,7 @@ cmd_down() {
     if [[ "$DRY_RUN" == "true" ]]; then
       db_id="mock-postgres-cluster-id"
     else
-      db_id=$(doctl databases list --format ID,Name --no-header 2>/dev/null | awk '$2 ~ /alldare-postgres/ {print $1}' | head -n 1 || true)
+      db_id=$(doctl databases list --format ID,Name --no-header 2>/dev/null | awk '$2 ~ /harborline-postgres/ {print $1}' | head -n 1 || true)
     fi
 
     if [[ -n "$db_id" ]]; then
@@ -1004,7 +1004,7 @@ cmd_down() {
 # ==============================================================================
 cmd_help() {
   cat <<EOF
-${BOLD}Alldare Production Cloud Lifecycle Manager${NC}
+${BOLD}Harborline Production Cloud Lifecycle Manager${NC}
 Usage: ./scripts/production.sh <command> [options]
 
 ${BOLD}Commands:${NC}
@@ -1037,8 +1037,8 @@ ${BOLD}Options:${NC}
 
 ${BOLD}Environment Variables:${NC}
   DO_REGION               DigitalOcean region (default: nyc3)
-  DO_VPC_NAME             VPC network name (default: alldare-vpc-nyc3)
-  PRIMARY_DOMAIN          Public domain name (default: alldare.online)
+  DO_VPC_NAME             VPC network name (default: harborline-vpc-nyc3)
+  PRIMARY_DOMAIN          Public domain name (default: harborline.social)
   DROPLET_A_HOST          Explicit IP/hostname for Droplet A
   DROPLET_B_HOST          Explicit IP/hostname for Droplet B
   CLOUDFLARE_API_TOKEN    Cloudflare API token for DNS automation

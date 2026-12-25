@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Ephemeral Dual-Droplet Staging Lifecycle Manager
+# Harborline Platform — Ephemeral Dual-Droplet Staging Lifecycle Manager
 # ==============================================================================
 # Automates the Ephemeral Staging Strategy (Snapshot & Destroy) defined in:
 # docs/operations/ephemeral_staging_runbook.md
@@ -28,7 +28,7 @@
 #   --size <size>      Droplet A size (default: s-4vcpu-8gb).
 #   --admin-size <sz>  Droplet B size (default: s-2vcpu-4gb).
 #   --region <region>  DO region (default: nyc3).
-#   --vpc <name>       DO VPC name (default: alldare-vpc-nyc3).
+#   --vpc <name>       DO VPC name (default: harborline-vpc-nyc3).
 #   --snapshot <name>  Explicit snapshot name or ID for Droplet A.
 #   --admin-snapshot <s> Explicit snapshot name or ID for Droplet B.
 #   --save-snapshot    Capture updated golden snapshot(s) before teardown.
@@ -77,35 +77,35 @@ fi
 # Configuration Defaults (overridable via environment)
 # ------------------------------------------------------------------------------
 # Droplet A (Core Public Platform)
-CORE_DROPLET_NAME="${STAGING_DROPLET_NAME:-alldare-staging}"
-CORE_TAG="${STAGING_TAG:-alldare-staging}"
-CORE_SNAPSHOT_PREFIX="${SNAPSHOT_PREFIX:-alldare-staging-golden-}"
+CORE_DROPLET_NAME="${STAGING_DROPLET_NAME:-harborline-staging}"
+CORE_TAG="${STAGING_TAG:-harborline-staging}"
+CORE_SNAPSHOT_PREFIX="${SNAPSHOT_PREFIX:-harborline-staging-golden-}"
 CORE_SIZE="${STAGING_SIZE:-s-4vcpu-8gb-intel}"
 
 # Droplet B (Air-Gapped Staff Admin Enclave)
-ADMIN_DROPLET_NAME="${STAGING_ADMIN_DROPLET_NAME:-alldare-admin-staging}"
-ADMIN_TAG="${STAGING_ADMIN_TAG:-alldare-admin-staging}"
-ADMIN_SNAPSHOT_PREFIX="${ADMIN_SNAPSHOT_PREFIX:-alldare-admin-staging-golden-}"
+ADMIN_DROPLET_NAME="${STAGING_ADMIN_DROPLET_NAME:-harborline-admin-staging}"
+ADMIN_TAG="${STAGING_ADMIN_TAG:-harborline-admin-staging}"
+ADMIN_SNAPSHOT_PREFIX="${ADMIN_SNAPSHOT_PREFIX:-harborline-admin-staging-golden-}"
 ADMIN_SIZE="${STAGING_ADMIN_SIZE:-s-2vcpu-4gb-intel}"
-ADMIN_INTERNAL_HOST="${STAGING_ADMIN_INTERNAL_HOST:-alldare-admin-staging-node}"
-STAGING_ADMIN_URL="${STAGING_ADMIN_URL:-http://alldare-admin-staging-node}"
+ADMIN_INTERNAL_HOST="${STAGING_ADMIN_INTERNAL_HOST:-harborline-admin-staging-node}"
+STAGING_ADMIN_URL="${STAGING_ADMIN_URL:-http://harborline-admin-staging-node}"
 
 # Ephemeral Staging Mocks Droplet (Hosts mock-oauth2 outside Droplet A & B)
-MOCKS_DROPLET_NAME="${STAGING_MOCKS_DROPLET_NAME:-alldare-mocks-staging}"
-MOCKS_TAG="${STAGING_MOCKS_TAG:-alldare-mocks-staging}"
+MOCKS_DROPLET_NAME="${STAGING_MOCKS_DROPLET_NAME:-harborline-mocks-staging}"
+MOCKS_TAG="${STAGING_MOCKS_TAG:-harborline-mocks-staging}"
 MOCKS_SIZE="${STAGING_MOCKS_SIZE:-s-1vcpu-1gb}"
 MOCKS_IMAGE="${STAGING_MOCKS_IMAGE:-ubuntu-24-04-x64}"
 
 # Network & Cloud Settings
 DO_REGION="${DO_REGION:-nyc3}"
-DO_VPC_NAME="${DO_VPC_NAME:-alldare-vpc-nyc3}"
-STAGING_DOMAIN="${STAGING_DOMAIN:-staging.alldare.online}"
-STAGING_PUBLISHER_DOMAIN="${STAGING_PUBLISHER_DOMAIN:-publisher-staging.alldare.online}"
-STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.alldare.online}"
-STAGING_MEDIA_DOMAIN="${STAGING_MEDIA_DOMAIN:-media-staging.alldare.online}"
-STAGING_CDN_DOMAIN="${STAGING_CDN_DOMAIN:-cdn-staging.alldare.online}"
-STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.alldare.online}"
-STAGING_MOCK_OAUTH2_DOMAIN="${STAGING_MOCK_OAUTH2_DOMAIN:-mock-oauth2-staging.alldare.online}"
+DO_VPC_NAME="${DO_VPC_NAME:-harborline-vpc-nyc3}"
+STAGING_DOMAIN="${STAGING_DOMAIN:-staging.harborline.social}"
+STAGING_PUBLISHER_DOMAIN="${STAGING_PUBLISHER_DOMAIN:-publisher-staging.harborline.social}"
+STAGING_API_DOMAIN="${STAGING_API_DOMAIN:-api-staging.harborline.social}"
+STAGING_MEDIA_DOMAIN="${STAGING_MEDIA_DOMAIN:-media-staging.harborline.social}"
+STAGING_CDN_DOMAIN="${STAGING_CDN_DOMAIN:-cdn-staging.harborline.social}"
+STAGING_PODCASTS_DOMAIN="${STAGING_PODCASTS_DOMAIN:-podcasts-staging.harborline.social}"
+STAGING_MOCK_OAUTH2_DOMAIN="${STAGING_MOCK_OAUTH2_DOMAIN:-mock-oauth2-staging.harborline.social}"
 
 # DNS & Security
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
@@ -117,34 +117,34 @@ SSH_USER="${SSH_USER:-root}"
 
 # Staging Logical Databases (Option 1: Hosted on existing Managed Postgres cluster)
 STAGING_DATABASES=(
-  "alldare_auth_staging"
-  "alldare_profiles_staging"
-  "alldare_podcasts_staging"
-  "alldare_media_staging"
-  "alldare_financial_staging"
-  "alldare_posts_staging"
-  "alldare_feeds_staging"
-  "alldare_comments_staging"
-  "alldare_admin_staging"
+  "harborline_auth_staging"
+  "harborline_profiles_staging"
+  "harborline_podcasts_staging"
+  "harborline_media_staging"
+  "harborline_financial_staging"
+  "harborline_posts_staging"
+  "harborline_feeds_staging"
+  "harborline_comments_staging"
+  "harborline_admin_staging"
   "unleash_staging"
 )
 
 # Staging PgBouncer Transaction Pool Specs (pool_name:db_name:size)
 STAGING_PGBOUNCER_POOLS=(
-  "auth-staging-pool:alldare_auth_staging:2"
-  "posts-staging-pool:alldare_posts_staging:2"
-  "feeds-staging-pool:alldare_feeds_staging:2"
-  "podcasts-staging-pool:alldare_podcasts_staging:2"
-  "profiles-staging-pool:alldare_profiles_staging:1"
-  "comments-staging-pool:alldare_comments_staging:1"
-  "media-staging-pool:alldare_media_staging:1"
-  "financial-staging-pool:alldare_financial_staging:1"
-  "admin-staging-pool:alldare_admin_staging:1"
+  "auth-staging-pool:harborline_auth_staging:2"
+  "posts-staging-pool:harborline_posts_staging:2"
+  "feeds-staging-pool:harborline_feeds_staging:2"
+  "podcasts-staging-pool:harborline_podcasts_staging:2"
+  "profiles-staging-pool:harborline_profiles_staging:1"
+  "comments-staging-pool:harborline_comments_staging:1"
+  "media-staging-pool:harborline_media_staging:1"
+  "financial-staging-pool:harborline_financial_staging:1"
+  "admin-staging-pool:harborline_admin_staging:1"
   "unleash-staging-pool:unleash_staging:1"
 )
 
 # DigitalOcean Spaces S3 Object Storage & CDN (Staging)
-DO_SPACES_BUCKET="${DO_SPACES_BUCKET:-${SPACES_BUCKET:-alldare-media-staging}}"
+DO_SPACES_BUCKET="${DO_SPACES_BUCKET:-${SPACES_BUCKET:-harborline-media-staging}}"
 DO_SPACES_REGION="${DO_SPACES_REGION:-${SPACES_REGION:-nyc3}}"
 DO_SPACES_KEY="${DO_SPACES_KEY:-${SPACES_KEY:-}}"
 DO_SPACES_SECRET="${DO_SPACES_SECRET:-${SPACES_SECRET:-}}"
@@ -227,7 +227,7 @@ get_active_admin_droplet() {
 
 get_vpc_uuid() {
   if [[ "$DRY_RUN" == "true" ]]; then
-    echo "mock-vpc-uuid-alldare-vpc-nyc3"
+    echo "mock-vpc-uuid-harborline-vpc-nyc3"
     return 0
   fi
   local vpc_id
@@ -324,9 +324,9 @@ ensure_spaces_credentials() {
     return 0
   fi
 
-  log_info "Creating DigitalOcean Spaces key 'alldare-spaces-staging'..."
+  log_info "Creating DigitalOcean Spaces key 'harborline-spaces-staging'..."
   local key_json
-  key_json=$(doctl spaces keys create "alldare-spaces-staging-$(date +%s)" --grants "bucket=;permission=fullaccess" -o json 2>/dev/null || true)
+  key_json=$(doctl spaces keys create "harborline-spaces-staging-$(date +%s)" --grants "bucket=;permission=fullaccess" -o json 2>/dev/null || true)
   if [[ -n "$key_json" ]]; then
     DO_SPACES_KEY=$(echo "$key_json" | jq -r '(if type == "array" then .[0] else . end).access_key // empty' 2>/dev/null || true)
     DO_SPACES_SECRET=$(echo "$key_json" | jq -r '(if type == "array" then .[0] else . end).secret_key // empty' 2>/dev/null || true)
@@ -577,7 +577,7 @@ prune_old_snapshots() {
 # Command: status
 # ------------------------------------------------------------------------------
 cmd_status() {
-  log_info "Checking Alldare Dual-Droplet Ephemeral Staging status..."
+  log_info "Checking Harborline Dual-Droplet Ephemeral Staging status..."
   echo "======================================================================"
 
   # Droplet A: Core Public Platform
@@ -639,7 +639,7 @@ cmd_status() {
   if [[ -n "$cluster_id" ]]; then
     printf "${GREEN}● MANAGED POSTGRESQL 16 CLUSTER (Option 1):${NC} %s\n" "$cluster_id"
     printf "  Engine / Spec:  PostgreSQL 16 (1 vCPU / 1 GB RAM)\n"
-    printf "  Private VPC:    private-alldare-postgres-prod-do-user-1620860-0.a.db.ondigitalocean.com:25060\n"
+    printf "  Private VPC:    private-harborline-postgres-prod-do-user-1620860-0.a.db.ondigitalocean.com:25060\n"
     if [[ "$DRY_RUN" == "true" ]]; then
       printf "  Staging DBs:    10/10 logical databases provisioned (Option 1: \$0 extra cost)\n"
     else
@@ -861,28 +861,28 @@ up_core_droplet() {
   if [[ "$STACK_TYPE" == "phase0" ]]; then
     log_info "Synchronizing Phase 0 infrastructure manifests to Droplet A..."
     if [[ "$DRY_RUN" == "true" ]]; then
-      log_cmd "scp -r ${ROOT_DIR}/alldare-infrastructure/droplet-phase0 ${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/"
+      log_cmd "scp -r ${ROOT_DIR}/harborline-infrastructure/droplet-phase0 ${SSH_USER}@${public_ip}:/opt/harborline/harborline-infrastructure/"
     else
-      scp -o StrictHostKeyChecking=accept-new -r "${ROOT_DIR}/alldare-infrastructure/droplet-phase0" "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/" >/dev/null 2>&1 || true
+      scp -o StrictHostKeyChecking=accept-new -r "${ROOT_DIR}/harborline-infrastructure/droplet-phase0" "${SSH_USER}@${public_ip}:/opt/harborline/harborline-infrastructure/" >/dev/null 2>&1 || true
     fi
   fi
 
   # Deploy latest master trunk
-  local stack_dir="alldare-infrastructure/droplet-a-core"
+  local stack_dir="harborline-infrastructure/droplet-a-core"
   if [[ "$STACK_TYPE" == "phase0" ]]; then
-    stack_dir="alldare-infrastructure/droplet-phase0"
+    stack_dir="harborline-infrastructure/droplet-phase0"
   fi
 
   log_info "Deploying latest trunk on Droplet A (Stack: ${BOLD}${STACK_TYPE}${NC})..."
-  local deploy_cmd="(systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash || true) && cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi && docker network create alldare-network 2>/dev/null || true"
+  local deploy_cmd="(systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash || true) && cd /opt/harborline && if [ -d .git ]; then git pull origin master || true; fi && if [ -d harborline-infrastructure/.git ]; then (cd harborline-infrastructure && git pull origin master || true); fi && docker network create harborline-network 2>/dev/null || true"
   if [[ -n "${TS_AUTHKEY:-}" ]]; then
     deploy_cmd+=" && (command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
-    deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-core-staging-node' --accept-routes || true)"
+    deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='harborline-core-staging-node' --accept-routes || true)"
   fi
   deploy_cmd+=" && export DROPLET_A_VPC_IP=${private_ip} && export DROPLET_A_TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null || echo '${private_ip}')"
   if [[ "$STACK_TYPE" == "phase0" ]]; then
-    deploy_cmd+=" && (cd alldare-infrastructure/droplet-a-core && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
-    deploy_cmd+=" && cd alldare-infrastructure/droplet-phase0"
+    deploy_cmd+=" && (cd harborline-infrastructure/droplet-a-core && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
+    deploy_cmd+=" && cd harborline-infrastructure/droplet-phase0"
     deploy_cmd+=" && if [ -d ../droplet-a-core/certs ] && [ ! -d certs ]; then cp -r ../droplet-a-core/certs certs; fi"
     deploy_cmd+=" && if [ -d ../droplet-a-core/keys ] && [ ! -d keys ]; then cp -r ../droplet-a-core/keys keys; fi"
     deploy_cmd+=" && if [ -f keys/private.pem ] && [ ! -f keys/rsa_private.pem ]; then cp keys/private.pem keys/rsa_private.pem; fi"
@@ -890,8 +890,8 @@ up_core_droplet() {
     deploy_cmd+=" && if [ -f ../droplet-a-core/.env ] && [ ! -f .env ]; then cp ../droplet-a-core/.env .env; fi"
     deploy_cmd+=" && export DROPLET_PHASE0_VPC_IP=${private_ip}"
   else
-    deploy_cmd+=" && (cd alldare-infrastructure/droplet-phase0 && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
-    deploy_cmd+=" && cd alldare-infrastructure/droplet-a-core"
+    deploy_cmd+=" && (cd harborline-infrastructure/droplet-phase0 && docker compose -f docker-compose.staging.yml down 2>/dev/null || true)"
+    deploy_cmd+=" && cd harborline-infrastructure/droplet-a-core"
     deploy_cmd+=" && if [ -f .env ]; then sed -i \"s|^DROPLET_A_VPC_IP=.*|DROPLET_A_VPC_IP=${private_ip}|; s|^DROPLET_A_TAILSCALE_IP=.*|DROPLET_A_TAILSCALE_IP=\${DROPLET_A_TAILSCALE_IP}|\" .env; fi"
   fi
   deploy_cmd+=" && if [ -f docker-compose.staging.yml ]; then (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d --remove-orphans; else (docker compose -f docker-compose.prod.yml pull || true) && docker compose -f docker-compose.prod.yml up -d --remove-orphans; fi"
@@ -916,9 +916,9 @@ up_core_droplet() {
       ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${SSH_USER}@${public_ip}" \
         "command -v cloud-init >/dev/null 2>&1 && timeout 90 cloud-init status --wait >/dev/null 2>&1 || true" || true
 
-      if [[ "$STACK_TYPE" != "phase0" && -f "${ROOT_DIR}/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" ]]; then
-        scp -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${ROOT_DIR}/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" \
-          "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/droplet-a-core/docker-compose.staging.yml" >/dev/null
+      if [[ "$STACK_TYPE" != "phase0" && -f "${ROOT_DIR}/harborline-infrastructure/droplet-a-core/docker-compose.staging.yml" ]]; then
+        scp -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "${ROOT_DIR}/harborline-infrastructure/droplet-a-core/docker-compose.staging.yml" \
+          "${SSH_USER}@${public_ip}:/opt/harborline/harborline-infrastructure/droplet-a-core/docker-compose.staging.yml" >/dev/null
       fi
       if [[ "$STACK_TYPE" != "phase0" ]]; then
         inject_postgres_exporter_dsn "$public_ip"
@@ -1083,13 +1083,13 @@ up_admin_droplet() {
   fi
 
   # Deploy latest master trunk, bootstrap Host Tailscale SSH, discover TAILSCALE_IP, and launch compose stack
-  local deploy_cmd="(systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash || true) && cd /opt/alldare && if [ -d .git ]; then git pull origin master || true; fi && if [ -d alldare-infrastructure/.git ]; then (cd alldare-infrastructure && git pull origin master || true); fi"
+  local deploy_cmd="(systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash || true) && cd /opt/harborline && if [ -d .git ]; then git pull origin master || true; fi && if [ -d harborline-infrastructure/.git ]; then (cd harborline-infrastructure && git pull origin master || true); fi"
   if [[ -n "${TS_AUTHKEY:-}" ]]; then
     deploy_cmd+=" && (command -v tailscale >/dev/null 2>&1 || curl -fsSL https://tailscale.com/install.sh | sh)"
-    deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='alldare-admin-staging-node' --ssh --accept-routes || true)"
+    deploy_cmd+=" && (tailscale status >/dev/null 2>&1 || tailscale up --authkey='${TS_AUTHKEY}' --hostname='harborline-admin-staging-node' --ssh --accept-routes || true)"
   fi
   deploy_cmd+=" && export TAILSCALE_IP=\$(tailscale ip -4 2>/dev/null | head -n 1 || echo '127.0.0.1')"
-  deploy_cmd+=" && cd alldare-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip} && export DROPLET_A_TAILSCALE_IP=${core_tailscale_ip}"
+  deploy_cmd+=" && cd harborline-infrastructure/droplet-b-admin && export DROPLET_A_VPC_IP=${core_vpc_ip} && export DROPLET_A_TAILSCALE_IP=${core_tailscale_ip}"
   deploy_cmd+=" && if [ -f .env ]; then sed -i \"s|^TAILSCALE_IP=.*|TAILSCALE_IP=\${TAILSCALE_IP}|; s|^DROPLET_A_VPC_IP=.*|DROPLET_A_VPC_IP=${core_vpc_ip}|\" .env; if grep -q '^DROPLET_A_TAILSCALE_IP=' .env; then sed -i \"s|^DROPLET_A_TAILSCALE_IP=.*|DROPLET_A_TAILSCALE_IP=${core_tailscale_ip}|\" .env; else echo \"DROPLET_A_TAILSCALE_IP=${core_tailscale_ip}\" >> .env; fi; fi"
   deploy_cmd+=" && (docker compose -f docker-compose.staging.yml pull || true) && docker compose -f docker-compose.staging.yml up -d --remove-orphans"
 
@@ -1110,13 +1110,13 @@ up_admin_droplet() {
     if [[ "$ssh_retries" -ge 12 ]]; then
       log_warn "SSH connection timed out. Droplet B is up, but auto-pull could not be executed."
     else
-      if [[ -f "${ROOT_DIR}/alldare-infrastructure/droplet-b-admin/docker-compose.staging.yml" ]]; then
-        scp -o StrictHostKeyChecking=accept-new "${ROOT_DIR}/alldare-infrastructure/droplet-b-admin/docker-compose.staging.yml" \
-          "${SSH_USER}@${public_ip}:/opt/alldare/alldare-infrastructure/droplet-b-admin/docker-compose.staging.yml" >/dev/null 2>&1 || true
+      if [[ -f "${ROOT_DIR}/harborline-infrastructure/droplet-b-admin/docker-compose.staging.yml" ]]; then
+        scp -o StrictHostKeyChecking=accept-new "${ROOT_DIR}/harborline-infrastructure/droplet-b-admin/docker-compose.staging.yml" \
+          "${SSH_USER}@${public_ip}:/opt/harborline/harborline-infrastructure/droplet-b-admin/docker-compose.staging.yml" >/dev/null 2>&1 || true
       fi
-      if [[ -d "${ROOT_DIR}/alldare-infrastructure/monitoring" ]]; then
-        tar --exclude='.git' -czf - -C "${ROOT_DIR}/alldare-infrastructure" monitoring \
-          | ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "tar -xzf - -C /opt/alldare/alldare-infrastructure" >/dev/null 2>&1 || true
+      if [[ -d "${ROOT_DIR}/harborline-infrastructure/monitoring" ]]; then
+        tar --exclude='.git' -czf - -C "${ROOT_DIR}/harborline-infrastructure" monitoring \
+          | ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "tar -xzf - -C /opt/harborline/harborline-infrastructure" >/dev/null 2>&1 || true
       fi
       remote_ghcr_login "$public_ip"
       ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${public_ip}" "$deploy_cmd" || true
@@ -1126,7 +1126,7 @@ up_admin_droplet() {
   fi
 
   log_info "Droplet B Access Topology:"
-  log_info "  Host Shell SSH: ssh root@alldare-admin-staging-node (Keyless Zero-Trust)"
+  log_info "  Host Shell SSH: ssh root@harborline-admin-staging-node (Keyless Zero-Trust)"
   log_info "  Tailscale Mesh: http://${ADMIN_INTERNAL_HOST}"
   log_info "  Audit Logs:     http://${ADMIN_INTERNAL_HOST}/api/v1/admin/audit-logs"
   log_info "  Unleash Flags:  http://${ADMIN_INTERNAL_HOST}/flags/"
@@ -1144,7 +1144,7 @@ inject_mock_oauth2_env() {
 set -euo pipefail
 MOCKS_IP="$1"
 MOCKS_DOMAIN="$2"
-ENV_FILE="/opt/alldare/alldare-infrastructure/droplet-a-core/.env"
+ENV_FILE="/opt/harborline/harborline-infrastructure/droplet-a-core/.env"
 if [[ -f "$ENV_FILE" ]]; then
   grep -v '^MOCK_OAUTH2_' "$ENV_FILE" > "${ENV_FILE}.tmp" || true
   {
@@ -1208,7 +1208,7 @@ up_mocks_droplet() {
   # DNS-only (proxied=false) so Caddy automatically provisions a valid Let's Encrypt TLS cert
   update_cloudflare_dns "$mocks_public_ip" "$STAGING_MOCK_OAUTH2_DOMAIN" "false"
 
-  local mocks_dir="${ROOT_DIR}/alldare-infrastructure/staging-mocks"
+  local mocks_dir="${ROOT_DIR}/harborline-infrastructure/staging-mocks"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "Install Docker on ${mocks_public_ip}, upload staging-mocks/{docker-compose.yml,Caddyfile}, configure UFW (80, 443, VPC 8080), and run docker compose up -d"
     return 0
@@ -1228,13 +1228,13 @@ up_mocks_droplet() {
   ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${mocks_public_ip}" \
     "command -v cloud-init >/dev/null 2>&1 && timeout 90 cloud-init status --wait >/dev/null 2>&1 || true; \
      command -v docker >/dev/null 2>&1 || (export DEBIAN_FRONTEND=noninteractive && apt-get -o DPkg::Lock::Timeout=120 update -qq && apt-get -o DPkg::Lock::Timeout=120 install -y -qq docker.io docker-compose-v2 >/dev/null); \
-     mkdir -p /opt/alldare-mocks"
+     mkdir -p /opt/harborline-mocks"
   scp -o StrictHostKeyChecking=accept-new \
     "${mocks_dir}/docker-compose.yml" "${mocks_dir}/Caddyfile" \
-    "${SSH_USER}@${mocks_public_ip}:/opt/alldare-mocks/" >/dev/null
+    "${SSH_USER}@${mocks_public_ip}:/opt/harborline-mocks/" >/dev/null
   ssh -o StrictHostKeyChecking=accept-new "${SSH_USER}@${mocks_public_ip}" \
     "if command -v ufw >/dev/null 2>&1; then ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw allow in from 10.0.0.0/8 to any port 8080 proto tcp >/dev/null; fi; \
-     cd /opt/alldare-mocks && printf 'MOCKS_VPC_IP=%s\nSTAGING_MOCK_OAUTH2_DOMAIN=%s\n' '${MOCKS_VPC_IP}' '${STAGING_MOCK_OAUTH2_DOMAIN}' > .env && docker compose up -d"
+     cd /opt/harborline-mocks && printf 'MOCKS_VPC_IP=%s\nSTAGING_MOCK_OAUTH2_DOMAIN=%s\n' '${MOCKS_VPC_IP}' '${STAGING_MOCK_OAUTH2_DOMAIN}' > .env && docker compose up -d"
   log_success "Ephemeral mocks droplet online: https://${STAGING_MOCK_OAUTH2_DOMAIN} (VPC back-channel http://${MOCKS_VPC_IP}:8080)"
 }
 
@@ -1397,7 +1397,7 @@ cmd_test() {
   local effective_admin_url="${STAGING_ADMIN_URL}"
   if [[ "$DRY_RUN" != "true" && "$effective_admin_url" == "http://${ADMIN_INTERNAL_HOST}" ]] && command -v tailscale >/dev/null 2>&1; then
     local discovered_ts_ip
-    discovered_ts_ip=$(tailscale status --json 2>/dev/null | jq -r '.Peer[] | select(.HostName=="alldare-admin-staging-node") | .TailscaleIPs[0]' 2>/dev/null | head -n 1 || true)
+    discovered_ts_ip=$(tailscale status --json 2>/dev/null | jq -r '.Peer[] | select(.HostName=="harborline-admin-staging-node") | .TailscaleIPs[0]' 2>/dev/null | head -n 1 || true)
     if [[ -n "$discovered_ts_ip" ]]; then
       effective_admin_url="http://${discovered_ts_ip}"
     fi
@@ -1429,7 +1429,7 @@ cmd_test() {
       if [[ -n "$core_ip" ]]; then
         local remote_secret
         remote_secret=$(ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 "root@${core_ip}" \
-          "grep -E '^(EDGE_WORKER_HMAC_SECRET|GATEWAY_INTERNAL_SECRET)=' /opt/alldare/alldare-infrastructure/droplet-a-core/.env 2>/dev/null | head -n 1 | cut -d= -f2-" || true)
+          "grep -E '^(EDGE_WORKER_HMAC_SECRET|GATEWAY_INTERNAL_SECRET)=' /opt/harborline/harborline-infrastructure/droplet-a-core/.env 2>/dev/null | head -n 1 | cut -d= -f2-" || true)
         if [[ -n "$remote_secret" ]]; then
           export EDGE_WORKER_HMAC_SECRET="$remote_secret"
         fi
@@ -1445,7 +1445,7 @@ cmd_test() {
         local diag_log="${ROOT_DIR}/tests/staging/reports/staging-failure-logs-$(date +%s).log"
         log_warn "Functional tests failed (exit ${test_exit}). Capturing Droplet A container logs to ${diag_log}..."
         ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 "root@${diag_core_ip}" \
-          "for c in alldare-gateway-staging alldare-podcasts-staging alldare-api-staging alldare-auth-staging alldare-ads-staging; do
+          "for c in harborline-gateway-staging harborline-podcasts-staging harborline-api-staging harborline-auth-staging harborline-ads-staging; do
              if docker ps -a --format '{{.Names}}' | grep -qx \"\$c\"; then
                echo \"===== \$c (last 10m, tail 200) =====\"
                docker logs --since 10m --tail 200 \"\$c\" 2>&1 || true
@@ -1517,11 +1517,11 @@ setup_core_base() {
   fi
   log_success "Base Droplet A created (ID: ${droplet_id}, IP: ${public_ip})."
 
-  local stack_dir="alldare-infrastructure/droplet-a-core"
+  local stack_dir="harborline-infrastructure/droplet-a-core"
   if [[ "$STACK_TYPE" == "phase0" ]]; then
-    stack_dir="alldare-infrastructure/droplet-phase0"
+    stack_dir="harborline-infrastructure/droplet-phase0"
   fi
-  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && (systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash) && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd ${stack_dir} && docker compose -f docker-compose.staging.yml pull"
+  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && (systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash) && git clone https://github.com/BeeHache/harborline.git /opt/harborline && cd /opt/harborline && ./setup-workspace.sh && cd ${stack_dir} && docker compose -f docker-compose.staging.yml pull"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh ${SSH_USER}@${public_ip} \"${setup_cmd}\""
     log_cmd "doctl compute droplet-action power-off ${droplet_id} --wait"
@@ -1569,7 +1569,7 @@ setup_admin_base() {
   fi
   log_success "Base Droplet B created (ID: ${droplet_id}, IP: ${public_ip})."
 
-  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && (systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash) && git clone https://github.com/BeeHache/alldare.git /opt/alldare && cd /opt/alldare && ./setup-workspace.sh && cd alldare-infrastructure/droplet-b-admin && docker compose -f docker-compose.staging.yml pull"
+  local setup_cmd="apt update && apt install -y docker.io docker-compose-plugin git curl jq && (systemctl is-active --quiet do-agent || curl -sSL https://repos.insights.digitalocean.com/install.sh | bash) && git clone https://github.com/BeeHache/harborline.git /opt/harborline && cd /opt/harborline && ./setup-workspace.sh && cd harborline-infrastructure/droplet-b-admin && docker compose -f docker-compose.staging.yml pull"
   if [[ "$DRY_RUN" == "true" ]]; then
     log_cmd "ssh ${SSH_USER}@${public_ip} \"${setup_cmd}\""
     log_cmd "doctl compute droplet-action power-off ${droplet_id} --wait"
@@ -1618,7 +1618,7 @@ cmd_setup() {
 # ------------------------------------------------------------------------------
 cmd_help() {
   cat <<EOF
-${BOLD}Alldare Ephemeral Dual-Droplet Staging Lifecycle Manager${NC}
+${BOLD}Harborline Ephemeral Dual-Droplet Staging Lifecycle Manager${NC}
 Usage: ./scripts/staging.sh <command> [options]
 
 ${BOLD}Commands:${NC}
@@ -1644,7 +1644,7 @@ ${BOLD}Options:${NC}
   --size <slug>      Droplet A size (default: s-4vcpu-8gb).
   --admin-size <sz>  Droplet B size (default: s-2vcpu-4gb).
   --region <region>  DigitalOcean region (default: nyc3).
-  --vpc <name>       VPC network name (default: alldare-vpc-nyc3).
+  --vpc <name>       VPC network name (default: harborline-vpc-nyc3).
   --snapshot <name>  Explicit snapshot name or ID for Droplet A.
   --admin-snapshot <s> Explicit snapshot name or ID for Droplet B.
   --save-snapshot    Capture a new golden snapshot before destroying Droplet(s).
@@ -1655,12 +1655,12 @@ ${BOLD}Options:${NC}
 
 ${BOLD}Environment Variables:${NC}
   DO_REGION               DigitalOcean region (default: nyc3)
-  DO_VPC_NAME             VPC network name (default: alldare-vpc-nyc3)
+  DO_VPC_NAME             VPC network name (default: harborline-vpc-nyc3)
   STAGING_STACK           Target stack for Droplet A: 'core' or 'phase0' (default: core)
   STAGING_SIZE            Droplet A size slug (default: s-4vcpu-8gb)
   STAGING_ADMIN_SIZE      Droplet B size slug (default: s-2vcpu-4gb)
-  STAGING_DOMAIN          Public staging hostname (default: staging.alldare.online)
-  STAGING_ADMIN_URL       Staff Admin Gateway URL (default: http://alldare-admin-staging-node)
+  STAGING_DOMAIN          Public staging hostname (default: staging.harborline.social)
+  STAGING_ADMIN_URL       Staff Admin Gateway URL (default: http://harborline-admin-staging-node)
   CLOUDFLARE_API_TOKEN    Cloudflare API Bearer token for automatic DNS updates
   CLOUDFLARE_ZONE_ID      Cloudflare DNS Zone ID
 

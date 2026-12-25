@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Gateway Defense-in-Depth Secret Test Suite
+# Harborline Platform — Gateway Defense-in-Depth Secret Test Suite
 #
 # Validates Gateway Defense-in-Depth Secret (GATEWAY_INTERNAL_SECRET) enforcement:
 #   1. Downstream Microservices block direct requests missing X-Gateway-Secret (403 Forbidden).
@@ -25,12 +25,12 @@ TOTAL_TESTS=0
 PASSED_TESTS=0
 FAILED_TESTS=0
 
-GATEWAY_CONTAINER="alldare-gateway-local"
-if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "alldare-gateway-local"; then
-    if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "alldare-gateway"; then
-        GATEWAY_CONTAINER="alldare-gateway"
+GATEWAY_CONTAINER="harborline-gateway-local"
+if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "harborline-gateway-local"; then
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -qw "harborline-gateway"; then
+        GATEWAY_CONTAINER="harborline-gateway"
     else
-        echo -e "${CLR_RED}Error: Neither alldare-gateway-local nor alldare-gateway container found.${CLR_RESET}"
+        echo -e "${CLR_RED}Error: Neither harborline-gateway-local nor harborline-gateway container found.${CLR_RESET}"
         exit 1
     fi
 fi
@@ -55,13 +55,13 @@ log_test() {
 }
 
 echo -e "\n${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}   Alldare Platform — Gateway Secret Defense-in-Depth Suite       ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}   Harborline Platform — Gateway Secret Defense-in-Depth Suite       ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}===================================================================${CLR_RESET}\n"
 
 # ------------------------------------------------------------------------------
-# Test Section 1: Auth Service (alldare-auth)
+# Test Section 1: Auth Service (harborline-auth)
 # ------------------------------------------------------------------------------
-echo -e "${CLR_BLUE}${CLR_BOLD}[1/5] Testing alldare-auth Gateway Secret Enforcement...${CLR_RESET}"
+echo -e "${CLR_BLUE}${CLR_BOLD}[1/5] Testing harborline-auth Gateway Secret Enforcement...${CLR_RESET}"
 
 # 1.1 Direct request without secret -> 403
 CODE=$(docker exec "$GATEWAY_CONTAINER" curl -s -k -o /dev/null -w "%{http_code}" http://auth:9000/oauth2/token)
@@ -104,9 +104,9 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# Test Section 2: Notifications Service (alldare-notifications)
+# Test Section 2: Notifications Service (harborline-notifications)
 # ------------------------------------------------------------------------------
-echo -e "\n${CLR_BLUE}${CLR_BOLD}[2/5] Testing alldare-notifications Gateway Secret Enforcement...${CLR_RESET}"
+echo -e "\n${CLR_BLUE}${CLR_BOLD}[2/5] Testing harborline-notifications Gateway Secret Enforcement...${CLR_RESET}"
 
 # 2.1 Direct request without secret -> 403
 CODE=$(docker exec "$GATEWAY_CONTAINER" curl -s -k -o /dev/null -w "%{http_code}" http://notifications:8088/api/v1/notifications/stream)
@@ -133,9 +133,9 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# Test Section 3: API BFF (alldare-api)
+# Test Section 3: API BFF (harborline-api)
 # ------------------------------------------------------------------------------
-echo -e "\n${CLR_BLUE}${CLR_BOLD}[3/5] Testing alldare-api Gateway Secret Enforcement...${CLR_RESET}"
+echo -e "\n${CLR_BLUE}${CLR_BOLD}[3/5] Testing harborline-api Gateway Secret Enforcement...${CLR_RESET}"
 
 # 3.1 Direct request without secret -> 403
 CODE=$(docker exec "$GATEWAY_CONTAINER" curl -s -k -o /dev/null -w "%{http_code}" http://api:8080/api/v1/posts)
@@ -162,9 +162,9 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# Test Section 4: Financial Service (alldare-financial)
+# Test Section 4: Financial Service (harborline-financial)
 # ------------------------------------------------------------------------------
-echo -e "\n${CLR_BLUE}${CLR_BOLD}[4/5] Testing alldare-financial Gateway Secret Enforcement...${CLR_RESET}"
+echo -e "\n${CLR_BLUE}${CLR_BOLD}[4/5] Testing harborline-financial Gateway Secret Enforcement...${CLR_RESET}"
 
 # 4.1 Direct request without secret -> 403
 CODE=$(docker exec "$GATEWAY_CONTAINER" curl -s -k -o /dev/null -w "%{http_code}" http://financial:8087/api/v1/billing/portal)

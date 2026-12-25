@@ -13,7 +13,7 @@ describe.skipIf(!config.adminUrl)('Suite 08: Droplet B Staff Admin Operations & 
     const res = await adminClient.get('/health');
     expect(res.status).toBe(200);
     expect(res.rawText).toContain('UP');
-    expect(res.rawText).toContain('alldare-admin-gateway');
+    expect(res.rawText).toContain('harborline-admin-gateway');
   });
 
   it('Staff Admin UI root (/) responds without upstream 502 error', async () => {

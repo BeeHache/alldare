@@ -39,16 +39,16 @@ UUID_REGEX="^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-f
 
 # If in interactive mode, prompt the user for input
 if [ "$INTERACTIVE" = true ]; then
-    echo "=== Alldare Interactive Like Spoofing Tool ==="
+    echo "=== Harborline Interactive Like Spoofing Tool ==="
 
-    # Check if docker is running and contains the alldare-postgres container
+    # Check if docker is running and contains the harborline-postgres container
     DB_ONLINE=false
-    if docker ps --format '{{.Names}}' | grep -q "^alldare-postgres$"; then
+    if docker ps --format '{{.Names}}' | grep -q "^harborline-postgres$"; then
         DB_ONLINE=true
     fi
 
     if [ "$DB_ONLINE" = false ]; then
-        echo "Warning: 'alldare-postgres' container is not running."
+        echo "Warning: 'harborline-postgres' container is not running."
         echo "Falling back to manual input."
         echo ""
     fi
@@ -70,7 +70,7 @@ if [ "$INTERACTIVE" = true ]; then
     if [ "$DB_ONLINE" = true ]; then
         echo "Fetching profiles from database..."
         # Query usernames and IDs
-        PROFILES_RAW=$(docker exec -i alldare-postgres psql -U alldare_admin -d alldare_profiles -t -A -F "," -c "SELECT id, username FROM profiles ORDER BY username ASC LIMIT 15;")
+        PROFILES_RAW=$(docker exec -i harborline-postgres psql -U harborline_admin -d harborline_profiles -t -A -F "," -c "SELECT id, username FROM profiles ORDER BY username ASC LIMIT 15;")
         
         if [ -n "$PROFILES_RAW" ]; then
             # Load into an array
@@ -111,7 +111,7 @@ if [ "$INTERACTIVE" = true ]; then
     if [ "$DB_ONLINE" = true ]; then
         if [ "$TYPE" = "post" ]; then
             echo "Fetching posts from database..."
-            POSTS_RAW=$(docker exec -i alldare-postgres psql -U alldare_admin -d alldare_posts -t -A -F "," -c "SELECT id, post_type, LEFT(REGEXP_REPLACE(COALESCE(content->>'caption', content->>'text', 'No text content'), '[\r\n]+', ' ', 'g'), 50) FROM posts ORDER BY created_at DESC LIMIT 15;")
+            POSTS_RAW=$(docker exec -i harborline-postgres psql -U harborline_admin -d harborline_posts -t -A -F "," -c "SELECT id, post_type, LEFT(REGEXP_REPLACE(COALESCE(content->>'caption', content->>'text', 'No text content'), '[\r\n]+', ' ', 'g'), 50) FROM posts ORDER BY created_at DESC LIMIT 15;")
             
             if [ -n "$POSTS_RAW" ]; then
                 mapfile -t posts_arr <<< "$POSTS_RAW"
@@ -133,7 +133,7 @@ if [ "$INTERACTIVE" = true ]; then
             fi
         else
             echo "Fetching comments from database..."
-            COMMENTS_RAW=$(docker exec -i alldare-postgres psql -U alldare_admin -d alldare_comments -t -A -F "," -c "SELECT id, LEFT(REGEXP_REPLACE(text, '[\r\n]+', ' ', 'g'), 50) FROM comments ORDER BY created_at DESC LIMIT 15;" 2>/dev/null || true)
+            COMMENTS_RAW=$(docker exec -i harborline-postgres psql -U harborline_admin -d harborline_comments -t -A -F "," -c "SELECT id, LEFT(REGEXP_REPLACE(text, '[\r\n]+', ' ', 'g'), 50) FROM comments ORDER BY created_at DESC LIMIT 15;" 2>/dev/null || true)
             
             if [ -n "$COMMENTS_RAW" ]; then
                 mapfile -t comments_arr <<< "$COMMENTS_RAW"
@@ -217,13 +217,13 @@ fi
 
 echo "Triggering internal like on ${TYPE} [${TARGET_ID}] as user [${USER_ID}]..."
 
-if docker ps --format '{{.Names}}' | grep -q "^alldare-gateway$"; then
-    echo "Executing via Docker (alldare-gateway): curl -i -X POST \"$URL\""
+if docker ps --format '{{.Names}}' | grep -q "^harborline-gateway$"; then
+    echo "Executing via Docker (harborline-gateway): curl -i -X POST \"$URL\""
     echo ""
-    RESPONSE=$(docker exec -i alldare-gateway curl -i -s -w "\n%{http_code}" -X POST "$URL")
+    RESPONSE=$(docker exec -i harborline-gateway curl -i -s -w "\n%{http_code}" -X POST "$URL")
 else
     LOCAL_URL="http://localhost:${PORT}/internal/api/v1/${property_name}/${TARGET_ID}/like?userId=${USER_ID}"
-    echo "Warning: 'alldare-gateway' container is not running. Falling back to localhost."
+    echo "Warning: 'harborline-gateway' container is not running. Falling back to localhost."
     echo "Executing: curl -i -X POST \"$LOCAL_URL\""
     echo ""
     RESPONSE=$(curl -i -s -w "\n%{http_code}" -X POST "$LOCAL_URL")

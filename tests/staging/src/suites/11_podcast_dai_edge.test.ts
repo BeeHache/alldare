@@ -21,7 +21,7 @@ function signEdgeHmac(secret: string, method: string, path: string, body: string
 describe('Suite 11: Podcast DAI Edge Stitching & Telemetry', () => {
   const config = loadConfig();
   const edgeSecret = process.env.EDGE_WORKER_HMAC_SECRET || process.env.GATEWAY_INTERNAL_SECRET || '';
-  const podcastsOrigin = process.env.STAGING_PODCASTS_URL || 'https://podcasts-staging.alldare.online';
+  const podcastsOrigin = process.env.STAGING_PODCASTS_URL || 'https://podcasts-staging.harborline.social';
 
   let clientA: ApiClient;
   let createdShowId: string | undefined;
@@ -41,7 +41,7 @@ describe('Suite 11: Podcast DAI Edge Stitching & Telemetry', () => {
       description: `Automated Cloudflare DAI E2E test show ${runId}`,
       category: 'Technology',
       authorName: 'DAI Test Bot',
-      email: 'dai-test@alldare.online',
+      email: 'dai-test@harborline.social',
       isPublic: true,
       showType: 'AUDIO',
     });
@@ -62,7 +62,7 @@ describe('Suite 11: Podcast DAI Edge Stitching & Telemetry', () => {
       };
       let epRes = await clientA.post('/api/v1/podcasts/episodes', epPayload);
       if (epRes.status !== 201 && epRes.status !== 200) {
-        // Retry once in case alldare-podcasts hit a 5s cold-start gRPC deadline on first write
+        // Retry once in case harborline-podcasts hit a 5s cold-start gRPC deadline on first write
         epRes = await clientA.post('/api/v1/podcasts/episodes', epPayload);
       }
       if (epRes.status === 201 || epRes.status === 200) {
@@ -195,7 +195,7 @@ describe('Suite 11: Podcast DAI Edge Stitching & Telemetry', () => {
       adServed: true,
       adId: '33333333-3333-3333-3333-333333333333',
       adBytesServed: manifestAdBytes,
-      userAgent: 'Alldare-Staging-DAI-Test/1.0',
+      userAgent: 'Harborline-Staging-DAI-Test/1.0',
     });
 
     const { timestamp, signature } = signEdgeHmac(edgeSecret, 'POST', path, payload);

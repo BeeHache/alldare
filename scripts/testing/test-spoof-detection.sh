@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Gateway Ingress Spoof Detection & Sanitization Test Suite
+# Harborline Platform — Gateway Ingress Spoof Detection & Sanitization Test Suite
 #
 # Validates OpenResty Edge Gateway Ingress Identity Spoof Defense:
 #   1. Single-Header Spoof Detection & Sanitization:
@@ -59,10 +59,10 @@ done
 find_service_container() {
     local svc="$1"
     local candidates=(
-        "alldare-phase0-${svc}-local"
-        "alldare-${svc}-local"
-        "alldare-${svc}"
-        "alldare-phase0-${svc}"
+        "harborline-phase0-${svc}-local"
+        "harborline-${svc}-local"
+        "harborline-${svc}"
+        "harborline-phase0-${svc}"
         "${svc}"
     )
     for cand in "${candidates[@]}"; do
@@ -75,7 +75,7 @@ find_service_container() {
 }
 
 # Resolve Gateway Container Name
-GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "alldare-gateway-local")}"
+GATEWAY_CONTAINER="${GATEWAY_CONTAINER:-$(find_service_container "gateway" || echo "harborline-gateway-local")}"
 
 # Auto-detect gateway host port if BASE_URL defaulted to https://localhost
 if [ -z "${BASE_URL:-}" ] || [ "$BASE_URL" = "https://localhost" ]; then
@@ -117,7 +117,7 @@ print_header() {
 
 echo ""
 echo -e "${CLR_CYAN}${CLR_BOLD}==============================================================================${CLR_RESET}"
-echo -e "${CLR_CYAN}${CLR_BOLD}  Alldare Ingress Gateway Spoof Detection & Sanitization Test Suite           ${CLR_RESET}"
+echo -e "${CLR_CYAN}${CLR_BOLD}  Harborline Ingress Gateway Spoof Detection & Sanitization Test Suite           ${CLR_RESET}"
 echo -e "${CLR_CYAN}${CLR_BOLD}==============================================================================${CLR_RESET}"
 echo -e "${CLR_BLUE}Target Gateway:${CLR_RESET}   $BASE_URL"
 echo -e "${CLR_BLUE}Gateway Container:${CLR_RESET}$GATEWAY_CONTAINER"

@@ -1,24 +1,24 @@
 # Unleash Feature Flag & Experimentation Engine — Architecture & Implementation Design
 
-> **Target Topology:** Droplet B Control Plane (`unleash-server`) + Droplet A Runtime Evaluation (`alldare-api` & Unleash Java SDK)  
+> **Target Topology:** Droplet B Control Plane (`unleash-server`) + Droplet A Runtime Evaluation (`harborline-api` & Unleash Java SDK)  
 > **Classification:** Operations, Platform Reliability, Release Engineering, and Growth Telemetry  
-> **Security Baseline:** Staff Flag Management Air-Gapped via Tailscale (`tailscale0`); Public Client Evaluation via `alldare-api` BFF  
+> **Security Baseline:** Staff Flag Management Air-Gapped via Tailscale (`tailscale0`); Public Client Evaluation via `harborline-api` BFF  
 > **Master References:** [`docs/infrastructure/admin_droplet_infrastructure_design.md`](../infrastructure/admin_droplet_infrastructure_design.md), [`docs/infrastructure/master_infrastructure_plan.md`](../infrastructure/master_infrastructure_plan.md), & [`AGENTS.md`](../../AGENTS.md)
 
 ---
 
 ## 1. Executive Summary & Design Rationale
 
-Feature toggles and experimentation platforms are critical for continuous trunk-based deployment, canary releases, and subscription tier gating. Alldare deploys a self-hosted **Unleash** instance within its air-gapped administration node:
+Feature toggles and experimentation platforms are critical for continuous trunk-based deployment, canary releases, and subscription tier gating. Harborline deploys a self-hosted **Unleash** instance within its air-gapped administration node:
 
 1. **Air-Gapped Control Plane on Droplet B:**
    * Unleash Server (`unleashorg/unleash-server:6.2`) runs exclusively on Droplet B on internal port 4242, backed by the dedicated `unleash` PostgreSQL database. Access is strictly air-gapped behind Tailscale WireGuard (`tailscale0`).
 2. **Sub-Microsecond In-Memory Evaluation:**
-   * Downstream microservices and the BFF (`alldare-api`) utilize `io.getunleash:unleash-client-java` to poll toggle definitions over the DigitalOcean Private VPC every 15 seconds. Evaluations run locally in-memory with sub-microsecond latency.
+   * Downstream microservices and the BFF (`harborline-api`) utilize `io.getunleash:unleash-client-java` to poll toggle definitions over the DigitalOcean Private VPC every 15 seconds. Evaluations run locally in-memory with sub-microsecond latency.
 3. **Zero Client Token Exposure:**
-   * Public web and mobile clients do not interact with Unleash or receive API tokens. Instead, the BFF (`alldare-api`) pre-evaluates toggles based on caller identity (`userId`), tier (`X-User-Tier`), and device (`X-Device-Id`) via `GET /api/v1/flags`.
+   * Public web and mobile clients do not interact with Unleash or receive API tokens. Instead, the BFF (`harborline-api`) pre-evaluates toggles based on caller identity (`userId`), tier (`X-User-Tier`), and device (`X-Device-Id`) via `GET /api/v1/flags`.
 4. **Subscription Tier Activation Strategy:**
-   * A custom Unleash strategy (`subscriptionTier` via `SubscriptionTierStrategy`) natively supports gating features across platform tiers: `FREE`, `ALLDARE_PLUS`, `CREATOR_GROWTH`, and `CREATOR_PRO`.
+   * A custom Unleash strategy (`subscriptionTier` via `SubscriptionTierStrategy`) natively supports gating features across platform tiers: `FREE`, `HARBORLINE_PLUS`, `CREATOR_GROWTH`, and `CREATOR_PRO`.
 
 ---
 
@@ -33,21 +33,21 @@ flowchart TD
     end
 
     subgraph DropletA["Droplet A: Core Platform Node (Public Ingress)"]
-        UNLEASH_SRV -->|Private VPC Polling :4242 (15s)| EVAL["FeatureFlagEvaluator (alldare-common)"]
+        UNLEASH_SRV -->|Private VPC Polling :4242 (15s)| EVAL["FeatureFlagEvaluator (harborline-common)"]
         
-        GW["OpenResty Gateway"] -->|Reverse Proxy /api/v1/flags| BFF["alldare-api (BFF Service)"]
+        GW["OpenResty Gateway"] -->|Reverse Proxy /api/v1/flags| BFF["harborline-api (BFF Service)"]
         BFF -->|In-Memory Evaluation| EVAL
         
-        NOTIF["alldare-notifications"] -->|SSE Kill Switch Events| CLIENT_STREAM["Client SSE Stream"]
+        NOTIF["harborline-notifications"] -->|SSE Kill Switch Events| CLIENT_STREAM["Client SSE Stream"]
 
         CH[("ClickHouse: exposure_events & conversions")]
-        STAT_SVC["alldare-statistics"] -->|Batch Insert Ingestion| CH
+        STAT_SVC["harborline-statistics"] -->|Batch Insert Ingestion| CH
     end
 
     subgraph Clients["Client Applications"]
-        PUB_UI["alldare-publisher (Creator Studio SPA)"]
-        WEB_UI["alldare-web (Social Platform SPA)"]
-        MOB_APP["alldare-mobile (KMP Android/iOS)"]
+        PUB_UI["harborline-publisher (Creator Studio SPA)"]
+        WEB_UI["harborline-web (Social Platform SPA)"]
+        MOB_APP["harborline-mobile (KMP Android/iOS)"]
     end
 
     CLIENTS -->|1. Boot: GET /api/v1/flags| GW
@@ -62,9 +62,9 @@ flowchart TD
 | **`Unleash Web UI`** | Droplet B (`tailscale0`:4242) | Staff administrative console for creating toggles, defining activation strategies, setting rollout percentages, and managing API tokens. |
 | **`Unleash Server`** | Droplet B (Port 4242) | Open-source feature flag engine (`unleashorg/unleash-server:6.2`) serving toggle definitions over the Private VPC. |
 | **`PostgreSQL: unleash`**| Droplet B / Managed DB | Dedicated PostgreSQL database persisting toggle configurations, strategies, and audit logs. |
-| **`alldare-api` (BFF)** | Droplet A (Port 8080) | Evaluates feature flags for caller context via `GET /api/v1/flags` and maps results into `FeatureFlagsResponseDto`. |
-| **`alldare-common`** | Shared Library | Houses `SubscriptionTierStrategy`, `UnleashAutoConfiguration`, `FeatureFlagEvaluator`, and DTO contracts. |
-| **`alldare-notifications`**| Droplet A (Port 8088) | Dispatches real-time Server-Sent Events (SSE) to connected clients when kill switches are triggered. |
+| **`harborline-api` (BFF)** | Droplet A (Port 8080) | Evaluates feature flags for caller context via `GET /api/v1/flags` and maps results into `FeatureFlagsResponseDto`. |
+| **`harborline-common`** | Shared Library | Houses `SubscriptionTierStrategy`, `UnleashAutoConfiguration`, `FeatureFlagEvaluator`, and DTO contracts. |
+| **`harborline-notifications`**| Droplet A (Port 8088) | Dispatches real-time Server-Sent Events (SSE) to connected clients when kill switches are triggered. |
 | **`ClickHouse`** | Droplet A (Port 8123) | Columnar OLAP storing exposure and conversion telemetry. |
 | **Clients** | Web & Mobile | Fetch pre-evaluated flags upon application boot (`GET /api/v1/flags`) and conditionally render UI features. |
 
@@ -77,13 +77,13 @@ The Unleash Server container is provisioned on Droplet B with zero exposure to p
 ```yaml
   unleash:
     image: unleashorg/unleash-server:6.2
-    container_name: alldare-unleash
+    container_name: harborline-unleash
     restart: always
     environment:
       DATABASE_URL: "postgres://${ADMIN_DB_USER}:${ADMIN_DB_PASSWORD}@postgres:5432/unleash?sslmode=disable"
       DATABASE_SSL: "false"
       LOG_LEVEL: "warn"
-      UNLEASH_URL: "https://admin.alldare.internal/flags"
+      UNLEASH_URL: "https://admin.harborline.internal/flags"
       BASE_URI_PATH: "/flags"
       AUTH_TYPE: "none"
       INIT_FRONTEND_API_TOKENS: "default:development.unleash-insecure-frontend-api-token"
@@ -99,20 +99,20 @@ The Unleash Server container is provisioned on Droplet B with zero exposure to p
 
 > [!NOTE]
 > **Zero-Trust Reverse Proxy SSO & RBAC (`AUTH_TYPE=none`):**
-> Unleash trusts the outer OpenResty edge gateway (`alldare-admin-gateway`), which enforces Tailscale WireGuard identity verification and strict `ROLE_ADMIN` role-based access control at `/flags/`. Non-admins or unauthenticated callers are rejected at the edge with `403 Forbidden`, eliminating the need for a secondary password prompt inside Unleash.
+> Unleash trusts the outer OpenResty edge gateway (`harborline-admin-gateway`), which enforces Tailscale WireGuard identity verification and strict `ROLE_ADMIN` role-based access control at `/flags/`. Non-admins or unauthenticated callers are rejected at the edge with `403 Forbidden`, eliminating the need for a secondary password prompt inside Unleash.
 
 Database initialization (`CREATE DATABASE unleash;`) executes during container startup from `postgres-init.sql`.
 
 ---
 
-## 4. Evaluation Engine Specification (`alldare-common`)
+## 4. Evaluation Engine Specification (`harborline-common`)
 
 Flag evaluation logic is standardized via the Unleash Java SDK (`io.getunleash:unleash-client-java:10.1.0`) wrapped in `FeatureFlagEvaluator`.
 
 ### Custom Activation Strategy: `SubscriptionTierStrategy`
 
 ```java
-package online.alldare.common.featureflag.strategy;
+package social.harborline.common.featureflag.strategy;
 
 import io.getunleash.UnleashContext;
 import io.getunleash.strategy.Strategy;
@@ -173,22 +173,22 @@ public class SubscriptionTierStrategy implements Strategy {
 
 ### Auto-Configuration & Fallback Handling
 
-`UnleashAutoConfiguration` registers a live `DefaultUnleash` client when `alldare.unleash.enabled=true`. In local test environments where Unleash is absent or disabled, it registers `FakeUnleash`, guaranteeing zero test flakiness or offline failures:
+`UnleashAutoConfiguration` registers a live `DefaultUnleash` client when `harborline.unleash.enabled=true`. In local test environments where Unleash is absent or disabled, it registers `FakeUnleash`, guaranteeing zero test flakiness or offline failures:
 
 ```yaml
-alldare:
+harborline:
   unleash:
     enabled: ${UNLEASH_ENABLED:false}
-    api-url: ${UNLEASH_API_URL:http://alldare-unleash:4242/api/}
+    api-url: ${UNLEASH_API_URL:http://harborline-unleash:4242/api/}
     api-token: ${UNLEASH_API_TOKEN:}
-    app-name: ${UNLEASH_APP_NAME:alldare-api}
+    app-name: ${UNLEASH_APP_NAME:harborline-api}
     instance-id: ${UNLEASH_INSTANCE_ID:default}
     environment: ${SPRING_PROFILES_ACTIVE:development}
 ```
 
 ---
 
-## 5. API Gateway BFF Endpoint (`alldare-api`)
+## 5. API Gateway BFF Endpoint (`harborline-api`)
 
 Public web and mobile clients retrieve their evaluated flags upon startup:
 
@@ -221,7 +221,7 @@ Public web and mobile clients retrieve their evaluated flags upon startup:
 
 ## 6. Client Integration (Angular & Kotlin Multiplatform)
 
-### Angular SPA Bootstrapping (`alldare-publisher` & `alldare-web`)
+### Angular SPA Bootstrapping (`harborline-publisher` & `harborline-web`)
 
 ```typescript
 export const appConfig: ApplicationConfig = {

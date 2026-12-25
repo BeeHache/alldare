@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Design Rationale
 
-Exposing staff administrative tools on public internet domains (`alldare.online/admin` or `publisher.alldare.online/admin`) creates significant security, operational, and performance risks. 
+Exposing staff administrative tools on public internet domains (`harborline.social/admin` or `publisher.harborline.social/admin`) creates significant security, operational, and performance risks. 
 
 Isolating administrative pages and back-office services onto a **dedicated, separate DigitalOcean Droplet** establishes a hardened, air-gapped administrative perimeter:
 
@@ -19,7 +19,7 @@ Isolating administrative pages and back-office services onto a **dedicated, sepa
 2. **Resource Isolation & Zero Blast Radius:**
    * Administrative batch operations (heavy ClickHouse aggregations, audit log searches, transcoding queue inspections) run on dedicated compute and can never starve public services or cause JVM OOM kills on consumer/creator workloads.
 3. **Clean Codebase Separation:**
-   * Public client bundles ([`alldare-publisher`](../../alldare-publisher) and [`alldare-web`](../../alldare-web)) contain **zero** administrative routes, staff schemas, or moderation logic in their compiled JavaScript.
+   * Public client bundles ([`harborline-publisher`](../../harborline-publisher) and [`harborline-web`](../../harborline-web)) contain **zero** administrative routes, staff schemas, or moderation logic in their compiled JavaScript.
 4. **Regulatory & Audit Compliance:**
    * Aligns with **SOC 2 Type II**, **ISO 27001**, and **FTC compliance** requirements for strict network segmentation between public multi-tenant workloads and administrative control planes.
 
@@ -35,7 +35,7 @@ flowchart TB
     end
 
     subgraph CloudflareEdge["Cloudflare Edge Security"]
-        CF_PUB["Public CDN and WAF (alldare.online / podcasts.alldare.online)"]
+        CF_PUB["Public CDN and WAF (harborline.social / podcasts.harborline.social)"]
     end
 
     subgraph TailscaleMesh["Tailscale Encrypted WireGuard Overlay (Private CGNAT 100.x.y.z)"]
@@ -45,9 +45,9 @@ flowchart TB
     subgraph DO_VPC["DigitalOcean Private VPC (10.106.0.0/16 Free Internal 10Gbps Subnet)"]
         subgraph Droplet1["Droplet A: Public Ingress and Platform Node (4 vCPU / 8 GB RAM)"]
             GW["OpenResty Gateway (Ports 80 and 443)"]
-            PUB["alldare-publisher (Angular Studio SPA Port 4200)"]
-            WEB["alldare-web (Angular Social SPA Port 4200)"]
-            API["alldare-api (REST to gRPC BFF Router Port 8080)"]
+            PUB["harborline-publisher (Angular Studio SPA Port 4200)"]
+            WEB["harborline-web (Angular Social SPA Port 4200)"]
+            API["harborline-api (REST to gRPC BFF Router Port 8080)"]
             CORE["Core Java Services (auth, podcasts, posts, media, profiles)"]
             CH["ClickHouse OLAP (Ports 8123 and 9000)"]
             MSG_VK["Apache Kvrocks (Port 6379) and Valkey (Port 6380)"]
@@ -55,8 +55,8 @@ flowchart TB
 
         subgraph Droplet2["Droplet B: Staff Admin and Operations Node (1-2 vCPU / 2-4 GB RAM)"]
             TS_DAEMON["tailscaled (Outbound WireGuard to Tailnet)"]
-            ADMIN_UI["alldare-admin-ui (Dedicated Staff SPA Port 3000)"]
-            ADMIN_BFF["alldare-admin-api (Staff Operations Service Port 8095)"]
+            ADMIN_UI["harborline-admin-ui (Dedicated Staff SPA Port 3000)"]
+            ADMIN_BFF["harborline-admin-api (Staff Operations Service Port 8095)"]
         end
 
         subgraph ManagedData["Managed Cloud Data Layer"]
@@ -96,7 +96,7 @@ flowchart TB
 ### Droplet A: Public Edge & Platform Node
 * **Compute:** 1× High-Performance Droplet (4 vCPU / 8 GB RAM) — **$48.00 / mo**
 * **Public Ports:** `80`, `443` (Protected by Cloudflare WAF + OpenResty rate limiting).
-* **Role:** Serves consumer traffic, creator studio (`alldare-publisher`), RSS/Atom feeds, video/audio transcoding, and social feeds.
+* **Role:** Serves consumer traffic, creator studio (`harborline-publisher`), RSS/Atom feeds, video/audio transcoding, and social feeds.
 * **Admin Footprint:** **Zero.** No `/admin` route or staff bundle deployed.
 
 ---
@@ -106,13 +106,13 @@ flowchart TB
 * **Public Ports:** **NONE.** DigitalOcean Cloud Firewall drops all inbound public IPv4/IPv6 traffic (`DROP 0.0.0.0/0`).
 * **Ingress Mechanism (Zero-Trust via Tailscale):**
   * **Outbound Handshake:** Droplet B runs the `tailscaled` daemon, which initiates an **outbound-only** connection to Tailscale's coordination servers over HTTPS (port 443) and UDP. Because the connection originates from *inside* the droplet, the DO firewall permits it.
-  * **Virtual Network Adapter (`tailscale0`):** Tailscale assigns Droplet B a private CGNAT IP address (e.g., `100.64.0.5`) and MagicDNS hostname (e.g., `admin-node.alldare.ts.net`).
+  * **Virtual Network Adapter (`tailscale0`):** Tailscale assigns Droplet B a private CGNAT IP address (e.g., `100.64.0.5`) and MagicDNS hostname (e.g., `admin-node.harborline.ts.net`).
   * **Admin Web Access:** Staff members run Tailscale on their workstations, authenticate via corporate SSO (Google Workspace or GitHub) + hardware MFA (FIDO2 / WebAuthn), and open `http://100.64.0.5` (or `http://admin-node`).
   * **Terminal / Shell Access (Tailscale SSH):** Port 22 is completely closed to the internet. Staff use Tailscale SSH (`ssh root@admin-node`) with short-lived session authorization, eliminating static SSH key management.
   * **Cost & Lock-in Protection:** Stays within Tailscale's permanent free tier for small teams (up to 3 users and 100 devices at **$0.00/month**). Furthermore, Tailscale uses standard WireGuard; if you ever wish to self-host the control plane, the open-source **Headscale** server is a drop-in replacement with zero client reconfiguration.
 * **Software Stack on Droplet B:**
-  1. `alldare-admin-ui`: Standalone Angular SPA dedicated solely to staff workflows (Platform Pulse, Master Shows Catalog, XML Validator, User Triage, Transcoder Worker Queue, DMCA Review).
-  2. `alldare-admin-api`: Administrative orchestration service communicating across the DO VPC with Droplet A's internal microservices via gRPC and ClickHouse JDBC.
+  1. `harborline-admin-ui`: Standalone Angular SPA dedicated solely to staff workflows (Platform Pulse, Master Shows Catalog, XML Validator, User Triage, Transcoder Worker Queue, DMCA Review).
+  2. `harborline-admin-api`: Administrative orchestration service communicating across the DO VPC with Droplet A's internal microservices via gRPC and ClickHouse JDBC.
 
 ---
 
@@ -143,7 +143,7 @@ flowchart TD
     end
 
     subgraph P2["Phase 2: Dedicated Admin Repository and UI"]
-        B1["4. Scaffold alldare-admin-ui (Standalone Angular SPA)"] --> B2["5. Build Super-Admin Command Components"]
+        B1["4. Scaffold harborline-admin-ui (Standalone Angular SPA)"] --> B2["5. Build Super-Admin Command Components"]
         B2 --> B3["6. Configure Tailscale SSH and ACL Access Policies"]
     end
 
@@ -157,5 +157,5 @@ flowchart TD
 
 ### Next Immediate Action:
 1. Approve this architectural design.
-2. Maintain [`alldare-publisher`](../../alldare-publisher) strictly as a creator studio (free of admin clutter).
-3. Scaffold the isolated administrative stack ([`alldare-admin-ui`](../../alldare-admin-ui)) and define the DigitalOcean VPC / Tailscale daemon configuration in [`alldare-infrastructure`](../../alldare-infrastructure).
+2. Maintain [`harborline-publisher`](../../harborline-publisher) strictly as a creator studio (free of admin clutter).
+3. Scaffold the isolated administrative stack ([`harborline-admin-ui`](../../harborline-admin-ui)) and define the DigitalOcean VPC / Tailscale daemon configuration in [`harborline-infrastructure`](../../harborline-infrastructure).

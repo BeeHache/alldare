@@ -7,7 +7,7 @@ if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
 else
   ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
 fi
-PHASE0_DIR="$ROOT_DIR/alldare-infrastructure/droplet-phase0"
+PHASE0_DIR="$ROOT_DIR/harborline-infrastructure/droplet-phase0"
 
 echo "=========================================================="
 echo "🛑 Stopping Droplet Phase 0 (Publisher & Open RSS)"

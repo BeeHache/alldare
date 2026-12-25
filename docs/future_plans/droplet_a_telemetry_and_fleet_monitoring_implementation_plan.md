@@ -8,9 +8,9 @@
 
 ## 1. Executive Summary & Problem Statement
 
-Currently, the Staff Admin Dashboard ([`alldare-admin-ui`](../../alldare-admin-ui)) and BFF ([`alldare-admin-api`](../../alldare-admin-api)) successfully probe the stateful [`alldare-admin`](../../alldare-admin) engine live via gRPC. However:
-1. **Static Health Entries**: Operational statuses for Droplet A services (`alldare-auth`, `alldare-posts`, `alldare-media`, `postgresql`, `unleash`) are currently returned as mock/static DTO entries in [`AdminSystemController.java`](../../alldare-admin-api/src/main/java/online/alldare/admin/controller/AdminSystemController.java).
-2. **Missing Analytics Link**: High-volume engagement telemetry (watch time, verified 3s views, DAU, retention) processed by [`alldare-statistics`](../../alldare-statistics) in ClickHouse is not yet exposed or aggregated into the Admin Dashboard.
+Currently, the Staff Admin Dashboard ([`harborline-admin-ui`](../../harborline-admin-ui)) and BFF ([`harborline-admin-api`](../../harborline-admin-api)) successfully probe the stateful [`harborline-admin`](../../harborline-admin) engine live via gRPC. However:
+1. **Static Health Entries**: Operational statuses for Droplet A services (`harborline-auth`, `harborline-posts`, `harborline-media`, `postgresql`, `unleash`) are currently returned as mock/static DTO entries in [`AdminSystemController.java`](../../harborline-admin-api/src/main/java/online/harborline/admin/controller/AdminSystemController.java).
+2. **Missing Analytics Link**: High-volume engagement telemetry (watch time, verified 3s views, DAU, retention) processed by [`harborline-statistics`](../../harborline-statistics) in ClickHouse is not yet exposed or aggregated into the Admin Dashboard.
 3. **Multi-Droplet Log Boundary**: In a production dual-droplet deployment, Droplet B's Dozzle instance cannot view Droplet A's container logs without a cross-node proxy or log shipping pipeline.
 
 This plan details the phased architectural roadmap to turn the Admin Control Plane into a live, production-grade telemetry hub.
@@ -23,10 +23,10 @@ This plan details the phased architectural roadmap to turn the Admin Control Pla
 flowchart TD
     subgraph DropletA["Droplet A: Platform & Compute Node (Public Ingress)"]
         subgraph CoreMesh["Core Java Microservices"]
-            AUTH["alldare-auth (:9090)"]
-            POSTS["alldare-posts (:9080)"]
-            MEDIA["alldare-media (:9081)"]
-            STATS["alldare-statistics (:9084)"]
+            AUTH["harborline-auth (:9090)"]
+            POSTS["harborline-posts (:9080)"]
+            MEDIA["harborline-media (:9081)"]
+            STATS["harborline-statistics (:9084)"]
         end
 
         subgraph DataA["Droplet A Data Layer"]
@@ -38,9 +38,9 @@ flowchart TD
     end
 
     subgraph DropletB["Droplet B: Isolated Admin Node (Zero Public Ingress)"]
-        ADMIN_GW["alldare-admin-gateway (:3000)"]
-        ADMIN_BFF["alldare-admin-api (:8095)"]
-        ADMIN_UI["alldare-admin-ui (:3001)"]
+        ADMIN_GW["harborline-admin-gateway (:3000)"]
+        ADMIN_BFF["harborline-admin-api (:8095)"]
+        ADMIN_UI["harborline-admin-ui (:3001)"]
         DOZZLE["Dozzle Multi-Host Log Streamer (:8080)"]
     end
 
@@ -66,17 +66,17 @@ flowchart TD
 
 ## 3. Phased Implementation Roadmap
 
-### Phase 1: Real-Time Fleet Probing Engine (`alldare-admin-api`)
+### Phase 1: Real-Time Fleet Probing Engine (`harborline-admin-api`)
 
-Replace static DTO placeholders in [`AdminSystemController.java`](../../alldare-admin-api/src/main/java/online/alldare/admin/controller/AdminSystemController.java) with real, asynchronous, non-blocking probes.
+Replace static DTO placeholders in [`AdminSystemController.java`](../../harborline-admin-api/src/main/java/online/harborline/admin/controller/AdminSystemController.java) with real, asynchronous, non-blocking probes.
 
 #### 1.1 gRPC Health Checking Protocol
 * Implement standard gRPC health checks or lightweight service calls across configured stubs:
-  - `alldare-admin` (`static://localhost:9095`) — *Already live*
-  - `alldare-auth` (`GRPC_CLIENT_AUTH_ADDRESS: static://auth:9090`)
-  - `alldare-posts` (`GRPC_CLIENT_POSTS_ADDRESS: static://posts:9080`)
-  - `alldare-media` (`GRPC_CLIENT_MEDIA_ADDRESS: static://media:9081`)
-  - `alldare-statistics` (`GRPC_CLIENT_STATISTICS_ADDRESS: static://statistics:9084`)
+  - `harborline-admin` (`static://localhost:9095`) — *Already live*
+  - `harborline-auth` (`GRPC_CLIENT_AUTH_ADDRESS: static://auth:9090`)
+  - `harborline-posts` (`GRPC_CLIENT_POSTS_ADDRESS: static://posts:9080`)
+  - `harborline-media` (`GRPC_CLIENT_MEDIA_ADDRESS: static://media:9081`)
+  - `harborline-statistics` (`GRPC_CLIENT_STATISTICS_ADDRESS: static://statistics:9084`)
 * **Fail-Fast Safety**: Enforce a strict `withDeadlineAfter(500, TimeUnit.MILLISECONDS)` per probe.
 
 #### 1.2 TCP & HTTP Probing for Infrastructure Services
@@ -99,21 +99,21 @@ Replace static DTO placeholders in [`AdminSystemController.java`](../../alldare-
 
 Surface ClickHouse and Stripe monetization telemetry on Droplet B without coupling the UI directly to analytical databases.
 
-#### 2.1 Backend: gRPC Analytics Gateway in `alldare-statistics`
-* Expand [`StatisticsGrpcService.java`](../../alldare-statistics/src/main/java/online/alldare/statistics/service/StatisticsGrpcService.java) to expose platform-wide rollups:
+#### 2.1 Backend: gRPC Analytics Gateway in `harborline-statistics`
+* Expand [`StatisticsGrpcService.java`](../../harborline-statistics/src/main/java/online/harborline/statistics/service/StatisticsGrpcService.java) to expose platform-wide rollups:
   - `GetPlatformOverview(OverviewRequest) -> OverviewResponse`:
     - Daily Active Users (`DAU`) & Monthly Active Users (`MAU`).
     - Total verified views (3-second duration validated) today vs. 7-day average.
     - Total watch-time hours streamed.
     - Top 5 trending hashtags and creator handles.
-* Inject `StatisticsServiceBlockingStub` into `alldare-admin-api`.
-* Expose REST endpoint in `alldare-admin-api`: `GET /api/v1/admin/analytics/overview`.
+* Inject `StatisticsServiceBlockingStub` into `harborline-admin-api`.
+* Expose REST endpoint in `harborline-admin-api`: `GET /api/v1/admin/analytics/overview`.
 
-#### 2.2 Frontend: Business Metrics & Charts in `alldare-admin-ui`
-* Create `AnalyticsService` in `alldare-admin-ui` to consume `/api/v1/admin/analytics/overview`.
+#### 2.2 Frontend: Business Metrics & Charts in `harborline-admin-ui`
+* Create `AnalyticsService` in `harborline-admin-ui` to consume `/api/v1/admin/analytics/overview`.
 * Add an **Analytics & Monetization Overview** panel to the dashboard:
   - Metric cards: Verified Views Today, Watch Time (Hours), Active Creators, Active Subscribers.
-  - Subscription Tier Split: Visual breakdown (`Free` vs `Alldare+` vs `Creator Pro`).
+  - Subscription Tier Split: Visual breakdown (`Free` vs `Harborline+` vs `Creator Pro`).
   - Trend Sparklines using SVG or lightweight chart primitives.
 
 ---
@@ -127,7 +127,7 @@ Enable staff on Droplet B to stream live logs from Droplet A's containers over t
   - Deploy `tecnativa/docker-socket-proxy` bound **strictly to the VPC private IP** (`10.106.0.2:2375`).
   - Grant read-only access to `/containers`, `/events`, and `/logs`.
 * **On Droplet B**:
-  - Configure Dozzle in multi-host mode in [`docker-compose.droplet-b-admin`](../../alldare-infrastructure/droplet-b-admin/docker-compose.yml):
+  - Configure Dozzle in multi-host mode in [`docker-compose.droplet-b-admin`](../../harborline-infrastructure/droplet-b-admin/docker-compose.yml):
     ```yaml
     environment:
       - DOZZLE_REMOTE_HOST=tcp://10.106.0.2:2375
@@ -146,8 +146,8 @@ Provide local development tooling so platform engineers can boot Droplet A and D
 
 * **Split Compose Profiles**:
   - `./scripts/start-droplet-b.sh`: Boots administrative enclave (ports 3000, 8095, 9095, 4242).
-  - `./scripts/start-platform-mesh.sh`: Boots Droplet A core mesh (`alldare-auth`, `alldare-posts`, `alldare-statistics`, `clickhouse`).
-  - Bridge network configuration connecting both Docker compose networks locally (`alldare-network`).
+  - `./scripts/start-platform-mesh.sh`: Boots Droplet A core mesh (`harborline-auth`, `harborline-posts`, `harborline-statistics`, `clickhouse`).
+  - Bridge network configuration connecting both Docker compose networks locally (`harborline-network`).
 
 ---
 
@@ -155,26 +155,26 @@ Provide local development tooling so platform engineers can boot Droplet A and D
 
 | Verification Stage | Command / Test Target | Success Criteria |
 | :--- | :--- | :--- |
-| **Unit Testing** | `mvn test` in `alldare-admin-api` | 100% test pass rate, $\ge 80\%$ JaCoCo coverage, 0 Checkstyle violations. |
+| **Unit Testing** | `mvn test` in `harborline-admin-api` | 100% test pass rate, $\ge 80\%$ JaCoCo coverage, 0 Checkstyle violations. |
 | **Parallel Probing Speed** | `curl -w "%{time_total}\n" http://localhost:3000/api/v1/admin/system/status` | Cached latency $< 15\text{ms}$; cache miss $< 600\text{ms}$ with 10 parallel probes. |
-| **Fault Injection** | Stop one service: `docker stop alldare-posts-local` | Endpoint returns `HTTP 200 OK` with overall status `DEGRADED`; `alldare-posts` marked `DOWN`. |
-| **Analytics Accuracy** | Compare ClickHouse direct query vs. `alldare-admin-api` response | Verified view counts match ClickHouse `post_views` table exactly. |
+| **Fault Injection** | Stop one service: `docker stop harborline-posts-local` | Endpoint returns `HTTP 200 OK` with overall status `DEGRADED`; `harborline-posts` marked `DOWN`. |
+| **Analytics Accuracy** | Compare ClickHouse direct query vs. `harborline-admin-api` response | Verified view counts match ClickHouse `post_views` table exactly. |
 | **Log Streaming** | Open `http://localhost:3000/logs/` | Dropdown lists Droplet A microservices and streams live output without dropped connections. |
 
 ---
 
 ## 5. Artifacts & Deliverables Summary
 
-1. `alldare-admin-api`:
+1. `harborline-admin-api`:
    - `InfrastructureProbeService.java`: Parallel non-blocking socket/HTTP probes with Caffeine caching.
    - `GrpcHealthProbeService.java`: Generic gRPC channel probing with deadlines.
-   - `AdminAnalyticsController.java`: Aggregates ClickHouse telemetry via `alldare-statistics`.
-2. `alldare-statistics`:
-   - Protobuf contract extension for `OverviewResponse` in `alldare-common`.
+   - `AdminAnalyticsController.java`: Aggregates ClickHouse telemetry via `harborline-statistics`.
+2. `harborline-statistics`:
+   - Protobuf contract extension for `OverviewResponse` in `harborline-common`.
    - Implementation of aggregated platform metrics in `StatisticsGrpcService.java`.
-3. `alldare-admin-ui`:
+3. `harborline-admin-ui`:
    - `AnalyticsComponent` & dashboard analytics cards.
    - Live socket connectivity indicators in the Fleet Health Grid.
-4. `alldare-infrastructure`:
+4. `harborline-infrastructure`:
    - `docker-socket-proxy` VPC configuration for remote Dozzle log streaming.
    - Local multi-droplet launch helper scripts.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Cloudflare Podcast Edge Worker Deployer
+# Harborline Platform — Cloudflare Podcast Edge Worker Deployer
 # ==============================================================================
-# Deploys the alldare-podcast-edge Cloudflare Worker (edge audio streaming,
+# Deploys the harborline-podcast-edge Cloudflare Worker (edge audio streaming,
 # zero-transcode DAI stitching, and HMAC-signed IAB telemetry) and binds its
 # EDGE_WORKER_HMAC_SECRET secret for staging or production.
 #
@@ -14,7 +14,7 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
-WORKER_DIR="${ROOT_DIR}/alldare-infrastructure/cloudflare/podcast-stream-worker"
+WORKER_DIR="${ROOT_DIR}/harborline-infrastructure/cloudflare/podcast-stream-worker"
 
 if [[ -f "${ROOT_DIR}/.env.cloud" ]]; then
   set -a && source "${ROOT_DIR}/.env.cloud" && set +a
@@ -66,7 +66,7 @@ fi
 
 if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
   CLOUDFLARE_ACCOUNT_ID="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-    "https://api.cloudflare.com/client/v4/zones?name=alldare.online" 2>/dev/null | jq -r '.result[0].account.id // empty' || true)"
+    "https://api.cloudflare.com/client/v4/zones?name=harborline.social" 2>/dev/null | jq -r '.result[0].account.id // empty' || true)"
 fi
 
 if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then

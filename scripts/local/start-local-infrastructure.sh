@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Start Local Infrastructure (Simulated Cloud Layer)
+# Harborline Platform — Start Local Infrastructure (Simulated Cloud Layer)
 # ==============================================================================
 # Boots simulated DigitalOcean Managed Cloud Services (PostgreSQL 16, Spaces S3,
 # Spaces CDN simulator, DNS, WireMock SMS/Telephony mock, Alertmanager, Prometheus).
-# Automatically creates the shared 'alldare-network' Docker bridge.
+# Automatically creates the shared 'harborline-network' Docker bridge.
 # ==============================================================================
 
 set -Eeuo pipefail
@@ -33,11 +33,11 @@ else
 fi
 readonly SCRIPT_DIR
 readonly ROOT_DIR
-readonly INFRA_DIR="$ROOT_DIR/alldare-infrastructure/local-infrastructure"
+readonly INFRA_DIR="$ROOT_DIR/harborline-infrastructure/local-infrastructure"
 readonly COMPOSE_FILE="$INFRA_DIR/docker-compose.yml"
 readonly ENV_FILE="$INFRA_DIR/.env"
 readonly ENV_TEMPLATE="$INFRA_DIR/.env.template"
-readonly NETWORK_NAME="alldare-network"
+readonly NETWORK_NAME="harborline-network"
 
 # ------------------------------------------------------------------------------
 # Logging Functions
@@ -68,11 +68,11 @@ print_usage() {
   printf "%b" "${BOLD}Usage:${NC} ${script_name} [OPTIONS] [SERVICES...]
 
 ${BOLD}Description:${NC}
-  Starts the local infrastructure simulated cloud layer for Alldare:
+  Starts the local infrastructure simulated cloud layer for Harborline:
     * PostgreSQL 16 (DigitalOcean Managed Postgres simulated)
     * MinIO S3 Object Storage & Bucket Initializer
     * Spaces CDN Simulator (Nginx caching reverse proxy)
-    * Local DNS Resolver (dnsmasq for *.alldare.local)
+    * Local DNS Resolver (dnsmasq for *.harborline.local)
     * Telephony Mock (WireMock Twilio & Plivo simulated)
     * Incident Alert Twilio Relay
     * Prometheus & Alertmanager Observability Stack
@@ -170,7 +170,7 @@ show_status() {
   echo "Probing active ports & endpoints:"
 
   # 1. PostgreSQL
-  if docker exec alldare-postgres-local pg_isready -U "${POSTGRES_USER:-alldare_admin}" -d "${POSTGRES_DB:-alldare_db}" >/dev/null 2>&1; then
+  if docker exec harborline-postgres-local pg_isready -U "${POSTGRES_USER:-harborline_admin}" -d "${POSTGRES_DB:-harborline_db}" >/dev/null 2>&1; then
     printf "  * %-24s ${GREEN}HEALTHY${NC} (127.0.0.1:5432)\n" "PostgreSQL 16"
   else
     printf "  * %-24s ${RED}OFFLINE${NC}\n" "PostgreSQL 16"
@@ -225,7 +225,7 @@ wait_for_health() {
 
   while (( retries < MAX_RETRIES )); do
     if [[ "$pg_ready" == false ]]; then
-      if docker exec alldare-postgres-local pg_isready -U "${POSTGRES_USER:-alldare_admin}" -d "${POSTGRES_DB:-alldare_db}" >/dev/null 2>&1; then
+      if docker exec harborline-postgres-local pg_isready -U "${POSTGRES_USER:-harborline_admin}" -d "${POSTGRES_DB:-harborline_db}" >/dev/null 2>&1; then
         pg_ready=true
       fi
     fi
@@ -255,15 +255,15 @@ wait_for_health() {
 print_summary() {
   echo ""
   printf "${BOLD}${GREEN}==============================================================================${NC}\n"
-  printf "${BOLD}${GREEN}✅  Alldare Local Infrastructure (Simulated Cloud Layer) is Ready!${NC}\n"
+  printf "${BOLD}${GREEN}✅  Harborline Local Infrastructure (Simulated Cloud Layer) is Ready!${NC}\n"
   printf "${BOLD}${GREEN}==============================================================================${NC}\n"
   printf "${BOLD}%-24s %-32s %-24s${NC}\n" "SERVICE" "LOCAL ENDPOINT" "ACCESS / ROLE"
   echo "------------------------------------------------------------------------------"
-  printf "%-24s %-32s %-24s\n" "🗄️  PostgreSQL 16" "localhost:5432" "alldare_admin / password"
-  printf "%-24s %-32s %-24s\n" "🪣  MinIO S3 API" "http://localhost:9000" "alldare_minio_admin / password"
-  printf "%-24s %-32s %-24s\n" "💻 MinIO Web Console" "http://localhost:9001" "alldare_minio_admin / password"
+  printf "%-24s %-32s %-24s\n" "🗄️  PostgreSQL 16" "localhost:5432" "harborline_admin / password"
+  printf "%-24s %-32s %-24s\n" "🪣  MinIO S3 API" "http://localhost:9000" "harborline_minio_admin / password"
+  printf "%-24s %-32s %-24s\n" "💻 MinIO Web Console" "http://localhost:9001" "harborline_minio_admin / password"
   printf "%-24s %-32s %-24s\n" "🌐 Spaces CDN Simulator" "http://localhost:8092" "Cloudflare edge cache proxy"
-  printf "%-24s %-32s %-24s\n" "📡 Local DNS (dnsmasq)" "127.0.0.1:53" "*.alldare.local resolver"
+  printf "%-24s %-32s %-24s\n" "📡 Local DNS (dnsmasq)" "127.0.0.1:53" "*.harborline.local resolver"
   printf "%-24s %-32s %-24s\n" "📱 WireMock SMS Mock" "http://localhost:8095" "Twilio & Plivo API simulator"
   printf "%-24s %-32s %-24s\n" "🔔 Alert Twilio Relay" "http://localhost:8096" "Twilio webhook dispatcher"
   printf "%-24s %-32s %-24s\n" "🚨 Alertmanager" "http://localhost:9093" "v0.27.0 incident alerts"
@@ -314,7 +314,7 @@ main() {
   done
 
   echo "=========================================================="
-  echo "🚀 Launching Alldare Local Infrastructure"
+  echo "🚀 Launching Harborline Local Infrastructure"
   echo "=========================================================="
 
   check_prerequisites

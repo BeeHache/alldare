@@ -105,10 +105,10 @@ echo "Logs will be written to: $LOG_FILE"
 DNS_FLAG="-dns-server 127.0.0.1"
 
 # Check if the local DNS container is running, print a warning if missing
-if ! ss -uln | grep -q "127.0.0.1:53" >/dev/null 2>&1 && ! docker ps --filter "name=alldare-dns" --filter "status=running" --format "{{.Names}}" | grep -q "alldare-dns" >/dev/null 2>&1; then
+if ! ss -uln | grep -q "127.0.0.1:53" >/dev/null 2>&1 && ! docker ps --filter "name=harborline-dns" --filter "status=running" --format "{{.Names}}" | grep -q "harborline-dns" >/dev/null 2>&1; then
     echo "Warning: Local DNS container not detected on 127.0.0.1:53. Enabling local development resolution by default, but internet inside the emulator might be limited until you start the docker services."
 else
-    echo "Local DNS container detected on 127.0.0.1:53. Enabling local development domain resolution (*.alldare)."
+    echo "Local DNS container detected on 127.0.0.1:53. Enabling local development domain resolution (*.harborline)."
 fi
 
 

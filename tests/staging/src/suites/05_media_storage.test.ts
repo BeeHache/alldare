@@ -43,7 +43,7 @@ describe('Suite 05: Media Library & Asset Storage Ingress', () => {
     expect(fileNameA).toBeTruthy();
 
     // Tenant B attempts to fetch/access Tenant A's specific storage file
-    const resB = await clientB.get(`/alldare-media/${fileNameA}`);
+    const resB = await clientB.get(`/harborline-media/${fileNameA}`);
     // MinIO / Spaces private files reject unauthenticated or cross-tenant access with 400 (S3 InvalidArgument), 403, 404, or 502 (edge upstream rejection)
     expect([400, 403, 404, 502]).toContain(resB.status);
   });

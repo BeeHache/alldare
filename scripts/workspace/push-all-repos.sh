@@ -27,11 +27,11 @@ echo "========================================="
 echo "   Pushing all repositories to origin"
 echo "========================================="
 
-# 1. Push the main coordination directory (alldare root repo)
+# 1. Push the main coordination directory (harborline root repo)
 if [ -d ".git" ]; then
     MAIN_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-    echo "Pushing main directory (alldare) [branch: $MAIN_BRANCH]..."
-    git push origin "$MAIN_BRANCH" || echo "⚠️ Warning: Failed to push main directory (alldare)."
+    echo "Pushing main directory (harborline) [branch: $MAIN_BRANCH]..."
+    git push origin "$MAIN_BRANCH" || echo "⚠️ Warning: Failed to push main directory (harborline)."
 fi
 
 # 2. Push each subdirectory repository

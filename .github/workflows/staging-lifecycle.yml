@@ -45,7 +45,7 @@ jobs:
         if: ${{ inputs.action == 'spin-up' }}
         run: |
           echo "Checking if an active staging Droplet already exists..."
-          EXISTING_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="alldare-staging" {print $1}' || true)
+          EXISTING_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="harborline-staging" {print $1}' || true)
           if [ -n "$EXISTING_ID" ]; then
             IP=$(doctl compute droplet get "$EXISTING_ID" --format PublicIPv4 --no-header)
             echo "Staging Droplet already running with ID: $EXISTING_ID (IP: $IP)"
@@ -53,7 +53,7 @@ jobs:
           fi
 
           echo "Searching for latest golden snapshot..."
-          SNAPSHOT_ID=$(doctl compute snapshot list --format ID,Name --no-header | grep "alldare-staging-golden" | tail -n 1 | awk '{print $1}' || true)
+          SNAPSHOT_ID=$(doctl compute snapshot list --format ID,Name --no-header | grep "harborline-staging-golden" | tail -n 1 | awk '{print $1}' || true)
           
           IMAGE="ubuntu-24-04-x64"
           if [ -n "$SNAPSHOT_ID" ]; then
@@ -69,24 +69,24 @@ jobs:
           VPC_UUID=$(doctl vpcs list --format ID,Name --no-header | grep "nyc3" | head -n 1 | awk '{print $1}')
           echo "Using VPC: $VPC_UUID"
 
-          echo "Booting Droplet 'alldare-staging' (${{ inputs.size }} in nyc3)..."
-          doctl compute droplet create alldare-staging \
+          echo "Booting Droplet 'harborline-staging' (${{ inputs.size }} in nyc3)..."
+          doctl compute droplet create harborline-staging \
             --region nyc3 \
             --size "${{ inputs.size }}" \
             --image "$IMAGE" \
             --vpc-uuid "$VPC_UUID" \
             --ssh-keys "$SSH_KEY_ID" \
-            --tag-names "alldare-staging,ephemeral" \
+            --tag-names "harborline-staging,ephemeral" \
             --wait
 
-          NEW_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="alldare-staging" {print $1}')
+          NEW_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="harborline-staging" {print $1}')
           NEW_IP=$(doctl compute droplet get "$NEW_ID" --format PublicIPv4 --no-header)
           echo "================================================================="
           echo "🚀 Ephemeral Staging Droplet Booted Successfully!"
           echo " Droplet ID:  $NEW_ID"
           echo " Public IPv4: $NEW_IP"
           echo "================================================================="
-          echo "Point staging.alldare.online to $NEW_IP or trigger 'Deploy Master to Staging'."
+          echo "Point staging.harborline.social to $NEW_IP or trigger 'Deploy Master to Staging'."
 
       # ------------------------------------------------------------------------
       # SNAPSHOT ACTION
@@ -94,13 +94,13 @@ jobs:
       - name: Snapshot Ephemeral Staging Droplet
         if: ${{ inputs.action == 'snapshot' }}
         run: |
-          DROPLET_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="alldare-staging" {print $1}' || true)
+          DROPLET_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="harborline-staging" {print $1}' || true)
           if [ -z "$DROPLET_ID" ]; then
-            echo "ERROR: No droplet named 'alldare-staging' is currently running." >&2
+            echo "ERROR: No droplet named 'harborline-staging' is currently running." >&2
             exit 1
           fi
 
-          SNAPSHOT_NAME="alldare-staging-golden-$(date +%Y%m%d%H%M)"
+          SNAPSHOT_NAME="harborline-staging-golden-$(date +%Y%m%d%H%M)"
           echo "Shutting down staging Droplet $DROPLET_ID for clean snapshot..."
           doctl compute droplet-action shutdown "$DROPLET_ID" --wait
 
@@ -114,7 +114,7 @@ jobs:
       - name: Teardown & Destroy Ephemeral Staging Droplet
         if: ${{ inputs.action == 'teardown' }}
         run: |
-          DROPLET_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="alldare-staging" {print $1}' || true)
+          DROPLET_ID=$(doctl compute droplet list --format ID,Name --no-header | awk '$2=="harborline-staging" {print $1}' || true)
           if [ -z "$DROPLET_ID" ]; then
             echo "Staging Droplet is already destroyed. No compute billing is active."
             exit 0

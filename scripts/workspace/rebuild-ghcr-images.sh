@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — GHCR Container Image Rebuild Orchestrator
+# Harborline Platform — GHCR Container Image Rebuild Orchestrator
 # ==============================================================================
 # Triggers GitHub Actions `workflow_dispatch` on `master` across downstream
 # platform microservices and web SPAs so every GHCR `:latest` image compiles
-# against the latest `alldare-common` and `alldare-common-stateful` artifacts.
+# against the latest `harborline-common` and `harborline-common-stateful` artifacts.
 #
 # Usage:
 #   ./scripts/rebuild-ghcr-images.sh [--java-only | --all] [--dry-run] [--help]
@@ -28,31 +28,31 @@ DRY_RUN=false
 INCLUDE_UI=true
 
 readonly JAVA_CONTAINER_REPOS=(
-  "alldare-api"
-  "alldare-admin-api"
-  "alldare-admin"
-  "alldare-auth"
-  "alldare-posts"
-  "alldare-feeds"
-  "alldare-profiles"
-  "alldare-comments"
-  "alldare-media"
-  "alldare-podcasts"
-  "alldare-financial"
-  "alldare-notifications"
-  "alldare-statistics"
-  "alldare-ads"
+  "harborline-api"
+  "harborline-admin-api"
+  "harborline-admin"
+  "harborline-auth"
+  "harborline-posts"
+  "harborline-feeds"
+  "harborline-profiles"
+  "harborline-comments"
+  "harborline-media"
+  "harborline-podcasts"
+  "harborline-financial"
+  "harborline-notifications"
+  "harborline-statistics"
+  "harborline-ads"
 )
 
 readonly UI_CONTAINER_REPOS=(
-  "alldare-publisher"
-  "alldare-web"
-  "alldare-admin-ui"
+  "harborline-publisher"
+  "harborline-web"
+  "harborline-admin-ui"
 )
 
 usage() {
   cat <<EOF
-${BOLD}Alldare GHCR Container Image Rebuild Orchestrator${NC}
+${BOLD}Harborline GHCR Container Image Rebuild Orchestrator${NC}
 Usage: ./scripts/rebuild-ghcr-images.sh [options]
 
 ${BOLD}Options:${NC}
@@ -95,7 +95,7 @@ if [[ "$INCLUDE_UI" == "true" ]]; then
 fi
 
 printf "\n${CYAN}${BOLD}===================================================================${NC}\n"
-printf "${CYAN}${BOLD}  Alldare Platform — Dispatching GHCR Container Rebuilds (%d repos) ${NC}\n" "${#TARGETS[@]}"
+printf "${CYAN}${BOLD}  Harborline Platform — Dispatching GHCR Container Rebuilds (%d repos) ${NC}\n" "${#TARGETS[@]}"
 printf "${CYAN}${BOLD}===================================================================${NC}\n\n"
 
 FAILED=0

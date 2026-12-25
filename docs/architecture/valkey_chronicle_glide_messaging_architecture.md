@@ -11,7 +11,7 @@
 
 ## 1. Architectural Philosophy: The Three Targeted Upgrades
 
-The Alldare platform's distributed event‑driven architecture remains conceptually identical to the current production design: microservices commit domain changes, write events via an outbox mechanism, stream them asynchronously over distributed topics, and consumer groups process updates across timelines, notifications, statistics, and comments.
+The Harborline platform's distributed event‑driven architecture remains conceptually identical to the current production design: microservices commit domain changes, write events via an outbox mechanism, stream them asynchronously over distributed topics, and consumer groups process updates across timelines, notifications, statistics, and comments.
 
 However, to achieve greater performance, lower latency, and zero database polling overhead, the messaging tier undergoes three precise, modular replacements:
 
@@ -134,7 +134,7 @@ KVROCKS is the community‑governed, high‑performance Redis‑compatible serve
 
 * **1:1 Command Compatibility:** Retains full command and operational parity with Redis Streams.
 * **Multi‑Threaded Performance:** KVROCKS 2.0 implements a multi‑threaded event loop, achieving 2.5×–3× higher throughput than standard Redis under burst traffic.
-* **Stream Key Centralization:** In accordance with [`AGENTS.md`](../../AGENTS.md), all stream keys remain centralized in `online.alldare.common.messaging.StreamKeys`:
+* **Stream Key Centralization:** In accordance with [`AGENTS.md`](../../AGENTS.md), all stream keys remain centralized in `social.harborline.common.messaging.StreamKeys`:
   - `StreamKeys.POSTS = "stream:posts"`
   - `StreamKeys.VIEWS = "stream:views"`
   - `StreamKeys.NOTIFICATIONS = "stream:notifications"`
@@ -152,8 +152,8 @@ KVROCKS is the community‑governed, high‑performance Redis‑compatible serve
 
 ## 5. Operational Considerations & Migration Steps
 
-1. **Provision KVROCKS** – add `alldare-kvrocks-messaging` service to `docker-compose.yml` (image `kvrocks/kvrocks:2.x-alpine`, `maxmemory-policy noeviction`, AOF enabled).
-2. **Add Valkey Cache** – keep existing `alldare-valkey-cache` for caching only (port 6380, `allkeys-lru`).
+1. **Provision KVROCKS** – add `harborline-kvrocks-messaging` service to `docker-compose.yml` (image `kvrocks/kvrocks:2.x-alpine`, `maxmemory-policy noeviction`, AOF enabled).
+2. **Add Valkey Cache** – keep existing `harborline-valkey-cache` for caching only (port 6380, `allkeys-lru`).
 3. **Spring Config** – expose two `GlideClient` beans (`messagingGlideClient` pointing at `${kvrocks.messaging.host}:${kvrocks.messaging.port}` and `cachingGlideClient` pointing at `${valkey.host}:${valkey.port}`).
 4. **Update `StreamKeys`** – no changes; constants already abstract the broker name.
 5. **Migrate Outbox** – replace JPA outbox repository with Chronicle Queue writer; add a flusher daemon.

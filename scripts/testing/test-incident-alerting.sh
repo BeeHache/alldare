@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Platform — Automated Incident Alerting & Telephony Verification
+# Harborline Platform — Automated Incident Alerting & Telephony Verification
 # Tests Prometheus Alerting Rules, Alertmanager Topology, and alert-twilio SMS Relay
 # ==============================================================================
 
@@ -20,7 +20,7 @@ if [[ -f "${SCRIPT_DIR}/../../setup-workspace.sh" ]]; then
 else
   ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 fi
-INFRA_DIR="${ROOT_DIR}/alldare-infrastructure"
+INFRA_DIR="${ROOT_DIR}/harborline-infrastructure"
 MONITORING_DIR="${INFRA_DIR}/monitoring"
 LOCAL_COMPOSE="${INFRA_DIR}/local-infrastructure/docker-compose.yml"
 
@@ -46,7 +46,7 @@ fail() {
 }
 
 echo -e "${BOLD}====================================================================${NC}"
-echo -e "${BOLD}       Alldare Platform: Incident Alerting Verification Suite       ${NC}"
+echo -e "${BOLD}       Harborline Platform: Incident Alerting Verification Suite       ${NC}"
 echo -e "${BOLD}====================================================================${NC}"
 
 # ------------------------------------------------------------------------------
@@ -54,11 +54,11 @@ echo -e "${BOLD}================================================================
 # ------------------------------------------------------------------------------
 log_info "Step 1: Running unit tests for alert-twilio container via Docker..."
 
-docker build -q -t alldare-alert-twilio:test "${MONITORING_DIR}/alert-twilio" > /dev/null
+docker build -q -t harborline-alert-twilio:test "${MONITORING_DIR}/alert-twilio" > /dev/null
 
 TEST_OUTPUT=$(docker run --rm -e PYTHONPATH=. \
     -v "${MONITORING_DIR}/alert-twilio":/app -w /app \
-    alldare-alert-twilio:test pytest -o cache_dir=/tmp/.pytest_cache tests/test_alert_relay.py)
+    harborline-alert-twilio:test pytest -o cache_dir=/tmp/.pytest_cache tests/test_alert_relay.py)
 
 if echo "${TEST_OUTPUT}" | grep -q "6 passed"; then
     log_success "alert-twilio unit test suite passed (6/6 tests passed)."
@@ -102,7 +102,7 @@ fi
 # ------------------------------------------------------------------------------
 # STEP 4: Start Local Telephony Mock & Relay Service
 # ------------------------------------------------------------------------------
-log_info "Step 4: Ensuring alldare-sms-mock and alert-twilio are healthy..."
+log_info "Step 4: Ensuring harborline-sms-mock and alert-twilio are healthy..."
 
 # Spin up sms-mock and alert-twilio
 docker compose -f "${LOCAL_COMPOSE}" up -d sms-mock alert-twilio > /dev/null

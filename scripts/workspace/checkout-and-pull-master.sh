@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Alldare Multi-Repository — Checkout and Pull Master Script
+# Harborline Multi-Repository — Checkout and Pull Master Script
 # Iterates across the parent workspace and all platform microservices/clients,
 # checks out 'master', and fast-forward pulls the latest commits from origin.
 # ==============================================================================
@@ -37,7 +37,7 @@ show_help() {
   echo -e "${BOLD}Usage:${NC} $0 [options]"
   echo ""
   echo -e "${BOLD}Description:${NC}"
-  echo -e "  Iterates across the Alldare parent repository and all sub-repositories,"
+  echo -e "  Iterates across the Harborline parent repository and all sub-repositories,"
   echo -e "  checks out the 'master' branch, and fast-forward pulls from 'origin/master'."
   echo ""
   echo -e "${BOLD}Options:${NC}"
@@ -84,7 +84,7 @@ else
 fi
 
 echo -e "${BOLD}${BLUE}===================================================================${NC}"
-echo -e "${BOLD}${BLUE}   Alldare Workspace: Checkout & Pull Master (${#TARGET_REPOS[@]} Repositories)   ${NC}"
+echo -e "${BOLD}${BLUE}   Harborline Workspace: Checkout & Pull Master (${#TARGET_REPOS[@]} Repositories)   ${NC}"
 echo -e "${BOLD}${BLUE}===================================================================${NC}"
 
 TOTAL=0
@@ -100,7 +100,7 @@ process_repo() {
   local display_name="$repo"
 
   if [ "$repo" = "." ]; then
-    display_name="alldare (parent coordination)"
+    display_name="harborline (parent coordination)"
     repo_path="${WORKSPACE_ROOT}"
   fi
 
