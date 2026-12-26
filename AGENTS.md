@@ -148,9 +148,9 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 
 ## 3. Running & Debugging the Emulator (Native Host)
 Execute these helper scripts from the root directory when testing mobile workflows:
-- **Launch Emulator:** `./start-emulator.sh [optional_avd_name]` or `./harborline mobile emulator [avd_name]` (Locates and boots the native Android Virtual Device).
-- **Build & Deploy:** `./deploy-to-emulator.sh` or `./harborline mobile deploy` (Compiles the KMP project, builds the APK, and deploys it directly to the active emulator target).
-- **View Logcat:** `./harborline mobile logs` (Tails filtered logcat for `social.harborline.mobile`).
+- **Launch Emulator:** `./start-emulator.sh [optional_avd_name]` or `./hl mobile emulator [avd_name]` (Locates and boots the native Android Virtual Device).
+- **Build & Deploy:** `./deploy-to-emulator.sh` or `./hl mobile deploy` (Compiles the KMP project, builds the APK, and deploys it directly to the active emulator target).
+- **View Logcat:** `./hl mobile logs` (Tails filtered logcat for `social.harborline.mobile`).
 
 ---
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Harborline Platform — Unified CLI Dispatcher (./harborline)
+# Harborline Platform — Unified CLI Dispatcher (./hl)
 # Central orchestrator for local development, staging, production, testing,
 # mobile workflows, and multi-repository management.
 # ==============================================================================
@@ -61,7 +61,7 @@ show_help() {
   echo -e "${CLR_BOLD}Harborline Platform — Unified CLI Dispatcher${CLR_RESET}
 
 ${CLR_BOLD}Usage:${CLR_RESET}
-  ./harborline <domain> <action> [options]
+  ./hl <domain> <action> [options]
 
 ${CLR_BOLD}Available Domains:${CLR_RESET}
   ${CLR_CYAN}setup${CLR_RESET}                     Bootstrap submodules, git hooks, and environment configs
@@ -77,54 +77,54 @@ ${CLR_BOLD}Available Domains:${CLR_RESET}
 ${CLR_BOLD}Domain Quick Reference:${CLR_RESET}
 
   ${CLR_BOLD}1. Local Environment (local):${CLR_RESET}
-     ./harborline local infra [start|stop|status]    Simulated cloud (Postgres, MinIO, Valkey)
-     ./harborline local droplet-b [start|stop|status] Staff admin enclave (Unleash, Admin UI/API)
-     ./harborline local phase0 [start|stop]          Phase 0 local podcast studio stack
-     ./harborline local build [phase0]               Build local Docker container images
-     ./harborline local status                       List active local platform containers
+     ./hl local infra [start|stop|status]    Simulated cloud (Postgres, MinIO, Valkey)
+     ./hl local droplet-b [start|stop|status] Staff admin enclave (Unleash, Admin UI/API)
+     ./hl local phase0 [start|stop]          Phase 0 local podcast studio stack
+     ./hl local build [phase0]               Build local Docker container images
+     ./hl local status                       List active local platform containers
 
   ${CLR_BOLD}2. Cloud Environments (staging / prod):${CLR_RESET}
-     ./harborline staging status                     Display staging Droplets, IPs, and snapshots
-     ./harborline staging up [--all|--droplet core]  Spin up ephemeral staging from golden snapshot
-     ./harborline staging down [--save-snapshot] -y  Tear down staging to halt compute billing
-     ./harborline staging test                       Run 11-suite (45-test) staging verification suite
-     ./harborline staging load [options]             Run k6 load testing via ephemeral DO generator droplet
-     ./harborline staging reap [--max-age <hours>]   Trigger TTL reaper for orphaned staging droplets
-     ./harborline prod status                        Display production dashboard and container health
-     ./harborline prod deploy [--stack phase0]       Deploy latest images with pre-deploy backup
-     ./harborline prod rollback --service <svc>      Roll back individual service or commit SHA
-     ./harborline prod verify                        Execute edge SSL, UFW, and smoke verification
+     ./hl staging status                     Display staging Droplets, IPs, and snapshots
+     ./hl staging up [--all|--droplet core]  Spin up ephemeral staging from golden snapshot
+     ./hl staging down [--save-snapshot] -y  Tear down staging to halt compute billing
+     ./hl staging test                       Run 12-suite (51-test) staging verification suite
+     ./hl staging load [options]             Run k6 load testing via ephemeral DO generator droplet
+     ./hl staging reap [--max-age <hours>]   Trigger TTL reaper for orphaned staging droplets
+     ./hl prod status                        Display production dashboard and container health
+     ./hl prod deploy [--stack phase0]       Deploy latest images with pre-deploy backup
+     ./hl prod rollback --service <svc>      Roll back individual service or commit SHA
+     ./hl prod verify                        Execute edge SSL, UFW, and smoke verification
 
   ${CLR_BOLD}3. Edge & Storage (cloudflare / spaces):${CLR_RESET}
-     ./harborline cf status                          Verify Cloudflare API token and SSL mode
-     ./harborline cf list                            List DNS records for the primary zone
-     ./harborline cf set-record <subdomain> <target> Idempotently update or create DNS record
-     ./harborline cf purge-cache [--all] -y          Purge edge cache across Cloudflare
-     ./harborline cf sync-ufw                        Sync official Cloudflare IP ranges to UFW firewall
-     ./harborline spaces --action all                Verify Spaces S3 bucket, CORS, and CDN
+     ./hl cf status                          Verify Cloudflare API token and SSL mode
+     ./hl cf list                            List DNS records for the primary zone
+     ./hl cf set-record <subdomain> <target> Idempotently update or create DNS record
+     ./hl cf purge-cache [--all] -y          Purge edge cache across Cloudflare
+     ./hl cf sync-ufw                        Sync official Cloudflare IP ranges to UFW firewall
+     ./hl spaces --action all                Verify Spaces S3 bucket, CORS, and CDN
 
   ${CLR_BOLD}4. Testing & Audits (test):${CLR_RESET}
-     ./harborline test smoke                         Run 34-step Phase 0 smoke test suite
-     ./harborline test staging [options]             Run 11-suite (45-test) staging verification suite
-     ./harborline test e2e [options]                 Run Playwright browser automation test suite
-     ./harborline test load [options]                Run k6 load testing suite (alias for staging load)
-     ./harborline test security                      Run Phase 0 dependency and container security scan
-     ./harborline test parity                        Verify 1:1 route contract parity (Java vs TypeScript)
-     ./harborline test <audit-name>                  Run targeted test (cors, jwks, rate-limits, etc.)
-     ./harborline test list                          List all available targeted audit tests
+     ./hl test smoke                         Run 34-step Phase 0 smoke test suite
+     ./hl test staging [options]             Run 12-suite (51-test) staging verification suite
+     ./hl test e2e [options]                 Run Playwright browser automation test suite
+     ./hl test load [options]                Run k6 load testing suite (alias for staging load)
+     ./hl test security                      Run Phase 0 dependency and container security scan
+     ./hl test parity                        Verify 1:1 route contract parity (Java vs TypeScript)
+     ./hl test <audit-name>                  Run targeted test (cors, jwks, rate-limits, etc.)
+     ./hl test list                          List all available targeted audit tests
 
   ${CLR_BOLD}5. Mobile Development (mobile):${CLR_RESET}
-     ./harborline mobile emulator [avd_name]         Locate and boot Android Virtual Device
-     ./harborline mobile build [--clean]             Compile KMP Android application APK
-     ./harborline mobile deploy [--no-logcat]        Install APK onto running emulator or device
-     ./harborline mobile logs                        Tail filtered logcat for social.harborline.mobile
+     ./hl mobile emulator [avd_name]         Locate and boot Android Virtual Device
+     ./hl mobile build [--clean]             Compile KMP Android application APK
+     ./hl mobile deploy [--no-logcat]        Install APK onto running emulator or device
+     ./hl mobile logs                        Tail filtered logcat for social.harborline.mobile
 
   ${CLR_BOLD}6. Multi-Repository Management (repo):${CLR_RESET}
-     ./harborline repo pull [--stash]                Fast-forward pull 'master' across all 29 repos
-     ./harborline repo exec <command...>             Execute arbitrary command across all sub-repos
-     ./harborline repo hooks                         Install git pre-push protection hooks
-     ./harborline repo version [new_version]         Inspect or bump central POM platform revision
-     ./harborline repo list                          List all tracked platform repositories
+     ./hl repo pull [--stash]                Fast-forward pull 'master' across all 28 repos
+     ./hl repo exec <command...>             Execute arbitrary command across all sub-repos
+     ./hl repo hooks                         Install git pre-push protection hooks
+     ./hl repo version [new_version]         Inspect or bump central POM platform revision
+     ./hl repo list                          List all tracked platform repositories
 
 ${CLR_BOLD}Options:${CLR_RESET}
   -h, --help                                      Show this help message
@@ -219,7 +219,7 @@ cmd_local() {
       ;;
 
     -h|--help|help|"")
-      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./harborline local <target> [action] [options]
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./hl local <target> [action] [options]
 
 ${CLR_BOLD}Targets:${CLR_RESET}
   infra [start|stop|status]      Simulated cloud services (Postgres 16, MinIO, Valkey)
@@ -231,7 +231,7 @@ ${CLR_BOLD}Targets:${CLR_RESET}
       ;;
 
     *)
-      log_error "Unknown local target '$target'. Run './harborline local --help' for options."
+      log_error "Unknown local target '$target'. Run './hl local --help' for options."
       exit 1
       ;;
   esac
@@ -317,22 +317,22 @@ cmd_test() {
         if [[ -f "$t" ]]; then
           t_base="$(basename "$t" .sh)"
           t_short="${t_base#test-}"
-          printf "  ${CLR_CYAN}%-26s${CLR_RESET} (./harborline test %s)\n" "$t_short" "$t_short"
+          printf "  ${CLR_CYAN}%-26s${CLR_RESET} (./hl test %s)\n" "$t_short" "$t_short"
         fi
       done
       ;;
 
     -h|--help|help|"")
-      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./harborline test <suite> [options]
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./hl test <suite> [options]
 
 ${CLR_BOLD}Test Suites:${CLR_RESET}
   smoke                          34-step Phase 0 automated smoke test suite
-  staging                        11-suite (45-test) staging verification test suite
+  staging                        12-suite (51-test) staging verification test suite
   e2e / playwright               Playwright headless browser automation suite
   load / k6                      k6 distributed load & capacity testing suite
   security                       Phase 0 container and dependency security audit
   parity                         API route contract parity check (Java vs TypeScript)
-  <target-name>                  Run targeted test (e.g. ./harborline test cors, ./harborline test jwks)
+  <target-name>                  Run targeted test (e.g. ./hl test cors, ./hl test jwks)
   list                           List all available targeted audit tests
 "
       ;;
@@ -348,7 +348,7 @@ ${CLR_BOLD}Test Suites:${CLR_RESET}
         exec "$test_script_direct" "$@"
       fi
       log_error "Unknown test suite or audit target '$suite'."
-      log_info "Run './harborline test list' to see all available tests."
+      log_info "Run './hl test list' to see all available tests."
       exit 1
       ;;
   esac
@@ -379,7 +379,7 @@ cmd_mobile() {
       ;;
 
     -h|--help|help|"")
-      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./harborline mobile <action> [options]
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./hl mobile <action> [options]
 
 ${CLR_BOLD}Actions:${CLR_RESET}
   emulator [avd_name]            Launch Android Virtual Device emulator
@@ -454,7 +454,7 @@ cmd_repo() {
       ;;
 
     -h|--help|help|"")
-      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./harborline repo <action> [options]
+      echo -e "${CLR_BOLD}Usage:${CLR_RESET} ./hl repo <action> [options]
 
 ${CLR_BOLD}Actions:${CLR_RESET}
   pull [--stash]                 Fast-forward pull 'master' across all sub-repositories

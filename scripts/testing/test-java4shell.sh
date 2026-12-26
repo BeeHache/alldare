@@ -143,7 +143,7 @@ if command -v docker &>/dev/null && docker info &>/dev/null; then
     done
 
     if [[ "$FOUND_JVM_CONTAINER" == false ]]; then
-        echo -e "  [${CLR_YELLOW}INFO${CLR_RESET}] No active Java microservice containers currently running (run './harborline local infra start' or './harborline local phase0 start' to verify live containers)"
+        echo -e "  [${CLR_YELLOW}INFO${CLR_RESET}] No active Java microservice containers currently running (run './hl local infra start' or './hl local phase0 start' to verify live containers)"
     fi
 fi
 

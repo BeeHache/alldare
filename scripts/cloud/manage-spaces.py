@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Alldare Platform — DigitalOcean Spaces S3 Object Storage Provisioner & Manager
+Harborline Platform — DigitalOcean Spaces S3 Object Storage Provisioner & Manager
 Implements zero-dependency AWS SigV4 signed REST requests using pure Python 3 stdlib.
 Manages bucket creation, public/private bucket policy, lifecycle rules, and CORS configuration.
 """
@@ -29,7 +29,7 @@ def get_signature_key(key: str, date_stamp: str, region_name: str, service_name:
 
 
 class SpacesClient:
-    def __init__(self, key: str, secret: str, region: str = "nyc3", bucket: str = "alldare-media-staging", dry_run: bool = False):
+    def __init__(self, key: str, secret: str, region: str = "nyc3", bucket: str = "harborline-media-staging", dry_run: bool = False):
         self.key = key
         self.secret = secret
         self.region = region
@@ -218,8 +218,8 @@ class SpacesClient:
         cors = (
             b"<CORSConfiguration>"
             b"  <CORSRule>"
-            b"    <AllowedOrigin>https://alldare.online</AllowedOrigin>"
-            b"    <AllowedOrigin>https://*.alldare.online</AllowedOrigin>"
+            b"    <AllowedOrigin>https://harborline.social</AllowedOrigin>"
+            b"    <AllowedOrigin>https://*.harborline.social</AllowedOrigin>"
             b"    <AllowedOrigin>http://localhost:4200</AllowedOrigin>"
             b"    <AllowedOrigin>http://localhost:8080</AllowedOrigin>"
             b"    <AllowedMethod>GET</AllowedMethod>"
@@ -235,7 +235,7 @@ class SpacesClient:
         )
         status, body = self._request("PUT", path="/", query="cors", payload=cors, extra_headers={"content-type": "application/xml"})
         if status in [200, 204]:
-            return True, "CORS rules applied (allowed origins: https://*.alldare.online, localhost)."
+            return True, "CORS rules applied (allowed origins: https://*.harborline.social, localhost)."
         return False, f"Failed to apply CORS rules (HTTP {status}): {body}"
 
     def put_public_object(self, key: str, payload: bytes, content_type: str = "audio/mpeg", timeout: int = 60) -> tuple[bool, str]:

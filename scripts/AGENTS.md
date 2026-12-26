@@ -32,7 +32,7 @@ else
   ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || (cd -- "${SCRIPT_DIR}/../.." && pwd -P))"
 fi
 ```
-This guarantees the script correctly identifies the repository root whether executed directly from its category folder (`scripts/cloud/`), via a symlink in `scripts/`, or dispatched via `./harborline`.
+This guarantees the script correctly identifies the repository root whether executed directly from its category folder (`scripts/cloud/`), via a symlink in `scripts/`, or dispatched via `./hl`.
 
 ### 2. Defensive Bash Programming Standards
 * **Error Trapping**: Every shell script must start with defensive error handling:
@@ -51,7 +51,7 @@ Any script performing infrastructure provisioning, droplet mutations, DNS change
 
 ### 4. Backwards-Compatibility Symlinks & CLI Registration
 * **Symlink Maintenance**: If you add, move, or rename a script in a category subfolder (`scripts/<category>/<script>.sh`), create or update the matching relative symlink in `scripts/` (`cd scripts && ln -s <category>/<script>.sh <script>.sh`). Many CI pipelines (`deploy-production.yml`, `deploy-staging.yml`) rsync `scripts/` to remote droplets and expect canonical flat paths.
-* **Unified CLI Integration**: When introducing a new operational script, register it in the root `./harborline` CLI dispatcher under the appropriate domain subcommand.
+* **Unified CLI Integration**: When introducing a new operational script, register it in the root `./hl` CLI dispatcher under the appropriate domain subcommand.
 
 ### 5. Secrets & Credentials Isolation
 * **Zero Secret Leakage**: Live OAuth secrets, private RSA keys, or cloud API tokens must **never** be hardcoded in scripts or committed to version control.
@@ -84,13 +84,13 @@ Before committing changes to any file in `scripts/` or `harborline`:
    ```
 3. **CLI Help & Dry-Run Verification**:
    ```bash
-   ./harborline --help
-   ./harborline local --help
-   ./harborline test --help
-   ./harborline mobile --help
-   ./harborline repo --help
-   ./harborline test list
-   ./harborline repo list
+   ./hl --help
+   ./hl local --help
+   ./hl test --help
+   ./hl mobile --help
+   ./hl repo --help
+   ./hl test list
+   ./hl repo list
    ```
 4. **Targeted Script Validation**:
    ```bash
