@@ -1,6 +1,6 @@
 # Harborline Platform — Phase 0: Harborline Publisher Master Architecture & Technical Design Document
 
-> **Document Status:** Authoritative Engineering Design & Implementation Specification  
+> **Document Status:** Authoritative Engineering Design & Implementation Specification *(Note: the legacy `harborline-phase0-ui` repo referenced below has been archived and superseded by `harborline-publisher`.)*  
 > **Product Identity:** Harborline Publisher (Standalone Creator Publishing & Open RSS Syndication Engine)  
 > **Master References:** [`docs/business/phased_rollout_plan.md`](../business/phased_rollout_plan.md), [`docs/features/podcast_design.md`](podcast_design.md), [`docs/business/monetization_design.md`](../business/monetization_design.md), [`docs/features/ads_design.md`](ads_design.md), [`docs/infrastructure/deployment_design.md`](../infrastructure/deployment_design.md)
 
