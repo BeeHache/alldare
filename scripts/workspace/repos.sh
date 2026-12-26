@@ -24,7 +24,6 @@ REPOS=(
     "harborline-notifications"
     "harborline-parent-stateful"
     "harborline-parent"
-    "harborline-phase0-ui"
     "harborline-podcasts"
     "harborline-posts"
     "harborline-profiles"

@@ -23,7 +23,6 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 - **`./harborline-gateway`**: OpenResty edge ingress proxy microservice routing client traffic, handling CORS, rate limiting, and SSL termination.
 - **`./harborline-admin-gateway`**: OpenResty edge ingress proxy microservice dedicated to Droplet B staff operations, unifying single-origin access across `/`, `/api/`, `/logs/`, and `/flags/`.
 - **`./harborline-publisher`**: Angular Web UI dedicated podcast & vodcast creator publishing studio SPA.
-- **`./harborline-phase0-ui`**: Legacy Phase 0 Angular Web UI application.
 - **`./harborline-web`**: Angular Web UI main social platform application serving static SPA assets and user workflows.
 - **`./harborline-api`**: Backend-For-Frontend (BFF) and API Gateway. Orchestrates requests from public clients and translates them downstream to platform microservices via gRPC.
 - **`./harborline-admin-api`**: Dedicated Stateless Staff Backend-For-Frontend (BFF) orchestrator microservice routing REST queries to downstream microservices via gRPC.
@@ -113,7 +112,7 @@ The platform is decoupled into specialized domain modules. When assigned a task,
 
 ### Web UI / Client Standards (Angular)
 - **Service Initialization:** To prevent circular dependency errors in Angular HTTP interceptors during application bootstrap, do not run HTTP/API requests directly inside service constructors. Always execute service initialization/boot tasks inside deferred microtasks (e.g., `queueMicrotask(() => this.init())` or `setTimeout(() => this.init(), 0)`).
-- **Responsive Layout Design:** All user interfaces (`harborline-publisher`, `harborline-web`, `harborline-phase0-ui`, and web clients) **must** be fully responsive across mobile, tablet, and desktop viewports using fluid containers, responsive flex/grid layouts, and breakpoint utility classes.
+- **Responsive Layout Design:** All user interfaces (`harborline-publisher`, `harborline-web`, and web clients) **must** be fully responsive across mobile, tablet, and desktop viewports using fluid containers, responsive flex/grid layouts, and breakpoint utility classes.
 
 ### Code Quality & Architectural Principles
 
