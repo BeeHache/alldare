@@ -3,7 +3,7 @@
 This directory houses the operational, lifecycle, testing, and multi-repository scripts supporting the decentralized Harborline Platform.
 
 > [!TIP]
-> The recommended entry point for executing these scripts is the root **Unified Platform CLI** (`./harborline`). Direct execution of scripts within `scripts/` and their respective subdirectories is also fully supported.
+> The recommended entry point for executing these scripts is the root **Unified Platform CLI** (`./hl`). Direct execution of scripts within `scripts/` and their respective subdirectories is also fully supported.
 
 ---
 
@@ -99,22 +99,22 @@ Coordination tools for managing the 29 decoupled platform repositories:
 
 ## 3. Usage & CLI Dispatcher
 
-### Preferred: Unified CLI (`./harborline`)
+### Preferred: Unified CLI (`./hl`)
 ```bash
 # View command help
-./harborline --help
+./hl --help
 
 # Start local infrastructure
-./harborline local infra start
+./hl local infra start
 
 # Run automated smoke suite
-./harborline test smoke
+./hl test smoke
 
 # Run route contract parity check
-./harborline test parity
+./hl test parity
 
 # Pull master across all 29 repos
-./harborline repo pull
+./hl repo pull
 ```
 
 ### Direct Script Execution

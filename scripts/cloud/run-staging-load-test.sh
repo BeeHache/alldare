@@ -294,7 +294,7 @@ if [[ "$DRY_RUN" == "false" ]]; then
   done
 
   if [[ -z "$STAGING_DROPLET_ROW" ]]; then
-    log_error "No active staging droplet found. Spin up staging first via: ./harborline staging up"
+    log_error "No active staging droplet found. Spin up staging first via: ./hl staging up"
     exit 1
   fi
 fi
